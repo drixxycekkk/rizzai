@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="cs" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>codepsat</title>
+<meta name="description" content="Hoď sem screenshot chatu. Dostaneš tři odpovědi, které zní jako ty, a upřímný rozbor, jestli o tebe stojí.">
+<meta name="theme-color" content="#E4E7EB">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="codepsat">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/screens.css">
+<script type="module" src="/js/main.js"></script>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="device" id="device">
+    <div class="device-frame" aria-hidden="true"><i class="btn-side l1"></i><i class="btn-side l2"></i><i class="btn-side l3"></i><i class="btn-side r1"></i></div>
+    <div class="app" id="app">
+      <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs>
+          <radialGradient id="cp-chrome" cx="32%" cy="28%" r="80%">
+            <stop offset="0%" stop-color="#FFFFFF"/>
+            <stop offset="18%" stop-color="#DDF3FD"/>
+            <stop offset="46%" stop-color="#5E9FC0"/>
+            <stop offset="70%" stop-color="#0E2C40"/>
+            <stop offset="88%" stop-color="#93D3EF"/>
+            <stop offset="100%" stop-color="#EFFAFF"/>
+          </radialGradient>
+          <radialGradient id="cp-spec" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+            <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.35"/>
+            <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="cp-band" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#BFE9FB" stop-opacity="0"/>
+            <stop offset="50%" stop-color="#BFE9FB" stop-opacity="0.55"/>
+            <stop offset="100%" stop-color="#BFE9FB" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="cp-rim" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9"/>
+            <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0"/>
+            <stop offset="100%" stop-color="#9FDcF5" stop-opacity="0.75"/>
+          </linearGradient>
+          <clipPath id="cp-clip"><circle cx="60" cy="60" r="58"/></clipPath>
+        </defs>
+      </svg>
+
+      <div class="layer-screens" id="screens"></div>
+
+      <nav class="tabbar" id="tabbar" aria-label="Hlavní navigace" hidden>
+        <span class="tabbar-thumb" aria-hidden="true"></span>
+        <button type="button" class="tab" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg><span>Domů</span></button>
+        <button type="button" class="tab" data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span>Historie</span></button>
+        <button type="button" class="tab" data-tab="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/></svg><span>Účet</span></button>
+      </nav>
+
+      <div class="layer-sheets" id="sheets"></div>
+      <div class="layer-toasts" id="toasts" aria-live="polite"></div>
+
+      <div class="statusbar" aria-hidden="true">
+        <span class="sb-time" id="sb-time">9:41</span>
+        <span class="sb-icons">
+          <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 2.6c2.3 0 4.4.9 6 2.4l1.2-1.3A10.4 10.4 0 0 0 8 .8C5.2.8 2.7 1.9.8 3.7L2 5c1.6-1.5 3.7-2.4 6-2.4zm0 3.6c1.3 0 2.5.5 3.4 1.3l1.2-1.3A6.7 6.7 0 0 0 8 4.4c-1.8 0-3.4.7-4.6 1.8l1.2 1.3c.9-.8 2.1-1.3 3.4-1.3zm0 3.5c.5 0 1 .2 1.3.5L8 11.6 6.7 10.2c.3-.3.8-.5 1.3-.5z"/></svg>
+          <span class="sb-batt"><i></i></span>
+        </span>
+      </div>
+      <div class="island" aria-hidden="true"></div>
+      <div class="homebar" aria-hidden="true"></div>
+
+      <div class="boot" id="boot" aria-hidden="true">
+        <svg class="boot-ball" viewBox="0 0 120 120"><circle cx="60" cy="60" r="58" fill="url(#cp-chrome)"/><rect x="42" y="44" width="10" height="22" rx="5" fill="#0B0C0E"/><rect x="68" y="44" width="10" height="22" rx="5" fill="#0B0C0E"/><path d="M50 80 q10 7 20 0" fill="none" stroke="#0B0C0E" stroke-width="4" stroke-linecap="round"/></svg>
+        <span class="boot-word">CODEPSAT</span>
+      </div>
+    </div>
+  </div>
+</div>
+<noscript><p style="font:16px system-ui;padding:24px">codepsat potřebuje zapnutý JavaScript.</p></noscript>
+</body>
+</html>
