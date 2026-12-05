@@ -9,7 +9,7 @@ import { icon } from '../ui/icons.js';
 import { navBar } from '../ui/parts.js';
 import { toast } from '../ui/toast.js';
 import { confetti } from '../ui/confetti.js';
-import { cloudOn, billingOn, signedIn, providers, sendCode, verifyCode, oauth, refreshMe, startCheckout, joinPendingInvite } from '../core/cloud.js';
+import { cloudOn, billingOn, signedIn, providers, sendCode, verifyCode, oauth, refreshMe, startCheckout, joinPendingInvite, onAuth } from '../core/cloud.js';
 
 const TITLES = {
   home: 'Piš jako<br>profík.',
@@ -212,7 +212,10 @@ function cloudLoginMount(node, p) {
   const busy = (b, on = true) => { b.classList.toggle('loading', on); const sp = b.querySelector('.spinner'); if (sp) sp.hidden = !on; };
   const shake = (el) => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
 
+  let finished = false;
   const finish = async () => {
+    if (finished) return;
+    finished = true;
     haptic(10);
     await refreshMe();
     const inv = await joinPendingInvite();
@@ -228,7 +231,7 @@ function cloudLoginMount(node, p) {
     try {
       await sendCode(email);
       step('code');
-      lead.textContent = `Poslali jsme kód na ${email}. Opiš ho sem. Když nepřišel, mrkni do spamu.`;
+      lead.textContent = `Poslali jsme e-mail na ${email}. Otevři ho v tomhle prohlížeči a klikni na odkaz, nebo sem opiš kód, jestli tam je. Když nepřišel, mrkni do spamu.`;
       setTimeout(() => node.querySelector('[data-code] input')?.focus(), 50);
     } catch (err) {
       toast(/rate|seconds|too many/i.test(err?.message || '') ? 'Chvilku počkej a zkus to znovu.' : 'Kód se nepovedlo poslat.', { kind: 'error' });
@@ -258,6 +261,8 @@ function cloudLoginMount(node, p) {
       toast('Kód nesedí nebo vypršel', { kind: 'error' });
     }
   };
+  // přihlášení odkazem z e-mailu v jiné záložce: Supabase dá vědět i sem
+  const offAuth = onAuth((ev) => { if (ev === 'in' && node.isConnected) finish(); });
   mail?.addEventListener('submit', onMail);
   code.addEventListener('submit', onCode);
   const off = on(node, 'click', '[data-oauth], [data-act]', async (e, b) => {
@@ -271,7 +276,7 @@ function cloudLoginMount(node, p) {
       try { await oauth(b.dataset.oauth); } catch { busy(b, false); toast('Přihlášení se nepovedlo spustit.', { kind: 'error' }); }
     }
   });
-  return () => { off(); mail?.removeEventListener('submit', onMail); code.removeEventListener('submit', onCode); };
+  return () => { off(); offAuth(); mail?.removeEventListener('submit', onMail); code.removeEventListener('submit', onCode); };
 }
 
 /** Pokračování po přihlášení přes Google/Apple (appka se mezitím znovu načetla). */
