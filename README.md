@@ -4,7 +4,7 @@ Nahraješ screenshot chatu a dostaneš tři odpovědi v tónu, který si vybere�
 
 ## Spuštění
 
-Potřebuješ Node 20 nebo novější.
+Potřebuješ Node 22 nebo novější.
 
 ```bash
 npm install
