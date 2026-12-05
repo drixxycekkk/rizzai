@@ -1,0 +1,17 @@
+{
+  "name": "codepsat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "codepsat: screenshot chatu dovnitř, tři odpovědi a upřímný rozbor ven.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0"
+  }
+}
