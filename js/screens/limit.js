@@ -10,6 +10,7 @@ import { toast } from '../ui/toast.js';
 import { confetti } from '../ui/confetti.js';
 import { openPaywall } from './paywall.js';
 import { engineStatus } from '../engine/index.js';
+import { cloudOn, signedIn, refreshMe, joinPendingInvite } from '../core/cloud.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -144,6 +145,17 @@ export const invite = {
     };
     // počet přidaných kámošů hlídá server
     const poll = async () => {
+      if (cloudOn()) {
+        // v ostrém režimu počítá kámoše i odměnu server
+        const before = store.get().invite;
+        await refreshMe();
+        const now = store.get().invite;
+        if (now.joined !== before.joined || now.rewarded !== before.rewarded) {
+          refresh();
+          if (now.rewarded && !before.rewarded) { confetti(document.getElementById('app')); toast(`+${INVITE_REWARD} analýzy jsou tvoje`, { ms: 2600 }); }
+        }
+        return;
+      }
       try {
         const r = await fetch(`api/invite/${store.get().invite.code}`, { cache: 'no-store' });
         if (!r.ok) return;
@@ -158,9 +170,10 @@ export const invite = {
     };
     poll();
     const timer = setInterval(poll, 5000);
-    rewardIfDone(node);
+    if (!cloudOn()) rewardIfDone(node);
 
     const off = on(node, 'click', '[data-act]', async (e, b) => {
+      if (cloudOn() && !signedIn()) { nav.push('login', {}); return; }
       const link = inviteLink(store.get());
       if (b.dataset.act === 'copy') {
         if (await copyText(link)) toast('Odkaz zkopírován');
@@ -196,7 +209,7 @@ export const accepted = {
         <div class="page-head center">
           <span class="label">Pozvánka</span>
           <h1 class="display h-lg">${who ? `${who} tě zve.` : 'Kámoš tě zve.'}</h1>
-          <p class="lead">${p.already ? 'Tuhle pozvánku už máš uplatněnou.' : 'Máš 1 celý rozbor zdarma. Se všemi odpověďmi, red flagy a radami.'}</p>
+          <p class="lead">${p.already ? 'Tuhle pozvánku už máš uplatněnou.' : p.cloud ? 'Založ si účet a máš 1 celý rozbor zdarma. Se všemi odpověďmi, red flagy a radami.' : 'Máš 1 celý rozbor zdarma. Se všemi odpověďmi, red flagy a radami.'}</p>
         </div>
       </div>
       <div class="dock">
@@ -219,6 +232,12 @@ export function claimInvite(code, name) {
   if (!/^[A-Z0-9]{5,8}$/.test(code) || code === s.invite.code) return null;
   const claimed = s.claimed || [];
   if (claimed.includes(code)) return { code, name, already: true };
+  if (cloudOn()) {
+    // bonus dá server, až se kámoš přihlásí (jen nový účet)
+    store.update((x) => { x.claimed = [...(x.claimed || []), code]; x.pendingInvite = { code, name }; });
+    if (signedIn()) joinPendingInvite();
+    return { code, name, already: false, cloud: true };
+  }
   store.update((x) => {
     x.claimed = [...(x.claimed || []), code];
     x.bonusFull += 1;

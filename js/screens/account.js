@@ -11,6 +11,7 @@ import { openPaywall, stashKey } from './paywall.js';
 import { engineStatus } from '../engine/index.js';
 import { applyTheme } from '../core/theme.js';
 import { openDev } from './dev.js';
+import { cloudOn, billingOn, signOut, openPortal, refreshMe } from '../core/cloud.js';
 
 const PROVIDER = { apple: 'Apple', google: 'Google', email: 'e-mail' };
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -74,7 +75,7 @@ function body(s) {
     <div class="card list mx">
       ${s.account ? html`
         <div class="row tall"><span class="row-icon glass">${s.account.provider === 'apple' ? icon.apple() : s.account.provider === 'google' ? icon.google() : icon.mail()}</span>
-          <span class="grow">${g('Přihlášen', 'Přihlášena')} přes ${PROVIDER[s.account.provider]}<span class="sub">${s.account.email || 'Testovací účet v tomhle zařízení'}</span></span></div>
+          <span class="grow">${g('Přihlášen', 'Přihlášena')} přes ${PROVIDER[s.account.provider]}<span class="sub">${s.account.email || (cloudOn() ? '' : 'Testovací účet v tomhle zařízení')}</span></span></div>
         <button type="button" class="row danger" data-act="logout"><span class="grow">Odhlásit se</span></button>`
       : html`<button type="button" class="row tall" data-act="login"><span class="row-icon">${icon.link()}</span>
           <span class="grow">Přihlásit se<span class="sub">Ať o Plus nepřijdeš, když změníš telefon.</span></span>${icon.chev()}</button>`}
@@ -127,12 +128,22 @@ export const account = {
       else if (act === 'logout') {
         const ok = await confirm({ title: 'Odhlásit se?', text: isPlus() ? 'Plus se schová a vrátí se, až se přihlásíš stejně.' : 'Výsledky v historii zůstanou.', ok: 'Odhlásit' });
         if (!ok) return;
+        if (cloudOn()) {
+          await signOut();
+          refresh();
+          toast(g('Odhlášen', 'Odhlášena'), { kind: 'plain' });
+          return;
+        }
         store.update((s) => {
           if (s.plan) { s.stash[stashKey(s.account)] = s.plan; s.plan = null; }
           s.account = null;
         });
         refresh();
         toast(g('Odhlášen', 'Odhlášena'), { kind: 'plain' });
+      } else if (act === 'manage' && billingOn() && store.get().hasBilling) {
+        // zrušení, změna karty a faktury řeší Stripe
+        try { toast('Otevírám správu předplatného…', { kind: 'plain' }); await openPortal(); }
+        catch (err) { toast(err.message || 'Správu teď nejde otevřít.', { kind: 'error' }); }
       } else if (act === 'manage') {
         const p = store.get().plan;
         const v = await choose({
@@ -156,7 +167,7 @@ export const account = {
         sheetText('Soukromí', [
           ['Screenshoty', 'Neukládám je. Žijí jen v paměti telefonu, dokud běží rozbor, pak zmizí.'],
           ['Výsledky', `Text výsledků zůstává jen v tomhle zařízení a maže se podle nastavení (teď ${store.get().settings.retention ? `po ${store.get().settings.retention} dnech` : 'při každém spuštění'}).`],
-          ['Účet', 'Přihlášení je zatím testovací a ukládá se jen sem. Nic se neposílá na žádný server.'],
+          ['Účet', cloudOn() ? 'Účet drží jen e-mail, předplatné a počet analýz. Platby zpracovává Stripe, údaje o kartě nevidíme.' : 'Přihlášení je zatím testovací a ukládá se jen sem. Nic se neposílá na žádný server.'],
           ['AI', 'V živém režimu jde zmenšený screenshot na server, který ho pošle k rozboru Claude. Výsledek se vrátí a nic dalšího se neuchovává.'],
         ]);
       }
@@ -165,6 +176,7 @@ export const account = {
   resume(node) {
     setHTML(node.querySelector('[data-body]'), body(store.get()));
     node.querySelectorAll('.meter').forEach((m) => m.classList.add('go'));
+    if (cloudOn()) refreshMe().then(() => { if (node.isConnected) setHTML(node.querySelector('[data-body]'), body(store.get())); });
   },
 };
 
