@@ -21,8 +21,9 @@ const DATA = path.join(here, 'data');
 const MAX_BODY = 25 * 1024 * 1024;
 
 const ai = await createAI();
-const accounts = await createAccounts();
-const billing = await createBilling(accounts);
+// chyba v nastavení účtů nebo plateb nesmí shodit celý server: appka pak jede v ukázkovém režimu a řekne proč
+const accounts = await createAccounts().catch((e) => ({ enabled: false, reason: `Supabase: ${e.message}` }));
+const billing = await createBilling(accounts).catch((e) => ({ enabled: false, reason: `Stripe: ${e.message}` }));
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -132,6 +133,7 @@ async function api(req, res, url) {
       ok: true, ai: ai.available, model: ai.model, reason: ai.reason || null,
       lan: lan && !accounts.enabled ? `http://${lan}:${PORT}` : null,
       cloud: accounts.enabled ? { ...accounts.publicConfig, billing: billing.enabled } : null,
+      setup: { accounts: accounts.enabled ? 'ok' : accounts.reason, billing: billing.enabled ? 'ok' : billing.reason },
     });
   }
 
