@@ -19,7 +19,7 @@ async function post(path, body, signal) {
 }
 
 export async function analyze(body, { signal, onProgress } = {}) {
-  const res = await post('/api/analyze', body, signal);
+  const res = await post('api/analyze', body, signal);
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '';
@@ -57,13 +57,13 @@ export async function analyze(body, { signal, onProgress } = {}) {
 }
 
 export async function replies(body, { signal } = {}) {
-  const res = await post('/api/replies', body, signal);
+  const res = await post('api/replies', body, signal);
   const j = await res.json();
   return j.replies || [];
 }
 
 export async function rewrite(body, { signal } = {}) {
-  const res = await post('/api/rewrite', body, signal);
+  const res = await post('api/rewrite', body, signal);
   const j = await res.json();
   return j.text || '';
 }

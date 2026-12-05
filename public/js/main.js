@@ -108,7 +108,7 @@ addEventListener('drop', (e) => {
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__installPrompt = e; });
 addEventListener('appinstalled', () => { window.__installPrompt = null; toast('codepsat je na ploše'); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 addEventListener('pagehide', () => store.flush());
 document.addEventListener('visibilitychange', () => { if (document.hidden) store.flush(); });

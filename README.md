@@ -80,3 +80,13 @@ public/js/screens/      jednotlivé obrazovky
 public/js/ui/           Chromík, ikony, panely, toasty, konfety
 public/sw.js            offline režim
 ```
+
+## GitHub Pages
+
+Obsah složky `public/` je ve větvi `gh-pages`, odkud ho GitHub Pages servíruje: https://drixxycekkk.github.io/rizzai/. Tam není server, takže appka běží v ukázkovém režimu a pozvánky se nepočítají. Po změnách aktualizuješ web takhle:
+
+```bash
+git subtree push --prefix public origin gh-pages
+```
+
+Poprvé je potřeba v repozitáři nastavit **Settings → Pages → Source: Deploy from a branch → `gh-pages` / root**.

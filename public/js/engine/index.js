@@ -11,7 +11,7 @@ export async function initEngine() {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 2500);
   try {
-    const r = await fetch('/api/status', { signal: ctrl.signal, cache: 'no-store' });
+    const r = await fetch('api/status', { signal: ctrl.signal, cache: 'no-store' });
     const j = await r.json();
     status = { checked: true, ai: !!j.ai, model: j.model || null, reason: j.reason || null, offline: false, lan: j.lan || null };
   } catch {
