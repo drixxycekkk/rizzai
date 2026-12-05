@@ -1,10 +1,11 @@
 // Živá AI přes náš server (/api/*). Analýza se streamuje jako SSE, ať víme, v jaké je fázi.
 import { EngineError } from './errors.js';
+import { authHeaders } from '../core/cloud.js';
 
 async function post(path, body, signal) {
   let res;
   try {
-    res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+    res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeaders()) }, body: JSON.stringify(body), signal });
   } catch (err) {
     if (err?.name === 'AbortError') throw new EngineError('aborted', 'Zrušeno.');
     throw new EngineError('network', 'Nejde se spojit se serverem.');

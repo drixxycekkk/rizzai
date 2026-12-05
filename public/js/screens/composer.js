@@ -8,6 +8,8 @@ import { icon } from '../ui/icons.js';
 import { navBar, seg, bindSegs, desktopInput, pasteKey } from '../ui/parts.js';
 import { openSheet } from '../ui/sheet.js';
 import { toast } from '../ui/toast.js';
+import { cloudOn, signedIn } from '../core/cloud.js';
+import { engineMode } from '../engine/index.js';
 
 const MODES = [
   { value: 'replies', label: 'Odpovědi' },
@@ -196,6 +198,7 @@ export const composer = {
           haptic([8, 30, 8]);
           return;
         }
+        if (cloudOn() && !signedIn() && engineMode() === 'live') { nav.push('login', { after: 'analyze' }); return; }
         if (!canAnalyze()) { nav.push('limit'); return; }
         nav.push('processing', {
           job: { images: st.images, mode: st.mode, tone: st.tone, context: ctx.value.trim(), thread: entry?.id || null },

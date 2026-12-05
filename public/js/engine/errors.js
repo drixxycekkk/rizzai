@@ -16,6 +16,8 @@ const MESSAGES = {
   bad_json: 'Odpověď se nepovedla přečíst. Zkus to znovu.',
   bad_request: 'Tenhle požadavek server nepřijal. Zkus jiný screenshot.',
   too_large: 'Screenshoty jsou moc velké. Zkus jich poslat méně.',
+  auth_required: 'Přihlas se a zkus to znovu.',
+  internal: 'Na serveru se něco pokazilo. Zkus to znovu.',
 };
 
 export const friendly = (err) => MESSAGES[err?.code] || err?.message || 'Něco se pokazilo. Zkus to znovu.';

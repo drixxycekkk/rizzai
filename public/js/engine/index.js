@@ -5,7 +5,7 @@ import * as remote from './remote.js';
 import { applySettings, genderize, localRewrite } from './text.js';
 import { EngineError, wait } from './errors.js';
 
-let status = { checked: false, ai: false, model: null, reason: null, offline: false, lan: null };
+let status = { checked: false, ai: false, model: null, reason: null, offline: false, lan: null, cloud: null };
 
 export async function initEngine() {
   const ctrl = new AbortController();
@@ -13,9 +13,9 @@ export async function initEngine() {
   try {
     const r = await fetch('api/status', { signal: ctrl.signal, cache: 'no-store' });
     const j = await r.json();
-    status = { checked: true, ai: !!j.ai, model: j.model || null, reason: j.reason || null, offline: false, lan: j.lan || null };
+    status = { checked: true, ai: !!j.ai, model: j.model || null, reason: j.reason || null, offline: false, lan: j.lan || null, cloud: j.cloud || null };
   } catch {
-    status = { checked: true, ai: false, model: null, reason: null, offline: true, lan: null };
+    status = { checked: true, ai: false, model: null, reason: null, offline: true, lan: null, cloud: null };
   } finally {
     clearTimeout(t);
   }

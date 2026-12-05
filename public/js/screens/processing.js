@@ -7,6 +7,7 @@ import { chromik, setMood } from '../ui/chromik.js';
 import { navBar } from '../ui/parts.js';
 import { analyze } from '../engine/index.js';
 import { friendly } from '../engine/errors.js';
+import { cloudOn, refreshMe } from '../core/cloud.js';
 
 const STEPS = {
   replies: ['Čtu screenshot', 'Zjišťuju, jak to myslí', 'Píšu odpovědi'],
@@ -101,6 +102,11 @@ export const processing = {
         }, { signal: ctrl.signal, onProgress: (s) => alive && setStage(s) });
       } catch (err) {
         if (!alive || err?.code === 'aborted') return;
+        if (cloudOn() && ['limit', 'ip_cap', 'plus_cap'].includes(err?.code)) {
+          await refreshMe();
+          if (err.code === 'limit') { nav.replace('limit'); return; }
+        }
+        if (cloudOn() && err?.code === 'auth_required') { nav.replace('login', { after: 'analyze' }); return; }
         nav.replace('error', { kind: 'engine', code: err?.code, message: friendly(err), thumb: job.images[0]?.thumb, job });
         return;
       }
@@ -116,7 +122,9 @@ export const processing = {
       await sleep(350);
       if (!alive) return;
 
-      const credit = consumeCredit() || { full: isPlus() };
+      // v ostrém režimu analýzu odečetl server, jinak se počítá v zařízení
+      const credit = res.credit || consumeCredit() || { full: isPlus() };
+      if (res.credit) refreshMe();
       const now = new Date().toISOString();
       if (thread) {
         updateEntry(thread.id, (e) => {

@@ -8,7 +8,9 @@ import { applyTheme } from './core/theme.js';
 import { filesFrom, setHandoff } from './core/images.js';
 import { initSheets, sheetCount } from './ui/sheet.js';
 import { initToasts, toast } from './ui/toast.js';
-import { initEngine } from './engine/index.js';
+import { initEngine, engineStatus } from './engine/index.js';
+import { initCloud, cloudOn, signedIn, refreshMe, joinPendingInvite } from './core/cloud.js';
+import { isPlus } from './core/model.js';
 
 import { onboarding, install } from './screens/onboarding.js';
 import { home } from './screens/home.js';
@@ -18,7 +20,7 @@ import { composer } from './screens/composer.js';
 import { processing, error } from './screens/processing.js';
 import { results, edit, copied } from './screens/results.js';
 import { analysis, story, thread } from './screens/analysis.js';
-import { login, done } from './screens/paywall.js';
+import { login, done, resumeAfterLogin } from './screens/paywall.js';
 import { limit, invite, accepted, claimInvite } from './screens/limit.js';
 import { openDev } from './screens/dev.js';
 import { openDemoInfo } from './ui/demo.js';
@@ -53,8 +55,10 @@ async function boot() {
   on($('screens'), 'click', '[data-act="back"]', () => nav.back());
   on($('screens'), 'click', '[data-demo]', () => openDemoInfo());
 
-  // engine nesmí zdržet start: max 1,5 s
-  await Promise.race([initEngine(), new Promise((r) => setTimeout(r, 1500))]);
+  // engine nesmí zdržet start (sám má limit 2,5 s), přihlášení max 5 s
+  await initEngine();
+  const cloudCfg = engineStatus().cloud;
+  if (cloudCfg) await Promise.race([initCloud(cloudCfg), new Promise((r) => setTimeout(r, 5000))]);
 
   purgeHistory();
 
@@ -66,7 +70,12 @@ async function boot() {
     const p = claimInvite(code, (url.searchParams.get('n') || '').slice(0, 24));
     if (p) start = ['accepted', p];
   }
-  if (url.search) history.replaceState(history.state, '', url.pathname + url.hash);
+  const checkout = url.searchParams.get('checkout');
+  if (url.search) history.replaceState(history.state, '', url.pathname + (/access_token|error_description/.test(url.hash) ? '' : url.hash));
+  if (cloudOn() && signedIn()) {
+    if (store.get().afterLogin) setTimeout(resumeAfterLogin, 900);
+    else joinPendingInvite();
+  }
 
   if (!start) start = store.get().onboarded ? ['home', {}] : ['onboarding', {}];
   await nav.root(start[0], start[1]);
@@ -74,7 +83,19 @@ async function boot() {
   setTimeout(() => $('boot').classList.add('out'), 350);
   setTimeout(() => $('boot').remove(), 1100);
 
+  if (checkout) afterCheckout(checkout);
   if (location.hash === '#dev') { history.replaceState(history.state, '', location.pathname); setTimeout(openDev, 600); }
+}
+
+// Návrat ze Stripe: webhook může chvilku trvat, tak se párkrát zeptáme.
+async function afterCheckout(result) {
+  if (result !== 'success') { toast('Platba zrušená. Nic se nestrhlo.', { kind: 'plain' }); return; }
+  for (let i = 0; i < 12; i += 1) {
+    await refreshMe();
+    if (isPlus()) { nav.push('done', {}); return; }
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  toast('Platba prošla. Plus se zapne do pár minut.', { ms: 4000 });
 }
 
 // ---------- klávesy ----------

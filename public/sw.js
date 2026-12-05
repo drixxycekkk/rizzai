@@ -1,5 +1,5 @@
 // Service worker: appka se otevře i bez signálu. Vždy zkouší síť (ať jsou změny hned vidět), cache je záloha.
-const VERSION = 'codepsat-v3';
+const VERSION = 'codepsat-v4';
 // cesty jsou relativní, ať appka běží v kořeni webu i v podsložce (GitHub Pages)
 const ROOT = new URL('./', self.location).href;
 const SHELL = ['./', 'css/app.css', 'css/screens.css', 'js/main.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/favicon.svg'].map((p) => new URL(p, ROOT).href);

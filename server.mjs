@@ -12,6 +12,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 loadEnv(path.join(here, '.env'));
 
 const { createAI, AIError } = await import('./lib/ai.mjs');
+const { createAccounts } = await import('./lib/accounts.mjs');
+const { createBilling } = await import('./lib/billing.mjs');
 
 const PORT = Number(process.env.PORT) || 4174;
 const PUBLIC = path.join(here, 'public');
@@ -19,6 +21,8 @@ const DATA = path.join(here, 'data');
 const MAX_BODY = 25 * 1024 * 1024;
 
 const ai = await createAI();
+const accounts = await createAccounts();
+const billing = await createBilling(accounts);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -67,7 +71,7 @@ function sendJSON(res, status, body) {
   res.end(data);
 }
 
-function readBody(req) {
+function readRaw(req) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
@@ -76,12 +80,28 @@ function readBody(req) {
       if (size > MAX_BODY) { reject(Object.assign(new Error('too_large'), { status: 413 })); req.destroy(); return; }
       chunks.push(c);
     });
-    req.on('end', () => {
-      try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); }
-      catch { reject(Object.assign(new Error('bad_json'), { status: 400 })); }
-    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
+}
+
+async function readBody(req) {
+  const raw = await readRaw(req);
+  if (!raw.length) return {};
+  try { return JSON.parse(raw.toString('utf8')); } catch { throw Object.assign(new Error('bad_json'), { status: 400 }); }
+}
+
+// Za proxy (Railway, Render, Fly) je skutečná IP v X-Forwarded-For. Věříme jí jen s TRUST_PROXY=1.
+function clientIp(req) {
+  const fwd = process.env.TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || req.socket.remoteAddress || null;
+}
+
+// Kam se vrátit z platby: APP_URL, jinak adresa, ze které request přišel.
+function appUrl(req) {
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/?$/, '/');
+  const proto = process.env.TRUST_PROXY === '1' ? String(req.headers['x-forwarded-proto'] || 'http').split(',')[0] : 'http';
+  return `${proto}://${req.headers.host}/`;
 }
 
 function aiErrorBody(err) {
@@ -90,18 +110,97 @@ function aiErrorBody(err) {
 }
 
 // ---------- API ----------
+// Kdo volá: přihlášený uživatel (v ostrém režimu povinné pro AI).
+async function requireUser(req, res) {
+  const user = await accounts.userFrom(req);
+  if (!user) { sendJSON(res, 401, { code: 'auth_required', message: 'Přihlas se.' }); return null; }
+  return user;
+}
+
+const LIMIT_MSG = {
+  limit: 'Dnešní analýza zdarma je pryč.',
+  ip_cap: 'Z téhle sítě už dnes bylo moc analýz zdarma. Zkus to zítra, nebo si vezmi Plus.',
+  plus_cap: 'Na dnešek je toho dost i pro Plus. Zítra zase.',
+};
+
 async function api(req, res, url) {
   const p = url.pathname;
 
   if (p === '/api/status' && req.method === 'GET') {
     const lan = lanAddress();
-    return sendJSON(res, 200, { ok: true, ai: ai.available, model: ai.model, reason: ai.reason || null, lan: lan ? `http://${lan}:${PORT}` : null });
+    return sendJSON(res, 200, {
+      ok: true, ai: ai.available, model: ai.model, reason: ai.reason || null,
+      lan: lan && !accounts.enabled ? `http://${lan}:${PORT}` : null,
+      cloud: accounts.enabled ? { ...accounts.publicConfig, billing: billing.enabled } : null,
+    });
+  }
+
+  // Stripe webhook: potřebuje přesné bajty těla, proto před JSON parsováním.
+  if (p === '/api/stripe/webhook' && req.method === 'POST') {
+    if (!billing.enabled) return sendJSON(res, 404, { code: 'not_found' });
+    const raw = await readRaw(req);
+    try {
+      const type = await billing.webhook(raw, req.headers['stripe-signature']);
+      log(`stripe: ${type}`);
+      return sendJSON(res, 200, { received: true });
+    } catch (err) {
+      log(`stripe webhook chyba: ${err.message}`);
+      return sendJSON(res, err.status || 500, { code: err.message });
+    }
+  }
+
+  if (accounts.enabled && p === '/api/me' && req.method === 'GET') {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    return sendJSON(res, 200, { ...(await accounts.state(user.id)), email: user.email || null, provider: user.app_metadata?.provider || 'email' });
+  }
+
+  if (accounts.enabled && p === '/api/invite/join' && req.method === 'POST') {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const body = await readBody(req);
+    const code = String(body.code || '').toUpperCase();
+    if (!validCode(code)) return sendJSON(res, 400, { code: 'bad_code' });
+    const r = await accounts.joinInvite(user.id, code);
+    if (r.ok) log('pozvánka přijata');
+    return sendJSON(res, 200, r);
+  }
+
+  if (p === '/api/checkout' && req.method === 'POST') {
+    if (!billing.enabled) return sendJSON(res, 503, { code: 'billing_off', message: 'Platby nejsou zapnuté.' });
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const body = await readBody(req);
+    return sendJSON(res, 200, { url: await billing.checkout(user, body.tier, appUrl(req)) });
+  }
+
+  if (p === '/api/portal' && req.method === 'POST') {
+    if (!billing.enabled) return sendJSON(res, 503, { code: 'billing_off', message: 'Platby nejsou zapnuté.' });
+    const user = await requireUser(req, res);
+    if (!user) return;
+    return sendJSON(res, 200, { url: await billing.portal(user, appUrl(req)) });
   }
 
   if (p === '/api/analyze' && req.method === 'POST') {
     if (!ai.available) return sendJSON(res, 503, { code: 'ai_unavailable', message: ai.reason });
+    let user = null;
+    if (accounts.enabled) { user = await requireUser(req, res); if (!user) return; }
     const body = await readBody(req);
     if (!Array.isArray(body.images) || !body.images.length) return sendJSON(res, 400, { code: 'bad_request', message: 'Chybí screenshot.' });
+
+    // v ostrém režimu se analýza odečte předem a při chybě vrátí
+    const ip = clientIp(req);
+    let credit = null;
+    if (user) {
+      credit = await accounts.consume(user.id, ip);
+      if (!credit.ok) return sendJSON(res, 402, { code: credit.reason, message: LIMIT_MSG[credit.reason] || LIMIT_MSG.limit });
+    }
+    let charged = !!credit;
+    const refund = async () => {
+      if (!charged) return;
+      charged = false;
+      await accounts.refund(user.id, credit.kind, ip).catch((e) => log(`refund chyba: ${e.message}`));
+    };
 
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
@@ -118,9 +217,11 @@ async function api(req, res, url) {
     try {
       send('progress', { stage: 0 });
       const result = await ai.analyze(body, { signal: controller.signal, onProgress: (stage) => send('progress', { stage }) });
-      send('result', result);
+      if (result.readable === false) await refund(); // nečitelný screenshot se nepočítá
+      send('result', credit ? { ...result, credit: { full: !!credit.full && charged, kind: charged ? credit.kind : null } } : result);
       log(`analyze ok ${Date.now() - started} ms, ${body.images.length} img, režim ${body.mode}`);
     } catch (err) {
+      await refund();
       const e = aiErrorBody(err);
       if (e.code !== 'aborted') log(`analyze chyba: ${e.code} ${e.message}`);
       send('error', e);
@@ -131,21 +232,22 @@ async function api(req, res, url) {
     return;
   }
 
-  if (p === '/api/replies' && req.method === 'POST') {
+  if ((p === '/api/replies' || p === '/api/rewrite') && req.method === 'POST') {
     if (!ai.available) return sendJSON(res, 503, { code: 'ai_unavailable', message: ai.reason });
+    if (accounts.enabled) {
+      const user = await requireUser(req, res);
+      if (!user) return;
+      if (!(await accounts.bumpExtra(user.id))) return sendJSON(res, 429, { code: 'rate_limit', message: 'Na dnešek je toho dost. Zítra zase.' });
+    }
     const body = await readBody(req);
-    try { return sendJSON(res, 200, { replies: await ai.replies(body) }); }
-    catch (err) { return sendJSON(res, 502, aiErrorBody(err)); }
+    try {
+      if (p === '/api/replies') return sendJSON(res, 200, { replies: await ai.replies(body) });
+      return sendJSON(res, 200, { text: await ai.rewrite(body) });
+    } catch (err) { return sendJSON(res, 502, aiErrorBody(err)); }
   }
 
-  if (p === '/api/rewrite' && req.method === 'POST') {
-    if (!ai.available) return sendJSON(res, 503, { code: 'ai_unavailable', message: ai.reason });
-    const body = await readBody(req);
-    try { return sendJSON(res, 200, { text: await ai.rewrite(body) }); }
-    catch (err) { return sendJSON(res, 502, aiErrorBody(err)); }
-  }
-
-  const inv = p.match(/^\/api\/invite\/([A-Za-z0-9]+)(\/join)?$/);
+  // Pozvánky bez účtů (lokální režim): počítadlo v ./data
+  const inv = !accounts.enabled && p.match(/^\/api\/invite\/([A-Za-z0-9]+)(\/join)?$/);
   if (inv) {
     const code = inv[1].toUpperCase();
     if (!validCode(code)) return sendJSON(res, 400, { code: 'bad_code' });
@@ -191,6 +293,8 @@ async function serveStatic(req, res, url) {
       'Cache-Control': ext === '.png' || ext === '.svg' ? 'public, max-age=3600' : 'no-cache',
       ETag: etag,
       'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'X-Frame-Options': 'DENY',
     };
     if (req.headers['if-none-match'] === etag) {
       res.writeHead(304, headers);
@@ -217,7 +321,8 @@ const server = http.createServer(async (req, res) => {
     return await serveStatic(req, res, url);
   } catch (err) {
     const status = err.status || 500;
-    if (!res.headersSent) sendJSON(res, status, { code: err.message || 'internal' });
+    if (status >= 500) log(`chyba ${req.method} ${url.pathname}: ${err.message}`);
+    if (!res.headersSent) sendJSON(res, status, { code: status >= 500 ? 'internal' : err.message, message: status >= 500 ? 'Na serveru se něco pokazilo.' : undefined });
     else res.end();
   }
 });
@@ -231,7 +336,9 @@ server.listen(PORT, () => {
   console.log('');
   console.log('  codepsat běží');
   console.log(`  počítač:  http://localhost:${PORT}`);
-  if (lan) console.log(`  mobil:    http://${lan}:${PORT}  (stejná wifi)`);
+  if (lan && !accounts.enabled) console.log(`  mobil:    http://${lan}:${PORT}  (stejná wifi)`);
+  console.log(`  účty:     ${accounts.enabled ? 'Supabase (ostrý režim)' : `jen v zařízení. ${accounts.reason}`}`);
+  console.log(`  platby:   ${billing.enabled ? 'Stripe' : `testovací. ${billing.reason}`}`);
   console.log(`  mozek:    ${ai.available ? `Claude (${ai.model}), čte screenshoty doopravdy` : `ukázkový režim. ${ai.reason}`}`);
   console.log('');
 });
