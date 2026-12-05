@@ -70,11 +70,12 @@ export const limit = {
 // Na localhostu by odkaz kámošovi nefungoval: použijeme adresu počítače ve wifi.
 function inviteOrigin() {
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-  return (local && engineStatus().lan) || location.origin;
+  const dir = location.pathname.replace(/[^/]*$/, '');
+  return new URL(dir, (local && engineStatus().lan) || location.origin).href;
 }
 
 function inviteLink(s) {
-  const u = new URL('/', inviteOrigin());
+  const u = new URL(inviteOrigin());
   u.searchParams.set('i', s.invite.code);
   if (s.invite.name) u.searchParams.set('n', s.invite.name);
   return u.toString();
@@ -144,7 +145,7 @@ export const invite = {
     // počet přidaných kámošů hlídá server
     const poll = async () => {
       try {
-        const r = await fetch(`/api/invite/${store.get().invite.code}`, { cache: 'no-store' });
+        const r = await fetch(`api/invite/${store.get().invite.code}`, { cache: 'no-store' });
         if (!r.ok) return;
         const j = await r.json();
         const sim = store.get().invite.simulated || 0;
@@ -223,7 +224,7 @@ export function claimInvite(code, name) {
     x.bonusFull += 1;
     x.pendingInvite = { code, name };
   });
-  fetch(`/api/invite/${code}/join`, {
+  fetch(`api/invite/${code}/join`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ device: s.device }),
