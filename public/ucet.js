@@ -75,7 +75,7 @@ function render(a) {
 
   // stav
   const big = $('state-big');
-  big.className = 'state-big';
+  big.className = 'plan-price';
   $('meter').hidden = true;
   if (a.plus && a.status === 'past_due') {
     big.textContent = 'Platba se nepovedla';
