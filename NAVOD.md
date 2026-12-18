@@ -86,14 +86,14 @@ Kdyby tam bylo `úložiště: soubor data/phones.json`, server nevidí Supabase.
 
 ## 6. Zkratka do iPhonu
 
-Zkratka je hotová a podepsaná. Je to soubor `Odepiš.shortcut` ve složce `codepsat` (o úroveň výš než tohle repo) a míří na `rizzai-production.up.railway.app`.
+Zkratka je hotová a podepsaná. Je to soubor `codepsat.shortcut` ve složce `codepsat` (o úroveň výš než tohle repo) a míří na `rizzai-production.up.railway.app`.
 
 1. Ve Finderu na soubor klikni pravým → **Sdílet → AirDrop** → tvůj iPhone.
-2. V iPhonu otevři aplikaci **Soubory** → **Stažené** (nebo vyhledej „Odepiš“) a klepni na soubor. Otevřou se Zkratky, tam dej **Přidat zkratku**.
-3. **Nastavení → Akční tlačítko** → přejeď na **Zkratka** → vyber **Odepiš**.
-   Bez akčního tlačítka (starší než iPhone 15 Pro): **Nastavení → Zpřístupnění → Dotyk → Klepnutí na zadní stranu → Poklepání** → Odepiš.
+2. V iPhonu otevři aplikaci **Soubory** → **Stažené** (nebo vyhledej „codepsat“) a klepni na soubor. Otevřou se Zkratky, tam dej **Přidat zkratku**.
+3. **Nastavení → Akční tlačítko** → přejeď na **Zkratka** → vyber **codepsat**.
+   Bez akčního tlačítka (starší než iPhone 15 Pro): **Nastavení → Zpřístupnění → Dotyk → Klepnutí na zadní stranu → Poklepání** → codepsat.
 
-Když zkratku později vyrobíš znovu (`python3 tools/zkratka.py --out ../Odepiš.shortcut`), je potřeba ji v iPhonu přidat znovu.
+Když zkratku později vyrobíš znovu (`python3 tools/zkratka.py --out ../codepsat.shortcut`), je potřeba ji v iPhonu přidat znovu.
 
 ## 7. Co vyzkoušet
 
@@ -127,5 +127,5 @@ Každá odpověď je v logu na Railway, třeba `odpověď ok 2300 ms, 95 kB, tok
 
 - Stripe naostro: živé klíče, skutečná cena, nový webhook a odkaz na portál bez `test_`. Proměnnou `CODEPSAT_FREE` smaž.
 - Vlastní doména: adresa je ve zkratce natvrdo, takže zkratku vyrob s doménou dřív, než ji sdílíš (`python3 tools/zkratka.py --url https://tvoje-domena`). Doménu pak uvidí i lidi v dotazu na povolení.
-- Odkaz pro ostatní: Zkratky → Odepiš → **Sdílet → Kopírovat odkaz iCloudu** a vlož ho na Railway do `SHORTCUT_ICLOUD_URL`. Tlačítko na webu se samo zapne.
+- Odkaz pro ostatní: Zkratky → codepsat → **Sdílet → Kopírovat odkaz iCloudu** a vlož ho na Railway do `SHORTCUT_ICLOUD_URL`. Tlačítko na webu se samo zapne.
 - Obchodní podmínky a zásady ochrany osobních údajů: prodáváte předplatné a snímky cizích chatů jdou do Claude API.

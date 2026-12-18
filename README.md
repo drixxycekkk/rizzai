@@ -1,6 +1,6 @@
 # codepsat
 
-Podržíš akční tlačítko na iPhonu a zkratka **Odepiš** vyfotí obrazovku. Server z chatu vyčte, jak píšeš a jaký má konverzace tón, a vrátí **jednu** odpověď napsanou tvým stylem. Zkratka ji zkopíruje do schránky, takže ji stačí vložit. Žádný účet ani nastavování.
+Podržíš akční tlačítko na iPhonu a zkratka **codepsat** vyfotí obrazovku. Server z chatu vyčte, jak píšeš a jaký má konverzace tón, a vrátí **jednu** odpověď napsanou tvým stylem. Zkratka ji zkopíruje do schránky, takže ji stačí vložit. Žádný účet ani nastavování.
 
 Každá zkratka má 5 odpovědí zdarma. Pak ji tlačítko pošle na web, kde si jde koupit předplatné (Stripe). Web (`public/`) má jen dvě stránky: návod, jak si zkratku přidat (`/`), a předplatné (`/predplatne`).
 
@@ -122,7 +122,7 @@ lib/ids.mjs         číslo zkratky, jeho otisk a podepsané odkazy na předplat
 lib/phones.mjs      počty odpovědí a předplatné (Supabase, nebo soubor)
 lib/billing.mjs     Stripe: cena, platba, webhooky
 supabase/schema.sql tabulka codepsat_phones a funkce codepsat_take / codepsat_refund
-tools/zkratka.py    vyrobí a podepíše zkratku Odepiš.shortcut
+tools/zkratka.py    vyrobí a podepíše zkratku codepsat.shortcut
 public/             web: návod (index.html, site.js), předplatné (predplatne.html, predplatne.js), site.css
 public/sw.js        odhlásí service worker staré appky v prohlížečích, kde zůstal
 NAVOD.md            jak to nasadit a otestovat na iPhonu

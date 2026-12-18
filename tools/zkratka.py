@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vyrobí zkratku „Odepiš“ pro iPhone (akční tlačítko).
+"""Vyrobí zkratku „codepsat“ pro iPhone (akční tlačítko).
 
 Zkratka vyfotí obrazovku, pošle snímek na server a odpověď zkopíruje do schránky.
 Spouští se na Macu (podepisuje ji příkaz `shortcuts`, který je jen v macOS):
@@ -13,6 +13,7 @@ Pak ve Zkratkách Sdílet → Kopírovat odkaz iCloudu a odkaz dej do SHORTCUT_I
 Texty oznámení posílá server (pole "title" a "message"), takže jdou měnit bez nové zkratky.
 """
 import argparse
+import base64
 import os
 import plistlib
 import subprocess
@@ -22,6 +23,8 @@ import uuid
 
 DEFAULT_URL = 'https://rizzai-production.up.railway.app'
 ID_FILE = 'codepsat.txt'  # číslo zkratky, ve složce Zkratky (iCloud Drive)
+# logo do oznámení (malý náhled vpravo), je přímo ve zkratce, takže se nic nestahuje
+LOGO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logo-oznameni.png')
 
 # vzhled: bublina chatu na světle modré (nejblíž barvě webu #4FC3F7)
 ICON_GLYPH = 0xE816   # CHATBUBBLE
@@ -77,14 +80,17 @@ def end_if(group):
     return action('is.workflow.actions.conditional', UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=2)
 
 
-def notify(title, body):
+def notify(title, body, logo):
     return action('is.workflow.actions.notification', UUID=uid(), WFNotificationActionTitle=title,
-                  WFNotificationActionBody=body, WFNotificationActionSound=False)
+                  WFNotificationActionBody=body, WFNotificationActionSound=False, WFInput=var(logo, 'Renamed Item'))
 
 
 def build(url):
     f, saved_id, shot, jpeg, small, http = (uid() for _ in range(6))
     reply, title, message, link, new_id = (uid() for _ in range(5))
+    logo_text, logo_data, logo = (uid() for _ in range(3))
+    with open(LOGO, 'rb') as fh:
+        logo_b64 = base64.b64encode(fh.read()).decode()
     g_reply, g_message, g_link, g_id = (uid() for _ in range(4))
     dv = 'Dictionary Value'
     return {
@@ -103,20 +109,24 @@ def build(url):
             action('is.workflow.actions.downloadurl', UUID=http, WFURL=url.rstrip('/') + '/api/reply', WFHTTPMethod='POST',
                    ShowHeaders=True, WFHTTPHeaders=headers([('X-Codepsat-Id', text(action_uuid=saved_id, name='Text'))]),
                    WFHTTPBodyType='File', WFRequestVariable=var(small, 'Resized Image')),
+            # logo do oznámení: text v base64 → obrázek codepsat.png
+            action('is.workflow.actions.gettext', UUID=logo_text, WFTextActionText=text(logo_b64)),
+            action('is.workflow.actions.base64encode', UUID=logo_data, WFEncodeMode='Decode', WFInput=var(logo_text, 'Text')),
+            action('is.workflow.actions.setitemname', UUID=logo, WFName='codepsat.png', WFInput=var(logo_data, 'Base64 Encoded')),
             value_of(reply, http, 'reply'),
             value_of(title, http, 'title'),
             # odpověď přišla: do schránky, krátce zavibrovat a ukázat ji
             when_has_value(g_reply, reply, dv),
             action('is.workflow.actions.setclipboard', UUID=uid(), WFInput=var(reply, dv)),
             action('is.workflow.actions.vibrate', UUID=uid()),
-            notify(text(action_uuid=title, name=dv), text(action_uuid=reply, name=dv)),
+            notify(text(action_uuid=title, name=dv), text(action_uuid=reply, name=dv), logo),
             otherwise(g_reply),
             # nepovedlo se: ukázat proč (věta od serveru), a když server poslal odkaz (předplatné), otevřít ho
             value_of(message, http, 'message'),
             when_has_value(g_message, message, dv),
-            notify(text(action_uuid=title, name=dv), text(action_uuid=message, name=dv)),
+            notify(text(action_uuid=title, name=dv), text(action_uuid=message, name=dv), logo),
             otherwise(g_message),
-            notify(text('Odpověď se nepovedla'), text('Server teď neodpovídá. Zkus to za chvíli.')),
+            notify(text('Odpověď se nepovedla'), text('Server teď neodpovídá. Zkus to za chvíli.'), logo),
             end_if(g_message),
             value_of(link, http, 'url'),
             when_has_value(g_link, link, dv),
@@ -145,7 +155,7 @@ def build(url):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--url', default=DEFAULT_URL, help=f'adresa serveru (výchozí {DEFAULT_URL})')
-    ap.add_argument('--out', default='Odepiš.shortcut', help='kam uložit podepsanou zkratku')
+    ap.add_argument('--out', default='codepsat.shortcut', help='kam uložit podepsanou zkratku')
     ap.add_argument('--unsigned', action='store_true', help='nepodepisovat (jen pro kontrolu obsahu)')
     a = ap.parse_args()
 

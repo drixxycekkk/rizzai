@@ -1,12 +1,12 @@
-# Zkratka „Odepiš“ (akční tlačítko)
+# Zkratka „codepsat“ (akční tlačítko)
 
 Zkratku vyrábí skript, ne ruční klikání. Na Macu (podepisuje ji příkaz `shortcuts`):
 
 ```bash
-python3 tools/zkratka.py --out ../Odepiš.shortcut
+python3 tools/zkratka.py --out ../codepsat.shortcut
 ```
 
-Uloží `Odepiš.shortcut` s adresou serveru naostro. Pro jinou adresu (třeba vlastní doménu) přidej `--url https://tvoje-adresa`.
+Uloží `codepsat.shortcut` s adresou serveru naostro. Pro jinou adresu (třeba vlastní doménu) přidej `--url https://tvoje-adresa`.
 
 Vzhled: bílá bublina chatu na světle modré (ikona `CHATBUBBLE`, barva `LIGHT_BLUE`, nejblíž barvě webu). Texty oznámení posílá server, takže jdou měnit bez nové zkratky.
 
@@ -23,11 +23,11 @@ Vzhled: bílá bublina chatu na světle modré (ikona `CHATBUBBLE`, barva `LIGHT
 
 ## Dostat ji do iPhonu
 
-Postup je v [NAVOD.md](NAVOD.md#6-zkratka-do-iphonu): AirDrop → Soubory → Přidat zkratku → Nastavení → Akční tlačítko → Zkratka → Odepiš.
+Postup je v [NAVOD.md](NAVOD.md#6-zkratka-do-iphonu): AirDrop → Soubory → Přidat zkratku → Nastavení → Akční tlačítko → Zkratka → codepsat.
 
 ## Odkaz pro ostatní
 
-1. V aplikaci Zkratky podrž **Odepiš** → **Sdílet** → **Kopírovat odkaz iCloudu**.
+1. V aplikaci Zkratky podrž **codepsat** → **Sdílet** → **Kopírovat odkaz iCloudu**.
 2. Vlož ho na Railway do `SHORTCUT_ICLOUD_URL`. Tlačítko „Přidat zkratku do iPhonu“ na webu se zapne samo.
 
 **Pozor na adresu:** adresa serveru je ve zkratce natvrdo. Když se později změní, musí si každý zkratku přidat znovu. Jestli plánujete vlastní doménu, vyrobte zkratku s ní ještě před sdílením odkazu.
