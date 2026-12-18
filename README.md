@@ -40,12 +40,12 @@ Bez Stripu je placení vypnuté a všechno je zdarma (jen se stropy). Se Stripem
 
 1. Zkratka hned po podržení pořídí snímek obrazovky a převede ho na JPEG o šířce 800 px. Pak načte své číslo ze souboru `codepsat.txt` ve složce Zkratky. Napoprvé tam žádné není.
 2. Snímek pošle na `POST /api/reply`. Číslo zkratky jde v hlavičce `X-Codepsat-Id` a verze zkratky v `X-Codepsat-Verze`.
-3. Server ověří, že zkratka má ještě odpovědi zdarma nebo předplatné, a pošle snímek Claude Haiku 5.5 (nízké úsilí, strukturovaný výstup). Model nejdřív vypíše posledních 5 zpráv a u každé, kdo ji poslal, a teprve potom píše odpověď, aby si nepletl strany. K tomu dostane tón z nastavení a to, co se codepsat o stylu člověka naučil dřív.
+3. Server ověří, že zkratka má ještě odpovědi zdarma nebo předplatné, a pošle snímek Claude Haiku 5.5 (nízké úsilí, strukturovaný výstup). Model nejdřív vypíše posledních 5 zpráv a u každé, kdo ji poslal, pak od koho je ta poslední, a teprve potom píše odpověď, aby si nepletl strany. Háčky, první písmeno, tečku na konci a emoji nakonec srovná `lib/fit.mjs` podle vlastních zpráv člověka. K tomu dostane tón z nastavení a to, co se codepsat o stylu člověka naučil dřív.
 4. Zkratka odpověď zkopíruje, zavibruje a ukáže oznámení. Nadpis posílá server, třeba „Zkopírováno · zbývají 3 zdarma“. Když se odpověď nepovede, ukáže důvod. Když došly odpovědi zdarma, nebo když na obrazovce není chat (třeba plocha), otevře nastavení.
 5. Napoprvé server pošle nové číslo zkratky a ta si ho uloží do `codepsat.txt`. Server si z čísla ukládá jen otisk SHA-256.
 6. Teprve po odeslání odpovědi začne na pozadí přepis a učení, takže na ně nikdo nečeká.
 
-Když člověk podrží tlačítko do 10 minut znovu, dostane jiný návrh. Poslední 3 návrhy si server pamatuje jen v paměti.
+Když člověk podrží tlačítko do 3 minut znovu a v chatu nic nepřibylo, dostane jiný nápad. Server proto krátce po návrhu píše dvě odpovědi naráz, běžnou a s jiným nápadem, a vybere podle toho, jestli je na snímku pořád stejný chat. Takové podržení stojí dvě volání, ale netrvá déle. Poslední chat a 3 návrhy jsou jen v paměti.
 
 Odpověď, která se nepovede (na snímku není chat, chyba AI, strop), se nepočítá. Odpověď zdarma se vrátí.
 
@@ -153,6 +153,7 @@ Mazání jmen dělá model a není neomylné. Přepisy proto ber pořád jako os
 server.mjs          server: web, API, odpovědi zdarma, denní stropy
 lib/ai.mjs          volání Claude API: odpověď, přepis, styl, chyby
 lib/prompt.mjs      zadání pro model a tvar toho, co vrací
+lib/fit.mjs         srovná odpověď podle toho, jak člověk píše (háčky, velká písmena, tečka, emoji)
 lib/learning.mjs    učení na pozadí: přepis, mazání jmen, co člověk poslal, styl
 lib/image.mjs       vytažení obrázku z požadavku a kontrola formátu
 lib/ids.mjs         číslo zkratky, jeho otisk a podepsané odkazy na nastavení

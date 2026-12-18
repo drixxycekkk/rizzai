@@ -18,7 +18,7 @@ const { newPhoneId, validPhoneId, phoneKey, createTokens } = await import('./lib
 const { createPhones } = await import('./lib/phones.mjs');
 const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
-const { createLearning } = await import('./lib/learning.mjs');
+const { createLearning, newSince } = await import('./lib/learning.mjs');
 
 const PORT = Number(process.env.PORT) || 4174;
 const PUBLIC = path.join(here, 'public');
@@ -172,13 +172,25 @@ function countReply(ip, phone, plus) {
 }
 
 // ---------- Další podržení ve stejném chatu ----------
-// Když člověk podrží tlačítko hned znovu, odpověď mu nesedla a má přijít jiná. Server si proto pár minut pamatuje,
-// co navrhl. Je to jen v paměti a nikam se to neukládá.
-const SHOWN_FOR = 10 * 60 * 1000;
-const shown = new Map(); // otisk zkratky → poslední návrhy [{ text, at }]
-const shownTo = (phone) => (shown.get(phone) || []).filter((x) => Date.now() - x.at < SHOWN_FOR);
-const remember = (phone, text) => shown.set(phone, [...shownTo(phone), { text, at: Date.now() }].slice(-3));
-setInterval(() => { for (const phone of shown.keys()) if (!shownTo(phone).length) shown.delete(phone); }, SHOWN_FOR).unref();
+// Když člověk podrží tlačítko hned znovu a v chatu nic nepřibylo, návrh mu nesedl a má přijít jiný nápad.
+// Server si proto pár minut pamatuje poslední chat a co v něm navrhl. Je to jen v paměti, nikam se to neukládá.
+const SHOWN_FOR = 3 * 60 * 1000;
+const shown = new Map(); // otisk zkratky → { last: poslední zprávy chatu, texts: co dostal navržené, at }
+setInterval(() => { for (const [phone, s] of shown) if (Date.now() - s.at > SHOWN_FOR) shown.delete(phone); }, SHOWN_FOR).unref();
+
+/**
+ * Nechá napsat odpověď. Jestli je to pořád stejný chat, se pozná až ze snímku, a čekat na dvě volání po sobě je dlouhé.
+ * Krátce po předchozím návrhu se proto píšou dvě odpovědi naráz: běžná a „jiný nápad“. Druhá se použije, jen když
+ * v chatu nic nepřibylo. Starý návrh se tak nikdy nedostane do odpovědi v jiném chatu.
+ */
+async function writeFor(phone, write) {
+  const prev = shown.get(phone);
+  if (!prev || Date.now() - prev.at > SHOWN_FOR) return { r: await write([]), before: [] };
+  const [plain, other] = await Promise.allSettled([write([]), write(prev.texts)]);
+  if (plain.status === 'rejected') throw plain.reason;
+  if (newSince(prev.last, plain.value.last)?.length !== 0) return { r: plain.value, before: [] };
+  return { r: other.value?.reply ? other.value : plain.value, before: prev.texts };
+}
 
 // ---------- Odpověď pro zkratku ----------
 // Vždy 200 a JSON. Zkratka ukáže oznámení s nadpisem "title".
@@ -278,8 +290,8 @@ async function reply(req, res) {
   res.on('close', () => { if (!res.writableEnded) controller.abort(); });
   try {
     const picture = { type, data: image.toString('base64') };
-    const before = shownTo(phone).map((x) => x.text);
-    const r = await ai.reply({ image: picture, tone: plan.tone, style: plan.style, shown: before }, { signal: controller.signal });
+    const write = (shown) => ai.reply({ image: picture, tone: plan.tone, style: plan.style, shown }, { signal: controller.signal });
+    const { r, before } = await writeFor(phone, write);
     if (!r.readable || !r.reply) {
       await giveBack();
       countReply(ip, phone, plan.plus); // odpověď zdarma se vrátí, ale do stropu proti zneužití se volání počítá
@@ -295,7 +307,7 @@ async function reply(req, res) {
     const how = `${tone}${plan.style?.text ? ', zná styl' : ''}${before.length ? `, ${before.length + 1}. návrh` : ''}`;
     log(`odpověď ok ${Date.now() - started} ms, ${Math.round(image.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
     sendJSON(res, 200, { ...extra, title: okTitle(plan.left), reply: r.reply });
-    remember(phone, r.reply);
+    shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now() });
     // přepis do textu a učení až teď, ať na ně nikdo nečeká
     if (plan.learn) learning.observe({ phone, image: picture, reply: r.reply, last: r.last, tone: toneOf(plan.tone) });
     return undefined;
