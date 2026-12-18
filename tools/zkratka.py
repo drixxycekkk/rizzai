@@ -7,7 +7,8 @@ Spouští se na Macu (podepisuje ji příkaz `shortcuts`, který je jen v macOS)
     python3 tools/zkratka.py                                  # ostrá adresa
     python3 tools/zkratka.py --url https://codepsat.cz        # jiná adresa serveru
 
-Hotový soubor pošli do iPhonu (AirDrop), otevři ho v appce Soubory a dej Přidat zkratku.
+Hotová zkratka se uloží do public/codepsat.shortcut, odkud si ji web nabídne ke stažení.
+Do vlastního iPhonu ji pošli AirDropem, otevři ji v appce Soubory a dej Přidat zkratku.
 Pak ve Zkratkách Sdílet → Kopírovat odkaz iCloudu a odkaz dej do SHORTCUT_ICLOUD_URL na Railway.
 
 Texty oznámení posílá server (pole "title" a "message"), takže jdou měnit bez nové zkratky.
@@ -155,7 +156,9 @@ def build(url):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--url', default=DEFAULT_URL, help=f'adresa serveru (výchozí {DEFAULT_URL})')
-    ap.add_argument('--out', default='codepsat.shortcut', help='kam uložit podepsanou zkratku')
+    # výchozí místo je public/, odkud si ji web stáhne (tlačítko Přidat zkratku, dokud není odkaz z iCloudu)
+    out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'public', 'codepsat.shortcut')
+    ap.add_argument('--out', default=out, help='kam uložit podepsanou zkratku (výchozí public/codepsat.shortcut)')
     ap.add_argument('--unsigned', action='store_true', help='nepodepisovat (jen pro kontrolu obsahu)')
     a = ap.parse_args()
 

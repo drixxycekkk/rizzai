@@ -5,16 +5,16 @@ Co budeš potřebovat: Mac s tímhle repem, iPhone a účty Railway (už máš),
 Jak to funguje:
 
 - **Jen Claude (Opus 5.5):** odpovědi fungují a všechno je zdarma, jen se stropem proti zneužití. Supabase se zatím nepoužívá.
-- **Claude + Supabase + Stripe:** každá zkratka má 5 odpovědí zdarma. Pak ji tlačítko pošle na předplatné. Stripe stačí v testovacím režimu, kde se skutečné peníze nestrhávají.
+- **Claude + Supabase + Stripe:** každá zkratka má 5 odpovědí zdarma. Pak ji tlačítko pošle do účtu na webu, kde jde předplatné koupit i zrušit a vybrat tón odpovědí. Stripe stačí v testovacím režimu, kde se skutečné peníze nestrhávají.
 
 > Klíče patří jen do Railway → Variables. Neposílej je do chatu ani do GitHubu.
 
 ## 1. Nasadit novou verzi
 
-Na `https://rizzai-production.up.railway.app` zatím běží stará appka. Railway nasadí novou sám, jakmile se změny pushnou do GitHubu (repo `rizzai`). Buď mi napiš „pushni to“, nebo to spusť v Terminálu:
+Railway nasadí novou verzi sám, jakmile se změny pushnou do GitHubu (repo `rizzai`). Buď mi napiš „pushni to“, nebo to spusť v Terminálu:
 
 ```bash
-cd ~/Downloads/codepsat/app && git add -A && git commit -m "Verze 1: zkratka, 5 odpovědí zdarma, předplatné" && git push
+cd ~/Downloads/codepsat/app && git add -A && git commit -m "Nová verze" && git push
 ```
 
 Proměnné z kroků 2 až 4 jde na Railway přidat před pushem i po něm. Po každé změně proměnných se Railway nasadí znovu.
@@ -30,12 +30,14 @@ Proměnné z kroků 2 až 4 jde na Railway přidat před pushem i po něm. Po ka
 | Proměnná | Hodnota |
 |---|---|
 | `ANTHROPIC_API_KEY` | klíč z bodu 4 |
-| `TRUST_PROXY` | `1` |
+
+`TRUST_PROXY` už není potřeba, na Railway se server zařídí sám. Když tam je, nevadí.
 
 ## 3. Supabase
 
 1. [supabase.com](https://supabase.com) → tvůj projekt → **SQL Editor** → **New query**.
 2. Vlož celý obsah souboru [`supabase/schema.sql`](supabase/schema.sql) a dej **Run**. Má se objevit „Success“. Spustit to znovu nevadí, nic se nesmaže.
+   **Spusť ho znovu, i když už proběhl dřív.** Přibyl sloupec `tone` pro tón odpovědí. Bez něj se tón v účtu neuloží.
 3. Zkontroluj, že na Railway ve Variables jsou `SUPABASE_URL` a `SUPABASE_SERVICE_ROLE_KEY`. Stará verze je používala, takže tam nejspíš už jsou. Kdyby chyběly:
    - `SUPABASE_URL`: Supabase → **Project Settings → Data API → Project URL** (`https://….supabase.co`)
    - `SUPABASE_SERVICE_ROLE_KEY`: Supabase → **Project Settings → API Keys**, secret key (`sb_secret_…`) nebo `service_role` v záložce Legacy
@@ -49,7 +51,8 @@ Proměnné z kroků 2 až 4 jde na Railway přidat před pushem i po něm. Po ka
    - URL: `https://rizzai-production.up.railway.app/api/stripe/webhook`
    - události: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`
    - po uložení u endpointu klikni na **Signing secret → Reveal** (`whsec_…`)
-5. **Settings → Billing → Customer portal**: zapni odkaz pro zákazníky a zkopíruj ho (`https://billing.stripe.com/p/login/test_…`). Přes něj si lidi předplatné zruší. Bez něj web neslibuje „Zrušit jde kdykoli“.
+5. **Settings → Billing → Customer portal**: povol zrušení předplatného a změnu platební karty a nastavení **ulož**. Až pak se v účtu na webu ukáže tlačítko **Spravovat předplatné** (zrušení, karta, faktury). Bez uložení web zrušení neslibuje.
+   Na stejné stránce jde zapnout i **odkaz pro přihlášení e-mailem** (`https://billing.stripe.com/p/login/test_…`). Je nepovinný: web ho ukáže lidem, kteří chtějí předplatné spravovat a nemají po ruce iPhone.
 6. Na Macu si vyrob tajný klíč pro odkazy na předplatné:
 
 ```bash
@@ -63,10 +66,11 @@ openssl rand -hex 32
 | `STRIPE_SECRET_KEY` | `sk_test_…` z bodu 3 |
 | `STRIPE_PRICE` | `price_…` z bodu 2 |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_…` z bodu 4 |
-| `STRIPE_PORTAL_URL` | odkaz z bodu 5 |
 | `CODEPSAT_SECRET` | výstup z bodu 6 |
-| `APP_URL` | `https://rizzai-production.up.railway.app` |
+| `STRIPE_PORTAL_URL` | nepovinné: odkaz pro přihlášení e-mailem z bodu 5 |
 | `CODEPSAT_FREE` | `2`, jen na zkoušku, ať to nemusíš mačkat pětkrát. Pak ji smaž (výchozí je 5). |
+
+`APP_URL` není potřeba, adresu webu server pozná z Railway. Nastav ji až s vlastní doménou.
 
 Staré proměnné `STRIPE_PRICE_MONTH`, `STRIPE_PRICE_WEEK`, `SUPABASE_ANON_KEY` a `AUTH_PROVIDERS` už nic nedělají, můžeš je smazat.
 
@@ -86,14 +90,16 @@ Kdyby tam bylo `úložiště: soubor data/phones.json`, server nevidí Supabase.
 
 ## 6. Zkratka do iPhonu
 
-Zkratka je hotová a podepsaná. Je to soubor `codepsat.shortcut` ve složce `codepsat` (o úroveň výš než tohle repo) a míří na `rizzai-production.up.railway.app`.
+Zkratka je hotová a podepsaná (`public/codepsat.shortcut`) a míří na `rizzai-production.up.railway.app`. Přidáš ji stejně jako kdokoli jiný:
 
-1. Ve Finderu na soubor klikni pravým → **Sdílet → AirDrop** → tvůj iPhone.
-2. V iPhonu otevři aplikaci **Soubory** → **Stažené** (nebo vyhledej „codepsat“) a klepni na soubor. Otevřou se Zkratky, tam dej **Přidat zkratku**.
-3. **Nastavení → Akční tlačítko** → přejeď na **Zkratka** → vyber **codepsat**.
+1. V iPhonu otevři v **Safari** `https://rizzai-production.up.railway.app` a klepni na **Přidat zkratku do iPhonu**.
+   - S odkazem iCloudu (`SHORTCUT_ICLOUD_URL`) se rovnou otevřou Zkratky, tam dej **Přidat zkratku**.
+   - Bez něj se stáhne soubor. Klepni na šipku stahování v adresním řádku Safari, otevři `codepsat.shortcut` a dej **Přidat zkratku**.
+   - Jde to i přes AirDrop: soubor `codepsat.shortcut` ve složce `codepsat` (o úroveň výš než tohle repo) pošli do iPhonu a otevři ho v aplikaci **Soubory**.
+2. **Nastavení → Akční tlačítko** → přejeď na **Zkratka** → vyber **codepsat**.
    Bez akčního tlačítka (starší než iPhone 15 Pro): **Nastavení → Zpřístupnění → Dotyk → Klepnutí na zadní stranu → Poklepání** → codepsat.
 
-Když zkratku později vyrobíš znovu (`python3 tools/zkratka.py --out ../codepsat.shortcut`), je potřeba ji v iPhonu přidat znovu.
+Když zkratku později vyrobíš znovu (`python3 tools/zkratka.py`, uloží ji do `public/`), je potřeba ji pushnout a v iPhonu přidat znovu.
 
 ## 7. Co vyzkoušet
 
@@ -102,13 +108,14 @@ Když zkratku později vyrobíš znovu (`python3 tools/zkratka.py --out ../codep
    - Za pár vteřin telefon zavibruje a ukáže oznámení **„Zkopírováno · zbývají 4 zdarma“** s odpovědí. Podrž prst v poli pro zprávu a dej **Vložit**.
 2. **Nejdůležitější test:** podrž tlačítko znovu. Má se ukázat „zbývají 3“. Když tam je pokaždé „zbývají 4“, iPhone neukládá číslo zkratky. Pošli mi, co se stalo.
    Číslo je v **Soubory → iCloud Drive → Zkratky → codepsat.txt**. Bez Stripu se odpovědi nepočítají, tak zkontroluj aspoň, že ten soubor existuje.
-3. Podrž tlačítko na ploše nebo v jiné appce než chat. Má přijít „Na obrazovce není chat“ a odpověď zdarma se neodečte.
-4. Když odpovědi zdarma dojdou, další podržení ukáže **„Odpovědi zdarma došly“** a v Safari se otevře stránka předplatného.
-   - Dej **Pokračovat k platbě**. Na testovací stránce Stripe použij kartu `4242 4242 4242 4242`, jakékoli budoucí datum a jakékoli CVC.
-   - Vrátí tě to na „Hotovo, předplatné máš“.
-5. Vrať se do chatu a podrž tlačítko. Má přijít **„Zkopírováno, stačí vložit“**, už bez počítání.
-6. V Supabase → **Table Editor → codepsat_phones** uvidíš svůj řádek: `free_used`, `replies` a `plus_until` (do kdy platí předplatné).
-7. Zrušení: Stripe → **Subscriptions** → tvoje předplatné → **Cancel** → **Immediately**. Další podržení zase ukáže „Odpovědi zdarma došly“.
+3. Podrž tlačítko na ploše nebo v jiné appce než chat. Má přijít „Na obrazovce není chat“, odpověď zdarma se neodečte a v Safari se otevře **tvůj účet**: kolik ti zbývá zdarma, předplatné a tón odpovědí. Takhle si účet otevře každý, heslo ani e-mail nepotřebuje.
+4. V účtu vyber tón, třeba **Víc humoru**. Má se ukázat „Uloženo“. Další odpověď v chatu má být vtipnější, ale pořád tvým stylem.
+5. Když odpovědi zdarma dojdou, další podržení ukáže **„Odpovědi zdarma došly“** a v Safari se otevře účet.
+   - Dej **Předplatit**. Na testovací stránce Stripe použij kartu `4242 4242 4242 4242`, jakékoli budoucí datum a jakékoli CVC.
+   - Vrátí tě to do účtu. Po pár vteřinách tam má být „Hotovo, předplatné máš“ a datum obnovení.
+6. Vrať se do chatu a podrž tlačítko. Má přijít **„Zkopírováno, stačí vložit“**, už bez počítání.
+7. V Supabase → **Table Editor → codepsat_phones** uvidíš svůj řádek: `free_used`, `replies`, `tone` a `plus_until` (do kdy platí předplatné).
+8. Zrušení: v účtu **Spravovat předplatné** → ve Stripu **Zrušit předplatné**. Účet pak ukáže „Předplatné do …“ a že se už neobnoví. Odpovědi jdou do konce zaplaceného období.
 
 Každá odpověď je v logu na Railway, třeba `odpověď ok 2300 ms, 95 kB, tokeny …, zdarma zbývá 3`.
 
@@ -119,7 +126,9 @@ Každá odpověď je v logu na Railway, třeba `odpověď ok 2300 ms, 95 kB, tok
 | „Odpovědi teď nejdou vytvořit“ | chybí `ANTHROPIC_API_KEY` nebo kredit v Console. Důvod je v `/api/status` v `reason`. |
 | „Něco se pokazilo“ hned po podržení a v logu `úložiště: Supabase 4…` | neproběhl `schema.sql`, nebo nesedí `SUPABASE_*` |
 | po zaplacení pořád „Odpovědi zdarma došly“ | Stripe → Webhooks → tvůj endpoint → doručené události. Chyba 400 znamená, že nesedí `STRIPE_WEBHOOK_SECRET`. |
-| stránka předplatného píše „Odkaz už neplatí“ | odkaz platí 7 dní. Podrž tlačítko v chatu znovu. Když se to děje pořád, chybí `CODEPSAT_SECRET`. |
+| účet píše „Odkaz na účet vypršel“ | odkaz platí 30 dní. Podrž tlačítko kdekoli mimo chat a otevře se nový. Když se to děje pořád, chybí `CODEPSAT_SECRET`. |
+| v účtu chybí **Spravovat předplatné** | ve Stripu není uložené nastavení Customer portal (krok 4, bod 5) |
+| v účtu „Tón se teď nedá uložit“ | znovu spusť `supabase/schema.sql` (krok 3) |
 | zkratka spadne s chybou u „Načíst hodnotu ze slovníku“ | server vrátil webovou stránku místo odpovědi, nejspíš se zrovna nasazuje nebo spadl. Mrkni do logu na Railway. |
 | oznámení nepřijde vůbec | Nastavení → Oznámení → Zkratky → povolit |
 
@@ -127,5 +136,6 @@ Každá odpověď je v logu na Railway, třeba `odpověď ok 2300 ms, 95 kB, tok
 
 - Stripe naostro: živé klíče, skutečná cena, nový webhook a odkaz na portál bez `test_`. Proměnnou `CODEPSAT_FREE` smaž.
 - Vlastní doména: adresa je ve zkratce natvrdo, takže zkratku vyrob s doménou dřív, než ji sdílíš (`python3 tools/zkratka.py --url https://tvoje-domena`). Doménu pak uvidí i lidi v dotazu na povolení.
-- Odkaz pro ostatní: Zkratky → codepsat → **Sdílet → Kopírovat odkaz iCloudu** a vlož ho na Railway do `SHORTCUT_ICLOUD_URL`. Tlačítko na webu se samo zapne.
+- Odkaz pro ostatní: Zkratky → codepsat → **Sdílet → Kopírovat odkaz iCloudu** a vlož ho na Railway do `SHORTCUT_ICLOUD_URL`. Tlačítko na webu pak místo stažení souboru otevře rovnou Zkratky, je to pro lidi o pár kroků kratší.
+- Odkaz do storky: adresa webu (`https://rizzai-production.up.railway.app`, později vlastní doména). Instagram ho otevře ve svém prohlížeči, odkud zkratka přidat nejde. Web to pozná a ukáže, jak stránku otevřít v Safari.
 - Obchodní podmínky a zásady ochrany osobních údajů: prodáváte předplatné a snímky cizích chatů jdou do Claude API.

@@ -10,8 +10,11 @@ create table if not exists public.codepsat_phones (
   stripe_customer text,
   stripe_subscription text,
   sub_status text,                        -- stav předplatného ve Stripu (active, past_due, canceled…)
-  plus_until timestamptz                  -- do kdy platí předplatné; prázdné = žádné
+  plus_until timestamptz,                 -- do kdy platí předplatné; prázdné = žádné
+  tone text                               -- tón odpovědí zvolený v účtu (auto, flirt, humor, short, warm); prázdné = podle chatu
 );
+-- starší tabulka sloupec tone ještě nemá
+alter table public.codepsat_phones add column if not exists tone text;
 create index if not exists codepsat_phones_subscription on public.codepsat_phones (stripe_subscription);
 
 -- k tabulce smí jen server (service_role), z prohlížeče nikdo
@@ -19,7 +22,7 @@ alter table public.codepsat_phones enable row level security;
 revoke all on table public.codepsat_phones from anon, authenticated;
 grant select, insert, update, delete on table public.codepsat_phones to service_role;
 
--- Odečte jednu odpověď: s předplatným vždycky projde, zdarma jen do p_free.
+-- Odečte jednu odpověď: s předplatným vždycky projde, zdarma jen do p_free. Vrátí i zvolený tón.
 create or replace function public.codepsat_take(p_id text, p_free integer)
 returns jsonb
 language plpgsql
@@ -33,16 +36,16 @@ begin
   select * into r from public.codepsat_phones where id = p_id for update;
   if r.plus_until is not null and r.plus_until > now() then
     update public.codepsat_phones set replies = replies + 1, last_used_at = now() where id = p_id;
-    return jsonb_build_object('ok', true, 'plus', true, 'left', null);
+    return jsonb_build_object('ok', true, 'plus', true, 'left', null, 'tone', r.tone);
   end if;
   if r.free_used >= p_free then
     update public.codepsat_phones set last_used_at = now() where id = p_id;
-    return jsonb_build_object('ok', false, 'plus', false, 'left', 0);
+    return jsonb_build_object('ok', false, 'plus', false, 'left', 0, 'tone', r.tone);
   end if;
   update public.codepsat_phones
      set free_used = free_used + 1, replies = replies + 1, last_used_at = now()
    where id = p_id;
-  return jsonb_build_object('ok', true, 'plus', false, 'left', p_free - r.free_used - 1);
+  return jsonb_build_object('ok', true, 'plus', false, 'left', p_free - r.free_used - 1, 'tone', r.tone);
 end;
 $$;
 

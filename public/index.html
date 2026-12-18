@@ -4,16 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>codepsat: nevíš, co odepsat? Podrž tlačítko.</title>
-<meta name="description" content="Podržíš akční tlačítko na iPhonu a codepsat napíše odpověď do chatu tak, jak píšeš ty. Hned ji máš zkopírovanou.">
+<meta name="description" content="Zkratka pro iPhone. V chatu podržíš akční tlačítko a za pár vteřin máš ve schránce odpověď, která zní jako ty.">
 <meta property="og:title" content="codepsat: nevíš, co odepsat? Podrž tlačítko.">
-<meta property="og:description" content="Odpověď do chatu napsaná tvým stylem, rovnou ve schránce.">
-<meta property="og:image" content="icons/icon-512.png">
-<meta name="theme-color" content="#0B0C0D">
+<meta property="og:description" content="Zkratka pro iPhone. Odpověď do chatu napsaná tvým stylem, rovnou ve schránce.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="%APP_URL%/">
+<meta property="og:image" content="%APP_URL%/icons/icon-512.png">
+<meta name="theme-color" content="#0C0D0F">
 <meta name="color-scheme" content="dark">
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="site.css">
+<script>document.documentElement.classList.add('js')</script>
 <script src="site.js" defer></script>
 </head>
 <body>
@@ -33,78 +36,85 @@
       <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
     </radialGradient>
     <clipPath id="cp-clip"><circle cx="60" cy="60" r="58"/></clipPath>
-  </defs>
-</svg>
-
-<main class="page">
-  <header class="brand">
-    <svg class="ball" viewBox="0 0 120 120" aria-hidden="true">
+    <symbol id="cp-ball" viewBox="0 0 120 120">
       <circle cx="60" cy="60" r="58" fill="url(#cp-chrome)"/>
       <g clip-path="url(#cp-clip)"><ellipse cx="37" cy="30" rx="21" ry="12" fill="url(#cp-spec)" transform="rotate(-30 37 30)"/></g>
       <g fill="#0B0C0E" stroke-linecap="round"><rect x="42" y="44" width="10" height="22" rx="5"/><rect x="68" y="44" width="10" height="22" rx="5"/><path d="M50 80 q10 7 20 0" fill="none" stroke="#0B0C0E" stroke-width="4"/></g>
-    </svg>
-    <span class="word">codepsat</span>
-  </header>
+    </symbol>
+  </defs>
+</svg>
 
-  <section class="hero">
-    <h1>Nevíš, co odepsat?<br><span>Podrž tlačítko.</span></h1>
-    <p class="lead">codepsat přečte chat a napíše odpověď tak, jak píšeš ty. Hned ji máš zkopírovanou, stačí vložit.</p>
+<header class="top">
+  <a class="brand" href="/" aria-label="codepsat, úvod"><svg class="ball" aria-hidden="true"><use href="#cp-ball"/></svg><span>codepsat</span></a>
+  <a class="top-link" href="/ucet">Můj účet</a>
+</header>
+
+<main class="page">
+  <section class="hero" aria-labelledby="hero-h">
+    <h1 id="hero-h">Nevíš, co odepsat? Podrž tlačítko.</h1>
+    <p class="lead">Zkratka pro iPhone. V chatu podržíš akční tlačítko a&nbsp;za pár vteřin máš ve schránce odpověď, která zní jako ty.</p>
+
+    <div class="inapp" id="inapp" hidden>
+      <p><strong>Otevři tuhle stránku v Safari.</strong> Z prohlížeče v Instagramu ani v jiné appce zkratka přidat nejde.</p>
+      <p class="inapp-how">Klepni vpravo nahoře na <b>⋯</b> a vyber <b>Otevřít v externím prohlížeči</b>.</p>
+      <a class="inapp-try" id="inapp-try" href="#">Zkusit otevřít v Safari</a>
+    </div>
+
+    <a class="cta" id="cta" href="/zkratka">Přidat zkratku do iPhonu</a>
+    <p class="cta-note" id="cta-note">Bez registrace. Jen pro iPhone.</p>
   </section>
 
-  <figure class="demo" aria-labelledby="demo-cap">
-    <div class="phone">
-      <i class="side" aria-hidden="true"></i>
-      <div class="screen">
-        <div class="chat-head" aria-hidden="true"><span class="avatar">S</span><span>Saša</span></div>
-        <div class="chat">
-          <p class="msg me">dneska uz toho mam fakt dost xd</p>
-          <p class="msg them">to znám 😅 a co víkend, máš něco v plánu?</p>
-        </div>
-        <div class="note" role="img" aria-label="Oznámení: Zkopírováno, stačí vložit. zatim nic, ale jestli mas tip tak se necham premluvit xd">
-          <span class="note-app" aria-hidden="true"><i></i>Zkratky</span>
-          <strong>Zkopírováno, stačí vložit</strong>
-          <span>zatim nic, ale jestli mas tip tak se necham premluvit xd</span>
-        </div>
-        <div class="flash" aria-hidden="true"></div>
-      </div>
+  <figure class="demo" id="demo" aria-labelledby="demo-cap">
+    <div class="chat" aria-hidden="true">
+      <p class="bubble me">dneska uz toho mam fakt dost xd</p>
+      <p class="bubble them">to znám 😅 a co víkend, máš něco v plánu?</p>
     </div>
-    <figcaption id="demo-cap">Ukázka. Odpověď se přizpůsobí tomu, jak píšeš: tady bez háčků, krátce a s „xd“.</figcaption>
+    <p class="press" aria-hidden="true"><i></i>podržíš tlačítko</p>
+    <div class="notif" role="img" aria-label="Oznámení codepsat: Zkopírováno, zbývají 4 zdarma. zatim nic, ale jestli mas tip tak se necham premluvit xd">
+      <span class="notif-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4.5c-4.7 0-8.5 3-8.5 6.8 0 2.2 1.3 4.1 3.3 5.4-.2 1.1-.8 2.2-1.6 3 1.8-.1 3.4-.8 4.6-1.8.7.1 1.4.2 2.2.2 4.7 0 8.5-3 8.5-6.8S16.7 4.5 12 4.5z" fill="#fff"/></svg></span>
+      <span class="notif-text">
+        <span class="notif-row"><b>codepsat</b><time>teď</time></span>
+        <b>Zkopírováno · zbývají 4 zdarma</b>
+        <span>zatim nic, ale jestli mas tip tak se necham premluvit xd</span>
+      </span>
+      <img class="notif-thumb" src="icons/apple-touch-icon.png" alt="" width="38" height="38">
+    </div>
+    <figcaption id="demo-cap">Ukázka. Ty píšeš bez háčků a s „xd“, tak i odpověď je bez háčků a s „xd“. Stačí ji vložit a odeslat.</figcaption>
   </figure>
 
-  <section class="get">
-    <a class="cta" id="cta" href="#" aria-disabled="true">Přidat zkratku do iPhonu</a>
-    <p class="cta-note" id="cta-note">Bez registrace a bez nastavování. Jen iPhone.</p>
-  </section>
-
-  <section class="steps" aria-labelledby="steps-h">
-    <h2 id="steps-h">Za minutu to máš</h2>
-    <ol>
-      <li><strong>Přidej si zkratku</strong><span>Klepni na tlačítko nahoře a pak na Přidat zkratku.</span></li>
-      <li><strong>Dej ji na akční tlačítko</strong><span>Nastavení → Akční tlačítko → přejeď na Zkratka → vyber codepsat.</span></li>
-      <li><strong>V chatu tlačítko podrž</strong><span>Za pár vteřin máš odpověď ve schránce. Podrž prst v poli pro zprávu a dej Vložit.</span></li>
+  <section class="how" id="jak" aria-labelledby="how-h">
+    <h2 id="how-h">Jak na to</h2>
+    <ol class="steps">
+      <li><b>Přidej si zkratku.</b> <span id="step-1">Klepni na Přidat zkratku do iPhonu a v aplikaci Zkratky potvrď Přidat zkratku.</span></li>
+      <li><b>Dej ji na akční tlačítko.</b> Nastavení → Akční tlačítko → přejeď na Zkratka → vyber codepsat.</li>
+      <li><b>V chatu tlačítko podrž.</b> Přijde oznámení a&nbsp;odpověď máš ve schránce. Podrž prst v poli pro zprávu a&nbsp;dej Vložit.</li>
     </ol>
-    <p class="hint">Napoprvé se iPhone zeptá na povolení. Dej vždycky <b>Vždy povolit</b>, jinak se bude ptát pokaždé.</p>
+    <p class="note">Napoprvé se iPhone zeptá na povolení. Dej <b>Vždy povolit</b>, jinak se bude ptát pokaždé.</p>
+    <details class="more">
+      <summary>Nemáš akční tlačítko?</summary>
+      <p>Má ho iPhone 15 Pro a novější. Na starším iPhonu jdi do Nastavení → Zpřístupnění → Dotyk → Klepnutí na zadní stranu → Dvojité klepnutí a vyber codepsat. Pak stačí dvakrát ťuknout na záda telefonu.</p>
+    </details>
   </section>
 
-  <section class="older">
-    <h2>Nemáš akční tlačítko?</h2>
-    <p>Má ho iPhone 15 Pro a novější. Na starším iPhonu jdi do Nastavení → Zpřístupnění → Dotyk → Klepnutí na zadní stranu → Poklepání a vyber codepsat. Pak stačí dvakrát ťuknout na záda telefonu.</p>
+  <section class="price" id="cena" aria-labelledby="price-h" hidden>
+    <h2 id="price-h">Kolik to stojí</h2>
+    <p id="price-text"></p>
+    <p class="note">Svůj účet otevřeš tak, že podržíš tlačítko kdekoli mimo chat, třeba na ploše. Uvidíš tam, kolik ti zbývá, předplatné a&nbsp;tón odpovědí.</p>
   </section>
 
-  <section class="pricing" id="pricing" hidden>
-    <h2>Kolik to stojí</h2>
-    <p id="pricing-text"></p>
+  <section class="privacy" aria-labelledby="privacy-h">
+    <h2 id="privacy-h">Co se děje se snímkem</h2>
+    <p>Snímek obrazovky neukládáme. Server ho jen předá modelu Claude od Anthropicu, který z&nbsp;něj napíše odpověď. U zkratky si pamatujeme jen její náhodné číslo, počet odpovědí, zvolený tón a&nbsp;stav předplatného.</p>
   </section>
-
-  <section class="privacy">
-    <p>Snímek obrazovky neukládáme. Server ho jen pošle umělé inteligenci Claude (Anthropic), která napíše odpověď, a pak ho zahodí.</p>
-  </section>
-
-  <footer class="foot">
-    <span>codepsat</span>
-    <a id="foot-plan" href="/predplatne" hidden>Předplatné</a>
-    <a id="portal" href="#" hidden>Spravovat předplatné</a>
-  </footer>
 </main>
+
+<footer class="foot">
+  <span>codepsat</span>
+  <a href="/ucet">Můj účet</a>
+</footer>
+
+<div class="dock" id="dock" aria-hidden="true">
+  <a class="cta" id="dock-cta" href="/zkratka" tabindex="-1">Přidat zkratku do iPhonu</a>
+</div>
 </body>
 </html>

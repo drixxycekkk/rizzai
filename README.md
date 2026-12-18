@@ -1,8 +1,8 @@
 # codepsat
 
-Podržíš akční tlačítko na iPhonu a zkratka **codepsat** vyfotí obrazovku. Server z chatu vyčte, jak píšeš a jaký má konverzace tón, a vrátí **jednu** odpověď napsanou tvým stylem. Zkratka ji zkopíruje do schránky, takže ji stačí vložit. Žádný účet ani nastavování.
+Podržíš akční tlačítko na iPhonu a zkratka **codepsat** vyfotí obrazovku. Server z chatu vyčte, jak píšeš a jaký má konverzace tón, a vrátí **jednu** odpověď napsanou tvým stylem. Zkratka ji zkopíruje do schránky, takže ji stačí vložit. Bez registrace a bez nastavování.
 
-Každá zkratka má 5 odpovědí zdarma. Pak ji tlačítko pošle na web, kde si jde koupit předplatné (Stripe). Web (`public/`) má jen dvě stránky: návod, jak si zkratku přidat (`/`), a předplatné (`/predplatne`).
+Každá zkratka má 5 odpovědí zdarma. Pak ji tlačítko pošle na web, kde si jde koupit předplatné (Stripe). Web (`public/`) má dvě stránky: úvod s návodem, jak si zkratku přidat (`/`, odkaz do storky), a účet (`/ucet`) s odpověďmi zdarma, předplatným a tónem odpovědí.
 
 Tohle je verze 1. Plná appka (rozbor chatu, návod na člověka, účty) je zálohovaná ve složce `../app-plna-verze/` mimo git.
 
@@ -39,19 +39,21 @@ Bez Stripu je placení vypnuté a všechno je zdarma (jen se stropy). Se Stripem
 1. Zkratka načte své číslo ze souboru `codepsat.txt` ve složce Zkratky. Napoprvé tam žádné není.
 2. Pořídí snímek obrazovky, převede ho na JPEG o šířce 800 px a pošle ho na `POST /api/reply`. Číslo zkratky jde v hlavičce `X-Codepsat-Id`.
 3. Server ověří, že zkratka má ještě odpovědi zdarma nebo předplatné, a pošle snímek Claude Opus 5.5 (nízké úsilí, strukturovaný výstup). Model bere bubliny vpravo jako tvoje zprávy a kopíruje z nich délku, velká písmena, interpunkci, háčky, emoji a slang.
-4. Zkratka odpověď zkopíruje, zavibruje a ukáže oznámení. Nadpis posílá server, třeba „Zkopírováno · zbývají 3 zdarma“. Když se odpověď nepovede, ukáže důvod. Když došly odpovědi zdarma, otevře stránku předplatného.
+4. Zkratka odpověď zkopíruje, zavibruje a ukáže oznámení. Nadpis posílá server, třeba „Zkopírováno · zbývají 3 zdarma“. Když se odpověď nepovede, ukáže důvod. Když došly odpovědi zdarma, nebo když na obrazovce není chat (třeba plocha), otevře účet.
 5. Napoprvé server pošle nové číslo zkratky a ta si ho uloží do `codepsat.txt`. Server si z čísla ukládá jen otisk SHA-256.
 
 Odpověď, která se nepovede (na snímku není chat, chyba AI, strop), se nepočítá. Odpověď zdarma se vrátí.
 
 Jak zkratku vyrobit, je v [zkratka-iphone.md](zkratka-iphone.md).
 
-## Předplatné
+## Účet a předplatné
 
-1. Když zkratce dojdou odpovědi zdarma, server pošle `url` na `/predplatne#t=…`. Lístek `t` je otisk zkratky podepsaný `CODEPSAT_SECRET`, platí 7 dní.
-2. Stránka ukáže cenu (bere se ze Stripu podle `STRIPE_PRICE`) a tlačítko na platbu. `POST /api/checkout` vytvoří platbu Stripe Checkout s otiskem zkratky v `client_reference_id` a v metadatech.
-3. Stripe pošle webhook na `/api/stripe/webhook` a server zapíše, do kdy předplatné platí (konec období + 1 den rezerva). Zrušení nebo nezaplacení přijde taky webhookem.
-4. Zrušit jde přes zákaznický portál Stripe (`STRIPE_PORTAL_URL`, odkaz je na webu dole).
+1. Účet nemá heslo, patří ke zkratce. Odkaz na něj server pošle zkratce v `url`, když dojdou odpovědi zdarma a když na snímku není chat (podržení na ploše). Vede na `/ucet#t=…`. Lístek `t` je otisk zkratky podepsaný `CODEPSAT_SECRET` a platí 30 dní. Stránka si ho uloží v prohlížeči, takže příště účet otevře i odkaz „Můj účet“ na úvodu.
+2. Účet ukazuje odpovědi zdarma, předplatné (stav se bere živě ze Stripu: obnovení, zrušení ke konci období, nezaplacená platba) a tón odpovědí.
+3. **Předplatit**: `POST /api/checkout` vytvoří platbu Stripe Checkout s otiskem zkratky v `client_reference_id` a v metadatech. Po zaplacení se Stripe vrátí na `/ucet?hotovo=1` a stránka počká na webhook.
+4. Stripe pošle webhook na `/api/stripe/webhook` a server zapíše, do kdy předplatné platí (konec období + 1 den rezerva). Zrušení nebo nezaplacení přijde taky webhookem.
+5. **Spravovat předplatné**: `POST /api/portal` otevře zákaznický portál Stripe (zrušení, karta, faktury). Ve Stripu musí být uložené nastavení Customer portal, jinak web zrušení neslibuje a tlačítko neukazuje. `STRIPE_PORTAL_URL` (přihlášení e-mailem) je jen náhradní cesta pro lidi bez iPhonu po ruce.
+6. **Tón**: `POST /api/tone` uloží tón ke zkratce (`lib/tones.mjs`: podle chatu, víc flirtu, víc humoru, stručně, mile). Při odpovědi se přidá jako pokyn k požadavku na Claude. Styl psaní se kopíruje vždycky.
 
 Cena v kódu není. Mění se ve Stripu (nová cena → nové `STRIPE_PRICE`).
 
@@ -61,7 +63,7 @@ Cena v kódu není. Mění se ve Stripu (nová cena → nové `STRIPE_PRICE`).
 
 - povedlo se: `{"title": "Zkopírováno · zbývají 4 zdarma", "reply": "…"}`
 - nepovedlo se: `{"title": "Odpověď se nepovedla", "message": "…", "error": "kód"}` (pole `reply` chybí)
-- došly odpovědi zdarma: navíc `"url": "https://…/predplatne#t=…"`
+- došly odpovědi zdarma: navíc `"url": "https://…/ucet#t=…"` (se zapnutým placením i u `unreadable`, s `?z=plocha`)
 - zkratka ještě nemá číslo: navíc `"id": "…"`, které si má uložit
 
 | `error` | kdy |
@@ -70,16 +72,20 @@ Cena v kódu není. Mění se ve Stripu (nová cena → nové `STRIPE_PRICE`).
 | `image`, `format`, `too_large` | chybí obrázek, jiný formát, nebo víc než 5 MB |
 | `unreadable` | na snímku není chat ani profil (věta od modelu, co na snímku vidí) |
 | `ip_cap`, `day_cap`, `phone_cap` | denní strop: zdarma z jedné IP, zdarma celkem, s předplatným na jednu zkratku |
-| `busy_ip` | z téhle IP už běží 2 požadavky najednou |
+| `busy_ip` | zkratka už čeká na 2 odpovědi najednou, nebo z jedné IP běží víc než `CODEPSAT_BUSY_IP` požadavků |
 | `ai_off` | server nemá přístup ke Claude API |
 | `busy`, `slow`, `refusal`, `failed` | přetížení, odpověď trvala přes 25 s, model odmítl, jiná chyba |
 
 Další adresy:
 
-- `GET /api/status`: jestli běží AI, model, placení, kolik je zdarma a odkaz na zkratku (`shortcutUrl`)
-- `GET /api/plan`: cena předplatného pro web (`label`, třeba „199 Kč měsíčně“) a odkaz na portál
-- `POST /api/checkout` s `{"t": "lístek"}`: vrátí `{"url": "…"}` na platbu Stripe
+- `GET /api/status`: jestli běží AI, model, placení, kolik je zdarma a odkud se zkratka přidává (`shortcut`: `icloud`, `file`, nebo `null`; `shortcutUrl`)
+- `GET /api/plan`: cena předplatného pro web (`label`, třeba „199 Kč měsíčně“), jestli jde předplatné zrušit v portálu (`manage`) a odkaz pro přihlášení e-mailem (`portalUrl`)
+- `POST /api/account` s `{"t": "lístek"}`: stav účtu (zdarma, předplatné, tón a nabídka tónů)
+- `POST /api/tone` s `{"t": "lístek", "tone": "humor"}`: uloží tón
+- `POST /api/checkout` s `{"t": "lístek"}`: vrátí `{"url": "…"}` na platbu Stripe (409 `already`, když předplatné už běží)
+- `POST /api/portal` s `{"t": "lístek"}`: vrátí `{"url": "…"}` do zákaznického portálu Stripe
 - `POST /api/stripe/webhook`: webhooky ze Stripu (ověřuje podpis)
+- `GET /zkratka`: přesměruje na odkaz iCloudu, nebo na soubor `/codepsat.shortcut`. Starý odkaz `/predplatne` vede na `/ucet`.
 
 ## Nastavení
 
@@ -91,16 +97,17 @@ Další adresy:
 | `STRIPE_SECRET_KEY` | – | tajný klíč Stripe; bez něj, ceny a webhooku je placení vypnuté |
 | `STRIPE_PRICE` | – | ID ceny předplatného (`price_…`) |
 | `STRIPE_WEBHOOK_SECRET` | – | podpisový klíč webhooku (`whsec_…`) |
-| `STRIPE_PORTAL_URL` | – | odkaz na zákaznický portál Stripe (zrušení předplatného) |
-| `CODEPSAT_SECRET` | – | tajný klíč pro odkazy na předplatné; bez něj přestanou platit po restartu |
-| `APP_URL` | z požadavku | veřejná adresa webu pro odkazy a návrat z platby |
+| `STRIPE_PORTAL_URL` | – | nepovinný odkaz pro přihlášení e-mailem do portálu Stripe (pro lidi bez iPhonu po ruce) |
+| `CODEPSAT_SECRET` | – | tajný klíč pro odkazy na účet; bez něj přestanou platit po restartu |
+| `APP_URL` | adresa z Railway, jinak z požadavku | veřejná adresa webu pro odkazy a návrat z platby; nastav s vlastní doménou |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | – | kde se ukládají počty odpovědí a předplatné (místo `data/phones.json`) |
 | `CODEPSAT_FREE` | `5` | odpovědí zdarma na zkratku (platí jen se zapnutým placením) |
 | `CODEPSAT_PLUS_DAILY` | `300` | strop odpovědí za den na zkratku s předplatným |
 | `CODEPSAT_PER_IP` | `200` | strop odpovědí zdarma z jedné IP adresy za den |
 | `CODEPSAT_DAILY_CAP` | `5000` | strop odpovědí zdarma celkem za den |
-| `SHORTCUT_ICLOUD_URL` | – | odkaz iCloudu na zkratku; dokud chybí, tlačítko na webu je šedé |
-| `TRUST_PROXY` | – | `1` za proxy (Railway), aby server viděl skutečnou IP adresu a adresu webu |
+| `CODEPSAT_BUSY_IP` | `8` | kolik odpovědí najednou smí běžet z jedné IP adresy |
+| `SHORTCUT_ICLOUD_URL` | – | odkaz iCloudu na zkratku; dokud chybí, tlačítko na webu stáhne soubor `public/codepsat.shortcut` |
+| `TRUST_PROXY` | na Railway samo | `1` za jinou proxy, aby server viděl skutečnou IP adresu |
 | `CODEPSAT_DATA_DIR` | `data` | složka pro `phones.json`, když není Supabase |
 | `PORT` | `4174` | port serveru |
 
@@ -110,7 +117,7 @@ Denní stropy se počítají v paměti serveru po pražských dnech a restart je
 
 ## Soukromí
 
-Server snímek obrazovky drží jen v paměti po dobu jedné odpovědi, pak ho zahodí. Nikam ho neukládá a v logu je jen čas, velikost a počet tokenů. O zkratce ukládá jen otisk jejího čísla, počty odpovědí a stav předplatného ve Stripu.
+Server snímek obrazovky drží jen v paměti po dobu jedné odpovědi, pak ho zahodí. Nikam ho neukládá a v logu je jen čas, velikost a počet tokenů. O zkratce ukládá jen otisk jejího čísla, počty odpovědí, zvolený tón a stav předplatného ve Stripu.
 
 ## Struktura
 
@@ -118,12 +125,13 @@ Server snímek obrazovky drží jen v paměti po dobu jedné odpovědi, pak ho z
 server.mjs          server: web, API, odpovědi zdarma, denní stropy
 lib/ai.mjs          volání Claude API: zadání, schéma odpovědi, chyby
 lib/image.mjs       vytažení obrázku z požadavku a kontrola formátu
-lib/ids.mjs         číslo zkratky, jeho otisk a podepsané odkazy na předplatné
-lib/phones.mjs      počty odpovědí a předplatné (Supabase, nebo soubor)
-lib/billing.mjs     Stripe: cena, platba, webhooky
+lib/ids.mjs         číslo zkratky, jeho otisk a podepsané odkazy na účet
+lib/phones.mjs      počty odpovědí, tón a předplatné (Supabase, nebo soubor)
+lib/tones.mjs       tóny odpovědí a pokyny pro model
+lib/billing.mjs     Stripe: cena, platba, portál, webhooky
 supabase/schema.sql tabulka codepsat_phones a funkce codepsat_take / codepsat_refund
 tools/zkratka.py    vyrobí a podepíše zkratku codepsat.shortcut
-public/             web: návod (index.html, site.js), předplatné (predplatne.html, predplatne.js), site.css
+public/             web: úvod (index.html, site.js), účet (ucet.html, ucet.js), site.css, codepsat.shortcut
 public/sw.js        odhlásí service worker staré appky v prohlížečích, kde zůstal
 NAVOD.md            jak to nasadit a otestovat na iPhonu
 ```

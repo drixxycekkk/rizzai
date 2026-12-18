@@ -3,3 +3,6 @@ node_modules/
 data/
 .DS_Store
 *.shortcut
+
+# podepsaná zkratka, kterou web nabízí ke stažení
+!public/codepsat.shortcut

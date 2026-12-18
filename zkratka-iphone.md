@@ -3,10 +3,10 @@
 Zkratku vyrábí skript, ne ruční klikání. Na Macu (podepisuje ji příkaz `shortcuts`):
 
 ```bash
-python3 tools/zkratka.py --out ../codepsat.shortcut
+python3 tools/zkratka.py
 ```
 
-Uloží `codepsat.shortcut` s adresou serveru naostro. Pro jinou adresu (třeba vlastní doménu) přidej `--url https://tvoje-adresa`.
+Uloží `public/codepsat.shortcut` s adresou serveru naostro. Web ho nabízí ke stažení, dokud není odkaz iCloudu. Pro jinou adresu (třeba vlastní doménu) přidej `--url https://tvoje-adresa`.
 
 Vzhled: bílá bublina chatu na světle modré (ikona `CHATBUBBLE`, barva `LIGHT_BLUE`, nejblíž barvě webu). Texty oznámení posílá server, takže jdou měnit bez nové zkratky.
 
@@ -18,17 +18,17 @@ Vzhled: bílá bublina chatu na světle modré (ikona `CHATBUBBLE`, barva `LIGHT
 4. **Načíst obsah URL**: POST na `…/api/reply`, hlavička `X-Codepsat-Id` = číslo zkratky, tělo **Soubor** = obrázek
 5. Hodnoty `reply` a `title` ze slovníku
 6. **Když** `reply` má hodnotu: **zkopírovat do schránky**, **zavibrovat** a **oznámení** s nadpisem `title` a odpovědí
-7. **Jinak**: oznámení s `title` a `message` (když chybí i `message`, tak „Server teď neodpovídá“). Když přišlo `url` (došly odpovědi zdarma), **otevřít** ho.
+7. **Jinak**: oznámení s `title` a `message` (když chybí i `message`, tak „Server teď neodpovídá“). Když přišlo `url` (došly odpovědi zdarma, nebo na snímku není chat a je zapnuté placení), **otevřít** ho. Je to odkaz na účet.
 8. Když server poslal `id` (první použití), **uložit soubor** `codepsat.txt` do složky Zkratky (přepsat, bez ptaní). Je to až na konci, ať to nezdrží odpověď.
 
 ## Dostat ji do iPhonu
 
-Postup je v [NAVOD.md](NAVOD.md#6-zkratka-do-iphonu): AirDrop → Soubory → Přidat zkratku → Nastavení → Akční tlačítko → Zkratka → codepsat.
+Postup je v [NAVOD.md](NAVOD.md#6-zkratka-do-iphonu): web v Safari → Přidat zkratku do iPhonu → Přidat zkratku → Nastavení → Akční tlačítko → Zkratka → codepsat.
 
 ## Odkaz pro ostatní
 
 1. V aplikaci Zkratky podrž **codepsat** → **Sdílet** → **Kopírovat odkaz iCloudu**.
-2. Vlož ho na Railway do `SHORTCUT_ICLOUD_URL`. Tlačítko „Přidat zkratku do iPhonu“ na webu se zapne samo.
+2. Vlož ho na Railway do `SHORTCUT_ICLOUD_URL`. Tlačítko „Přidat zkratku do iPhonu“ na webu pak místo stažení souboru otevře rovnou Zkratky.
 
 **Pozor na adresu:** adresa serveru je ve zkratce natvrdo. Když se později změní, musí si každý zkratku přidat znovu. Jestli plánujete vlastní doménu, vyrobte zkratku s ní ještě před sdílením odkazu.
 
