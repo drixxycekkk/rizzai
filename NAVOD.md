@@ -4,8 +4,8 @@ Co budeš potřebovat: Mac s tímhle repem, iPhone a účty Railway (už máš),
 
 Jak to funguje:
 
-- **Jen Haiku:** odpovědi fungují a všechno je zdarma, jen se stropem proti zneužití. Supabase se zatím nepoužívá.
-- **Haiku + Supabase + Stripe:** každá zkratka má 5 odpovědí zdarma. Pak ji tlačítko pošle na předplatné. Stripe stačí v testovacím režimu, kde se skutečné peníze nestrhávají.
+- **Jen Claude (Opus 5.5):** odpovědi fungují a všechno je zdarma, jen se stropem proti zneužití. Supabase se zatím nepoužívá.
+- **Claude + Supabase + Stripe:** každá zkratka má 5 odpovědí zdarma. Pak ji tlačítko pošle na předplatné. Stripe stačí v testovacím režimu, kde se skutečné peníze nestrhávají.
 
 > Klíče patří jen do Railway → Variables. Neposílej je do chatu ani do GitHubu.
 
@@ -19,10 +19,10 @@ cd ~/Downloads/codepsat/app && git add -A && git commit -m "Verze 1: zkratka, 5 
 
 Proměnné z kroků 2 až 4 jde na Railway přidat před pushem i po něm. Po každé změně proměnných se Railway nasadí znovu.
 
-## 2. Haiku (Claude API)
+## 2. Claude API (model Opus 5.5)
 
 1. Otevři [console.anthropic.com](https://console.anthropic.com) a přihlas se. Je to jiný účet než claude.ai.
-2. **Billing**: kup kredit, API se platí předem. Jedna odpověď stojí odhadem 0,0005 $, takže pár dolarů vystačí na tisíce odpovědí.
+2. **Billing**: kup kredit, API se platí předem. Jedna odpověď s Opus 5.5 stojí odhadem 0,01 až 0,02 $, takže 10 $ vystačí zhruba na 500 až 1000 odpovědí.
 3. **Limits**: nastav měsíční limit útraty. Je to pojistka, kdyby to někdo zneužil.
 4. **API Keys → Create Key**: klíč zkopíruj. Ukáže se jen jednou.
 5. Railway → projekt → služba **rizzai** → **Variables** a přidej:
@@ -77,7 +77,7 @@ Otevři [rizzai-production.up.railway.app/api/status](https://rizzai-production.
 Další kontrola: Railway → **Deployments → View logs**. Po startu tam má být:
 
 ```
-  mozek:     Claude (claude-haiku-5-5, úsilí low)
+  mozek:     Claude (claude-opus-5-5, úsilí low)
   placení:   zapnuté, 5 odpovědí zdarma, pak předplatné (Stripe)
   úložiště:  Supabase
 ```
