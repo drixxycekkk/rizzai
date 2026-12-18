@@ -63,6 +63,7 @@ const MIME = {
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
   '.shortcut': 'application/octet-stream',
 };
@@ -460,9 +461,11 @@ async function serveStatic(req, res, url) {
     const ext = path.extname(target).toLowerCase();
     // vždy se zeptat serveru (ať jsou úpravy hned vidět), nezměněné soubory jdou jako 304
     const etag = `W/"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+    // písmo má verzi v názvu souboru, takže ho prohlížeč může mít uložené napořád
+    const cache = ext === '.woff2' ? 'public, max-age=31536000, immutable' : ext === '.png' || ext === '.svg' ? 'public, max-age=3600' : 'no-cache';
     const headers = {
       'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': ext === '.png' || ext === '.svg' ? 'public, max-age=3600' : 'no-cache',
+      'Cache-Control': cache,
       ETag: etag,
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',

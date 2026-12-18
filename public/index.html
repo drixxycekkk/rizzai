@@ -15,6 +15,8 @@
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/archivo-v25-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/archivo-v25-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
 <script src="site.js" defer></script>
 </head>
@@ -35,22 +37,31 @@
       <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="cp-tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F1F3F5"/><stop offset="1" stop-color="#AEB5BD"/></linearGradient>
+    <linearGradient id="cp-band" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#BFE9FB" stop-opacity="0"/><stop offset="50%" stop-color="#BFE9FB" stop-opacity="0.55"/><stop offset="100%" stop-color="#BFE9FB" stop-opacity="0"/></linearGradient>
+    <linearGradient id="cp-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9"/><stop offset="45%" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="100%" stop-color="#9FDCF5" stop-opacity="0.75"/></linearGradient>
     <clipPath id="cp-clip"><circle cx="60" cy="60" r="58"/></clipPath>
   </defs>
 </svg>
 
 <main class="page">
   <header class="brand">
-    <svg class="ball" viewBox="0 0 120 120" aria-hidden="true">
-      <circle cx="60" cy="60" r="58" fill="url(#cp-chrome)"/>
-      <g clip-path="url(#cp-clip)"><ellipse cx="37" cy="30" rx="21" ry="12" fill="url(#cp-spec)" transform="rotate(-30 37 30)"/></g>
-      <g fill="#0B0C0E" stroke-linecap="round"><rect x="42" y="44" width="10" height="22" rx="5"/><rect x="68" y="44" width="10" height="22" rx="5"/><path d="M50 80 q10 7 20 0" fill="none" stroke="#0B0C0E" stroke-width="4"/></g>
-    </svg>
     <span class="word">codepsat</span>
     <a class="top-link" href="/ucet">Můj účet</a>
   </header>
 
   <section class="hero">
+    <span class="chromik" aria-hidden="true">
+      <svg viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="58" fill="url(#cp-chrome)"/>
+        <g clip-path="url(#cp-clip)">
+          <ellipse cx="60" cy="76" rx="74" ry="8" fill="url(#cp-band)" transform="rotate(-14 60 76)"/>
+          <ellipse cx="37" cy="30" rx="21" ry="12" fill="url(#cp-spec)" transform="rotate(-30 37 30)"/>
+        </g>
+        <circle cx="60" cy="60" r="57.3" fill="none" stroke="url(#cp-rim)" stroke-width="1.4"/>
+        <g fill="#0B0C0E"><rect class="eye" x="42" y="44" width="10" height="22" rx="5"/><rect class="eye r" x="68" y="44" width="10" height="22" rx="5"/><path d="M50 80 q10 7 20 0" fill="none" stroke="#0B0C0E" stroke-width="4" stroke-linecap="round"/></g>
+      </svg>
+      <i class="ground"></i>
+    </span>
     <h1>Nevíš, co odepsat?<br><span>Podrž tlačítko.</span></h1>
     <p class="lead">codepsat přečte chat a napíše odpověď tak, jak píšeš ty. Hned ji máš zkopírovanou, stačí vložit.</p>
     <div class="inapp" id="inapp" hidden>
@@ -120,7 +131,17 @@
         </div>
       </div>
     </div>
-    <figcaption id="demo-cap">Ukázka. Odpověď se přizpůsobí tomu, jak píšeš: tady bez háčků, krátce a s „xd“.</figcaption>
+    <figcaption class="say" id="demo-cap">
+      <span class="chromik mini" aria-hidden="true">
+        <svg viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="58" fill="url(#cp-chrome)"/>
+          <g clip-path="url(#cp-clip)"><ellipse cx="37" cy="30" rx="21" ry="12" fill="url(#cp-spec)" transform="rotate(-30 37 30)"/></g>
+          <g fill="none" stroke="#0B0C0E" stroke-width="5" stroke-linecap="round"><path d="M38 58 q8 -11 16 0"/><path d="M66 58 q8 -11 16 0"/></g>
+          <path d="M46 72 h28 q-2 15 -14 15 q-12 0 -14 -15z" fill="#0B0C0E"/>
+        </svg>
+      </span>
+      <span class="bubble">Tohle je ukázka. Píšu jako ty: tady bez háčků, krátce a s „xd“.</span>
+    </figcaption>
   </figure>
 
   <section class="get">

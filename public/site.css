@@ -48,8 +48,8 @@ body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.45 var(-
   width: 100%;
   height: 452px;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(#000 84%, transparent);
-  mask-image: linear-gradient(#000 84%, transparent);
+  -webkit-mask-image: linear-gradient(#000 84.5%, transparent 97%);
+  mask-image: linear-gradient(#000 84.5%, transparent 97%);
 }
 .stage::before {
   content: '';
@@ -482,4 +482,140 @@ h2 { margin: 0 0 14px; font: 700 22px/1.2 var(--font-d); letter-spacing: -0.02em
 }
 @media (prefers-reduced-motion: reduce) {
   .dock { transition: none; }
+}
+
+/* ---------- Chrom: kovové prvky z návrhu Chrom (tmavá verze) ----------
+   Kovové pozadí s ledovým světlem, široké písmo Archivo na značku, nadpisy a tlačítka,
+   stříbrné tlačítko, skleněné karty a živý Chromík. */
+/* Písmo Archivo (SIL Open Font License 1.1) je uložené u nás, takže web nic nenačítá z Googlu. */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 700 900;
+  font-stretch: 100% 125%;
+  font-display: swap;
+  src: url(fonts/archivo-v25-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 700 900;
+  font-stretch: 100% 125%;
+  font-display: swap;
+  src: url(fonts/archivo-v25-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+:root {
+  --font-w: 'Archivo', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  --fg-3: #959BA4;
+  --glass: rgba(255, 255, 255, 0.06);
+  --glass-line: rgba(255, 255, 255, 0.14);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --silver: linear-gradient(180deg, #FFFFFF 0%, #E6E9ED 46%, #CBD0D7 54%, #F2F4F6 100%);
+  --chrome-ice: #93D3EF;
+}
+html { background: #0E0F11; }
+body { background: transparent; }
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(110% 55% at 90% 0%, rgba(79, 195, 247, 0.3), rgba(79, 195, 247, 0) 62%),
+    radial-gradient(90% 45% at 0% 100%, rgba(79, 195, 247, 0.16), rgba(79, 195, 247, 0) 60%),
+    linear-gradient(165deg, #2A2D33 0%, #121316 38%, #383C44 56%, #0E0F11 82%, #1F2227 100%);
+}
+
+/* hlavička: široké písmo a skleněné tlačítko na účet */
+.brand { min-height: 40px; margin-bottom: 26px; }
+.word { font: 800 15px/1 var(--font-w); font-stretch: 125%; letter-spacing: 0.12em; text-transform: uppercase; }
+.top-link {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-hi);
+  color: var(--fg);
+  font-size: 14px;
+}
+.top-link:hover { background: rgba(255, 255, 255, 0.1); }
+
+/* úvod: velký nadpis vlevo, Chromík vpravo */
+.hero { position: relative; }
+.hero h1 { max-width: 245px; font: 800 38px/1.02 var(--font-w); font-stretch: 112%; letter-spacing: -0.03em; }
+.hero .chromik { position: absolute; top: -8px; right: -4px; --size: 104px; }
+h2 { font: 800 21px/1.15 var(--font-w); font-stretch: 112%; letter-spacing: -0.015em; }
+.pay h1 { font: 800 34px/1.04 var(--font-w); font-stretch: 112%; letter-spacing: -0.03em; }
+.plan-price { font: 800 28px/1.1 var(--font-w); font-stretch: 112%; letter-spacing: -0.02em; }
+
+/* Chromík: chromová koule, která se vznáší, mrká a občas mrkne jedním okem */
+.chromik { position: relative; display: block; flex: none; width: var(--size, 104px); height: var(--size, 104px); }
+.chromik svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.5)); transform-origin: 50% 80%; animation: cb-float 4.6s ease-in-out infinite; }
+.chromik .ground { position: absolute; left: 20%; right: 20%; bottom: -14px; height: 10px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0)); animation: cb-ground 4.6s ease-in-out infinite; }
+.chromik .eye { transform-box: fill-box; transform-origin: center; animation: cb-blink 8s infinite; }
+.chromik .eye.r { animation-name: cb-wink; }
+.chromik.mini { --size: 40px; }
+.chromik.mini svg { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); animation: none; }
+@keyframes cb-float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-7px) rotate(2deg); } }
+@keyframes cb-ground { 0%, 100% { transform: scaleX(1); opacity: 0.9; } 50% { transform: scaleX(0.8); opacity: 0.5; } }
+@keyframes cb-blink { 0%, 41%, 45%, 100% { transform: scaleY(1); } 43% { transform: scaleY(0.1); } }
+@keyframes cb-wink { 0%, 41%, 45%, 84%, 93%, 100% { transform: scaleY(1); } 43%, 86%, 91% { transform: scaleY(0.12); } }
+
+/* Chromík vysvětluje ukázku */
+.demo figcaption.say { display: flex; align-items: flex-end; gap: 10px; width: 100%; max-width: 360px; margin-top: -6px; color: var(--fg); font-size: 14px; text-align: left; }
+.bubble { flex: 1; padding: 11px 14px; border-radius: 20px 20px 20px 6px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: var(--glass-hi); line-height: 1.38; text-wrap: pretty; }
+
+/* stříbrné tlačítko */
+.cta {
+  border-radius: 999px;
+  background: var(--silver);
+  color: #0B0C0E;
+  font: 800 13px/1.2 var(--font-w);
+  font-stretch: 125%;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  box-shadow: inset 0 1px 0 #FFFFFF, inset 0 -1px 0 rgba(0, 0, 0, 0.22), 0 14px 30px -12px rgba(79, 195, 247, 0.5);
+}
+.cta:focus-visible { outline-color: var(--ice); }
+.cta[aria-disabled='true'], button.cta:disabled { background: var(--glass); color: var(--fg-3); box-shadow: inset 0 0 0 1px var(--glass-line); }
+.btn { border-radius: 999px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-line), var(--glass-hi); }
+
+/* skleněné karty */
+.steps li, .privacy, .inapp, .plan, .tone {
+  border: 1px solid var(--glass-line);
+  border-radius: 22px;
+  background: var(--glass);
+  box-shadow: var(--glass-hi);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+.tone:has(input:checked) { border-color: transparent; box-shadow: var(--glass-hi), inset 0 0 0 1.5px var(--ice); }
+.meter { background: rgba(255, 255, 255, 0.1); }
+
+/* čísla kroků široce, jako v návrhu */
+.steps li { padding-left: 64px; }
+.steps li::before {
+  content: counter(krok, decimal-leading-zero);
+  display: block;
+  width: auto;
+  height: auto;
+  left: 18px;
+  top: 16px;
+  background: none;
+  color: var(--chrome-ice);
+  font: 800 22px/1 var(--font-w);
+  font-stretch: 125%;
+  letter-spacing: -0.02em;
+}
+
+.dock { background: rgba(14, 15, 17, 0.78); border-top-color: var(--glass-line); }
+
+@media (prefers-reduced-motion: reduce) {
+  .chromik svg, .chromik .ground, .chromik .eye { animation: none; }
 }
