@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Vyrobí zkratku „Odepiš“ pro iPhone (akční tlačítko).
+
+Zkratka vyfotí obrazovku, pošle snímek na server a odpověď zkopíruje do schránky.
+Spouští se na Macu (podepisuje ji příkaz `shortcuts`, který je jen v macOS):
+
+    python3 tools/zkratka.py                                  # ostrá adresa
+    python3 tools/zkratka.py --url https://codepsat.cz        # jiná adresa serveru
+
+Hotový soubor pošli do iPhonu (AirDrop), otevři ho v appce Soubory a dej Přidat zkratku.
+Pak ve Zkratkách Sdílet → Kopírovat odkaz iCloudu a odkaz dej do SHORTCUT_ICLOUD_URL na Railway.
+
+Texty oznámení posílá server (pole "title" a "message"), takže jdou měnit bez nové zkratky.
+"""
+import argparse
+import os
+import plistlib
+import subprocess
+import sys
+import tempfile
+import uuid
+
+DEFAULT_URL = 'https://rizzai-production.up.railway.app'
+ID_FILE = 'codepsat.txt'  # číslo zkratky, ve složce Zkratky (iCloud Drive)
+
+# vzhled: bublina chatu na světle modré (nejblíž barvě webu #4FC3F7)
+ICON_GLYPH = 0xE816   # CHATBUBBLE
+ICON_COLOR = 0x55DAE1FF  # LIGHT_BLUE
+
+NOTE = ('codepsat · Vyfotí obrazovku a pošle ji na server, který napíše odpověď. Tu ti zkopíruje do schránky. '
+        'Server snímek neukládá. Soubor codepsat.txt ve složce Zkratky je číslo téhle zkratky, '
+        'podle něj server počítá odpovědi zdarma a předplatné.')
+
+
+def uid():
+    return str(uuid.uuid4()).upper()
+
+
+def var(action_uuid, name):
+    """Výstup jiné akce jako vstup (proměnná)."""
+    return {'Value': {'OutputName': name, 'OutputUUID': action_uuid, 'Type': 'ActionOutput'},
+            'WFSerializationType': 'WFTextTokenAttachment'}
+
+
+def text(value=None, action_uuid=None, name=None):
+    """Text: buď pevný, nebo jen výstup jiné akce."""
+    if action_uuid is None:
+        return {'Value': {'string': value, 'attachmentsByRange': {}}, 'WFSerializationType': 'WFTextTokenString'}
+    return {'Value': {'string': '\ufffc', 'attachmentsByRange': {'{0, 1}': {'OutputName': name, 'OutputUUID': action_uuid, 'Type': 'ActionOutput'}}},
+            'WFSerializationType': 'WFTextTokenString'}
+
+
+def headers(pairs):
+    items = [{'WFItemType': 0, 'WFKey': text(k), 'WFValue': v} for k, v in pairs]
+    return {'Value': {'WFDictionaryFieldValueItems': items}, 'WFSerializationType': 'WFDictionaryFieldValue'}
+
+
+def action(identifier, **params):
+    return {'WFWorkflowActionIdentifier': identifier, 'WFWorkflowActionParameters': params}
+
+
+def value_of(action_uuid, source, key):
+    return action('is.workflow.actions.getvalueforkey', UUID=action_uuid, WFGetDictionaryValueType='Value',
+                  WFDictionaryKey=key, WFInput=var(source, 'Contents of URL'))
+
+
+def when_has_value(group, action_uuid, name):
+    return action('is.workflow.actions.conditional', UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=0,
+                  WFCondition=100, WFInput={'Type': 'Variable', 'Variable': var(action_uuid, name)})
+
+
+def otherwise(group):
+    return action('is.workflow.actions.conditional', UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=1)
+
+
+def end_if(group):
+    return action('is.workflow.actions.conditional', UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=2)
+
+
+def notify(title, body):
+    return action('is.workflow.actions.notification', UUID=uid(), WFNotificationActionTitle=title,
+                  WFNotificationActionBody=body, WFNotificationActionSound=False)
+
+
+def build(url):
+    f, saved_id, shot, jpeg, small, http = (uid() for _ in range(6))
+    reply, title, message, link, new_id = (uid() for _ in range(5))
+    g_reply, g_message, g_link, g_id = (uid() for _ in range(4))
+    dv = 'Dictionary Value'
+    return {
+        'WFWorkflowActions': [
+            action('is.workflow.actions.comment', UUID=uid(), WFCommentActionText=NOTE),
+            # číslo zkratky (po prvním použití je uložené v souboru)
+            action('is.workflow.actions.documentpicker.open', UUID=f, WFGetFilePath=ID_FILE,
+                   WFFileErrorIfNotFound=False, WFShowFilePicker=False),
+            action('is.workflow.actions.detect.text', UUID=saved_id, WFInput=var(f, 'File')),
+            # snímek obrazovky: JPEG a šířka 800 px, text je pořád dobře čitelný a odešle se rychle
+            action('is.workflow.actions.takescreenshot', UUID=shot),
+            action('is.workflow.actions.image.convert', UUID=jpeg, WFImageFormat='JPEG', WFImageCompressionQuality=0.8,
+                   WFImagePreserveMetadata=False, WFInput=var(shot, 'Screenshot')),
+            action('is.workflow.actions.image.resize', UUID=small, WFImageResizeKey='Size', WFImageResizeWidth='800',
+                   WFImage=var(jpeg, 'Converted Image')),
+            action('is.workflow.actions.downloadurl', UUID=http, WFURL=url.rstrip('/') + '/api/reply', WFHTTPMethod='POST',
+                   ShowHeaders=True, WFHTTPHeaders=headers([('X-Codepsat-Id', text(action_uuid=saved_id, name='Text'))]),
+                   WFHTTPBodyType='File', WFRequestVariable=var(small, 'Resized Image')),
+            value_of(reply, http, 'reply'),
+            value_of(title, http, 'title'),
+            # odpověď přišla: do schránky, krátce zavibrovat a ukázat ji
+            when_has_value(g_reply, reply, dv),
+            action('is.workflow.actions.setclipboard', UUID=uid(), WFInput=var(reply, dv)),
+            action('is.workflow.actions.vibrate', UUID=uid()),
+            notify(text(action_uuid=title, name=dv), text(action_uuid=reply, name=dv)),
+            otherwise(g_reply),
+            # nepovedlo se: ukázat proč (věta od serveru), a když server poslal odkaz (předplatné), otevřít ho
+            value_of(message, http, 'message'),
+            when_has_value(g_message, message, dv),
+            notify(text(action_uuid=title, name=dv), text(action_uuid=message, name=dv)),
+            otherwise(g_message),
+            notify(text('Odpověď se nepovedla'), text('Server teď neodpovídá. Zkus to za chvíli.')),
+            end_if(g_message),
+            value_of(link, http, 'url'),
+            when_has_value(g_link, link, dv),
+            action('is.workflow.actions.openurl', UUID=uid(), WFInput=var(link, dv)),
+            end_if(g_link),
+            end_if(g_reply),
+            # první použití: uložit číslo zkratky, které poslal server (až na konci, ať nic nezdrží odpověď)
+            value_of(new_id, http, 'id'),
+            when_has_value(g_id, new_id, dv),
+            action('is.workflow.actions.documentpicker.save', UUID=uid(), WFInput=var(new_id, dv), WFAskWhereToSave=False,
+                   WFFileDestinationPath=ID_FILE, WFSaveFileOverwrite=True),
+            end_if(g_id),
+        ],
+        'WFWorkflowClientVersion': '2607.0.2',
+        'WFWorkflowMinimumClientVersion': 900,
+        'WFWorkflowMinimumClientVersionString': '900',
+        'WFWorkflowIcon': {'WFWorkflowIconStartColor': ICON_COLOR, 'WFWorkflowIconGlyphNumber': ICON_GLYPH},
+        'WFWorkflowImportQuestions': [],
+        'WFWorkflowInputContentItemClasses': [],
+        'WFWorkflowTypes': [],
+        'WFQuickActionSurfaces': [],
+        'WFWorkflowHasShortcutInputVariables': False,
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--url', default=DEFAULT_URL, help=f'adresa serveru (výchozí {DEFAULT_URL})')
+    ap.add_argument('--out', default='Odepiš.shortcut', help='kam uložit podepsanou zkratku')
+    ap.add_argument('--unsigned', action='store_true', help='nepodepisovat (jen pro kontrolu obsahu)')
+    a = ap.parse_args()
+
+    data = plistlib.dumps(build(a.url), fmt=plistlib.FMT_BINARY)
+    if a.unsigned:
+        with open(a.out, 'wb') as f:
+            f.write(data)
+        print('nepodepsaná zkratka:', a.out)
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        raw = os.path.join(tmp, 'zkratka.shortcut')
+        with open(raw, 'wb') as f:
+            f.write(data)
+        r = subprocess.run(['shortcuts', 'sign', '--mode', 'anyone', '--input', raw, '--output', a.out], capture_output=True, text=True)
+        if r.returncode != 0 or not os.path.exists(a.out):
+            sys.exit(f'Podepsání se nepovedlo: {r.stderr.strip() or r.stdout.strip()}')
+    print('zkratka:', a.out, '→', a.url.rstrip('/') + '/api/reply')
+
+
+if __name__ == '__main__':
+    main()

@@ -2,7 +2,7 @@
   "name": "codepsat",
   "version": "1.0.0",
   "private": true,
-  "description": "codepsat: screenshot chatu dovnitř, tři odpovědi a upřímný rozbor ven.",
+  "description": "codepsat: zmáčkneš tlačítko na iPhonu a dostaneš odpověď do chatu napsanou svým stylem.",
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
@@ -13,7 +13,6 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
-    "@supabase/supabase-js": "^2.120.0",
-    "stripe": "^23.2.0"
+    "stripe": "^23.4.0"
   }
 }

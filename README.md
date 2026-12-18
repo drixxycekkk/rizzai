@@ -1,8 +1,14 @@
 # codepsat
 
-Nahraješ screenshot chatu a dostaneš tři odpovědi v tónu, který si vybereš (Chill, Vtipná, Flirt, Drzá), a upřímný rozbor: zájem v procentech, red flagy, kdo víc píše, jak rychle odpovídá a co dělat dál. Appka je PWA, takže na mobilu jde přidat na plochu a chová se jako normální aplikace.
+Podržíš akční tlačítko na iPhonu a zkratka **Odepiš** vyfotí obrazovku. Server z chatu vyčte, jak píšeš a jaký má konverzace tón, a vrátí **jednu** odpověď napsanou tvým stylem. Zkratka ji zkopíruje do schránky, takže ji stačí vložit. Žádný účet ani nastavování.
 
-## Spuštění
+Každá zkratka má 5 odpovědí zdarma. Pak ji tlačítko pošle na web, kde si jde koupit předplatné (Stripe). Web (`public/`) má jen dvě stránky: návod, jak si zkratku přidat (`/`), a předplatné (`/predplatne`).
+
+Tohle je verze 1. Plná appka (rozbor chatu, návod na člověka, účty) je zálohovaná ve složce `../app-plna-verze/` mimo git.
+
+**Jak to nasadit a otestovat na iPhonu, krok za krokem: [NAVOD.md](NAVOD.md).**
+
+## Spuštění na počítači
 
 Potřebuješ Node 22 nebo novější.
 
@@ -14,114 +20,110 @@ npm install
 npm start
 ```
 
-Pak otevři http://localhost:4174. Na počítači se appka ukáže v rámečku telefonu, na mobilu přes celou obrazovku.
+Pak otevři http://localhost:4174. Při vývoji použij `npm run dev`, server se po každé úpravě sám restartuje.
 
-**Na mobilu:** server po startu vypíše řádek `mobil: http://192.168.…:4174`. Tuhle adresu otevři na telefonu, který je na stejné wifi. Přes tuhle adresu appka funguje celá, jen ji nejde nainstalovat na plochu (prohlížeč to dovolí jen přes HTTPS nebo localhost).
-
-Při vývoji použij `npm run dev`, server se po každé úpravě sám restartuje.
-
-## Ukázkový režim a živá AI
-
-Bez přihlášení ke Claude běží appka v **ukázkovém režimu**: screenshot se nečte a výsledky jsou z předpřipravených chatů. Takové výsledky mají žlutý štítek **Ukázka**. Klepnutím na něj se ukáže vysvětlení.
-
-Pro skutečné čtení screenshotů se na počítači se serverem přihlas:
+Odpovědi píše Claude. Na počítači se serverem se přihlas:
 
 ```bash
 ant auth login   # nebo nastav ANTHROPIC_API_KEY
 ```
 
-`ant auth login` otevře prohlížeč a přihlásí tě účtem Claude Console (to je jiný účet než claude.ai, klíč nikam nekopíruješ). Druhá možnost je zkopírovat `.env.example` do `.env` a vyplnit `ANTHROPIC_API_KEY`. Pak server restartuj. Ve výpisu po startu uvidíš `mozek: Claude (…)`.
+`ant auth login` otevře prohlížeč a přihlásí tě účtem Claude Console (to je jiný účet než claude.ai, klíč nikam nekopíruješ). Druhá možnost je zkopírovat `.env.example` do `.env` a vyplnit `ANTHROPIC_API_KEY`. Ve výpisu po startu pak uvidíš `mozek: Claude (…)`. Bez přihlášení server běží, ale zkratka ukáže „Odpovědi teď nejdou vytvořit“.
 
 > **Pozor, jestli používáš Claude Code:** když ti Claude Code hlásí, že jeho vlastní `/login` brzy vyprší nebo už vypršel, spusť nejdřív `/login` v Claude Code. Jinak se Claude Code může bez ptaní přepnout na přihlášení z `ant auth login`. Pak by konverzace šla přes Console organizaci a účtovala by se jí.
 
-### Nastavení serveru (`.env`)
+Bez Stripu je placení vypnuté a všechno je zdarma (jen se stropy). Se Stripem a bez Supabase se počty odpovědí ukládají do `data/phones.json`, což stačí na zkoušení na počítači.
+
+## Jak to funguje
+
+1. Zkratka načte své číslo ze souboru `codepsat.txt` ve složce Zkratky. Napoprvé tam žádné není.
+2. Pořídí snímek obrazovky, převede ho na JPEG o šířce 800 px a pošle ho na `POST /api/reply`. Číslo zkratky jde v hlavičce `X-Codepsat-Id`.
+3. Server ověří, že zkratka má ještě odpovědi zdarma nebo předplatné, a pošle snímek Claude Haiku 5.5 (nízké úsilí, strukturovaný výstup). Model bere bubliny vpravo jako tvoje zprávy a kopíruje z nich délku, velká písmena, interpunkci, háčky, emoji a slang.
+4. Zkratka odpověď zkopíruje, zavibruje a ukáže oznámení. Nadpis posílá server, třeba „Zkopírováno · zbývají 3 zdarma“. Když se odpověď nepovede, ukáže důvod. Když došly odpovědi zdarma, otevře stránku předplatného.
+5. Napoprvé server pošle nové číslo zkratky a ta si ho uloží do `codepsat.txt`. Server si z čísla ukládá jen otisk SHA-256.
+
+Odpověď, která se nepovede (na snímku není chat, chyba AI, strop), se nepočítá. Odpověď zdarma se vrátí.
+
+Jak zkratku vyrobit, je v [zkratka-iphone.md](zkratka-iphone.md).
+
+## Předplatné
+
+1. Když zkratce dojdou odpovědi zdarma, server pošle `url` na `/predplatne#t=…`. Lístek `t` je otisk zkratky podepsaný `CODEPSAT_SECRET`, platí 7 dní.
+2. Stránka ukáže cenu (bere se ze Stripu podle `STRIPE_PRICE`) a tlačítko na platbu. `POST /api/checkout` vytvoří platbu Stripe Checkout s otiskem zkratky v `client_reference_id` a v metadatech.
+3. Stripe pošle webhook na `/api/stripe/webhook` a server zapíše, do kdy předplatné platí (konec období + 1 den rezerva). Zrušení nebo nezaplacení přijde taky webhookem.
+4. Zrušit jde přes zákaznický portál Stripe (`STRIPE_PORTAL_URL`, odkaz je na webu dole).
+
+Cena v kódu není. Mění se ve Stripu (nová cena → nové `STRIPE_PRICE`).
+
+## API
+
+`POST /api/reply`: v těle obrázek (PNG, JPEG, WebP nebo GIF). Bere ho přímo, jako multipart, nebo jako JSON s base64 pod klíčem `image`. Volitelně hlavička `X-Codepsat-Id` s číslem zkratky. Odpovídá vždycky **200**, aby zkratka uměla ukázat i chybu:
+
+- povedlo se: `{"title": "Zkopírováno · zbývají 4 zdarma", "reply": "…"}`
+- nepovedlo se: `{"title": "Odpověď se nepovedla", "message": "…", "error": "kód"}` (pole `reply` chybí)
+- došly odpovědi zdarma: navíc `"url": "https://…/predplatne#t=…"`
+- zkratka ještě nemá číslo: navíc `"id": "…"`, které si má uložit
+
+| `error` | kdy |
+|---|---|
+| `paywall` | došly odpovědi zdarma a zkratka nemá předplatné |
+| `image`, `format`, `too_large` | chybí obrázek, jiný formát, nebo víc než 5 MB |
+| `unreadable` | na snímku není chat ani profil (věta od modelu, co na snímku vidí) |
+| `ip_cap`, `day_cap`, `phone_cap` | denní strop: zdarma z jedné IP, zdarma celkem, s předplatným na jednu zkratku |
+| `busy_ip` | z téhle IP už běží 2 požadavky najednou |
+| `ai_off` | server nemá přístup ke Claude API |
+| `busy`, `slow`, `refusal`, `failed` | přetížení, odpověď trvala přes 25 s, model odmítl, jiná chyba |
+
+Další adresy:
+
+- `GET /api/status`: jestli běží AI, model, placení, kolik je zdarma a odkaz na zkratku (`shortcutUrl`)
+- `GET /api/plan`: cena předplatného pro web (`label`, třeba „199 Kč měsíčně“) a odkaz na portál
+- `POST /api/checkout` s `{"t": "lístek"}`: vrátí `{"url": "…"}` na platbu Stripe
+- `POST /api/stripe/webhook`: webhooky ze Stripu (ověřuje podpis)
+
+## Nastavení
 
 | Proměnná | Výchozí | K čemu |
 |---|---|---|
+| `ANTHROPIC_API_KEY` | – | klíč ke Claude API (na hostingu povinný) |
+| `CODEPSAT_MODEL` | `claude-haiku-5-5` | model, který píše odpovědi |
+| `CODEPSAT_EFFORT` | `low` | úsilí modelu; vyšší je pomalejší a dražší |
+| `STRIPE_SECRET_KEY` | – | tajný klíč Stripe; bez něj, ceny a webhooku je placení vypnuté |
+| `STRIPE_PRICE` | – | ID ceny předplatného (`price_…`) |
+| `STRIPE_WEBHOOK_SECRET` | – | podpisový klíč webhooku (`whsec_…`) |
+| `STRIPE_PORTAL_URL` | – | odkaz na zákaznický portál Stripe (zrušení předplatného) |
+| `CODEPSAT_SECRET` | – | tajný klíč pro odkazy na předplatné; bez něj přestanou platit po restartu |
+| `APP_URL` | z požadavku | veřejná adresa webu pro odkazy a návrat z platby |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | – | kde se ukládají počty odpovědí a předplatné (místo `data/phones.json`) |
+| `CODEPSAT_FREE` | `5` | odpovědí zdarma na zkratku (platí jen se zapnutým placením) |
+| `CODEPSAT_PLUS_DAILY` | `300` | strop odpovědí za den na zkratku s předplatným |
+| `CODEPSAT_PER_IP` | `200` | strop odpovědí zdarma z jedné IP adresy za den |
+| `CODEPSAT_DAILY_CAP` | `5000` | strop odpovědí zdarma celkem za den |
+| `SHORTCUT_ICLOUD_URL` | – | odkaz iCloudu na zkratku; dokud chybí, tlačítko na webu je šedé |
+| `TRUST_PROXY` | – | `1` za proxy (Railway), aby server viděl skutečnou IP adresu a adresu webu |
+| `CODEPSAT_DATA_DIR` | `data` | složka pro `phones.json`, když není Supabase |
 | `PORT` | `4174` | port serveru |
-| `CODEPSAT_MODEL` | `claude-haiku-5-5` | model, který čte screenshoty (nejlevnější) |
-| `CODEPSAT_EFFORT` | `low` | úsilí modelu (`low`, `medium`, `high`); vyšší je pomalejší a dražší |
-| `CODEPSAT_FAST` | vypnuto | `1` zapne rychlý výstup (dražší) |
 
-Další proměnné (účty, platby, limity) jsou v `.env.example` a v návodu níž.
+Denní stropy se počítají v paměti serveru po pražských dnech a restart je vynuluje. Počítají se jen hotové odpovědi. Jedna odpověď stojí odhadem kolem 0,0005 $, takže strop 5000 za den drží útratu za odpovědi zdarma zhruba pod 2,50 $ denně.
 
-## Co je naostro a co je ukázka
-
-| Věc | Stav |
-|---|---|
-| Nahrání, vložení (⌘V/Ctrl+V) a přetažení screenshotu, kontrola rozmazaných a prázdných obrázků | naostro |
-| Odpovědi, rozbor, první zpráva, vlákno konverzace | naostro s AI, jinak ukázka se štítkem |
-| Úpravy odpovědí (Kratší, Víc jako já, Přidej otázku…) | naostro s AI, bez AI jednodušší úpravy přímo v telefonu |
-| Kopírování, sdílení, story obrázek 1080 × 1920 | naostro |
-| Historie, mazání s Vrátit, automatické mazání po 7/30/90 dnech | naostro, jen v tomhle zařízení |
-| Limit 1 analýza zdarma denně, odpočet do půlnoci | se Supabase hlídá server, jinak jen zařízení |
-| Pozvánky kámošů (+3 analýzy, kámoš 1 celý rozbor) | se Supabase v databázi, jinak lokální server (`data/invites.json`) |
-| Platba za Plus (199 Kč měsíc, 99 Kč týden) | se Stripe naostro, jinak **testovací režim** |
-| Přihlášení Google / e-mail (kód) | se Supabase naostro, jinak **testovací režim** v zařízení |
+`SUPABASE_SECRET_KEY` funguje taky (místo `SUPABASE_SERVICE_ROLE_KEY`). Tabulku a funkce vytvoří [supabase/schema.sql](supabase/schema.sql).
 
 ## Soukromí
 
-Screenshoty se nikam neukládají, ani v telefonu, ani na serveru. Zmenšené se pošlou jen do Claude API, a to jen v živém režimu. V historii zůstane jen text výsledku.
-
-## Vývojářský panel
-
-Otevře se klávesou **Shift+D**, adresou `/#dev` nebo sedmi klepnutími na Chromíka na Domů (pak je i v Účtu). Umí přepnout ukázkový režim, vybrat ukázkový chat (A–E), nasimulovat nečitelný screenshot, vyčerpat nebo vrátit dnešní analýzu, přidat pozvaného kámoše, zrušit Plus a znovu pustit úvod.
+Server snímek obrazovky drží jen v paměti po dobu jedné odpovědi, pak ho zahodí. Nikam ho neukládá a v logu je jen čas, velikost a počet tokenů. O zkratce ukládá jen otisk jejího čísla, počty odpovědí a stav předplatného ve Stripu.
 
 ## Struktura
 
 ```
-server.mjs              server: statické soubory, /api/analyze (SSE), /api/replies, /api/rewrite, /api/invite
-lib/ai.mjs              volání Claude API se strukturovaným výstupem
-lib/accounts.mjs        účty, limity a pozvánky (Supabase)
-lib/billing.mjs         předplatné Plus (Stripe)
-supabase/schema.sql     tabulky a funkce databáze
-public/js/core/cloud.js přihlášení a stav účtu v prohlížeči
-public/index.html       kostra appky
-public/css/             vzhled (app.css: základ, screens.css: obrazovky)
-public/js/core/         navigace, stav, obrázky, téma
-public/js/engine/       živá AI, ukázkový režim, texty a úpravy
-public/js/screens/      jednotlivé obrazovky
-public/js/ui/           Chromík, ikony, panely, toasty, konfety
-public/sw.js            offline režim
+server.mjs          server: web, API, odpovědi zdarma, denní stropy
+lib/ai.mjs          volání Claude API: zadání, schéma odpovědi, chyby
+lib/image.mjs       vytažení obrázku z požadavku a kontrola formátu
+lib/ids.mjs         číslo zkratky, jeho otisk a podepsané odkazy na předplatné
+lib/phones.mjs      počty odpovědí a předplatné (Supabase, nebo soubor)
+lib/billing.mjs     Stripe: cena, platba, webhooky
+supabase/schema.sql tabulka codepsat_phones a funkce codepsat_take / codepsat_refund
+tools/zkratka.py    vyrobí a podepíše zkratku Odepiš.shortcut
+public/             web: návod (index.html, site.js), předplatné (predplatne.html, predplatne.js), site.css
+public/sw.js        odhlásí service worker staré appky v prohlížečích, kde zůstal
+NAVOD.md            jak to nasadit a otestovat na iPhonu
 ```
-
-## Spuštění naostro
-
-Naostro běží appka na jednom Node serveru (hosting), účty a limity drží **Supabase**, platby **Stripe** a screenshoty čte **Claude Haiku 5.5**. Každá část se zapne sama, jakmile vyplníš její proměnné (viz `.env.example`). Klíče patří jen do proměnných na hostingu nebo do `.env`, nikdy do GitHubu.
-
-### 1. Supabase (účty, limity, pozvánky)
-1. Na [supabase.com](https://supabase.com) založ projekt (region Frankfurt).
-2. **SQL Editor → New query**, vlož celý `supabase/schema.sql` a dej **Run**.
-3. **Authentication → Sign In / Providers**: nech zapnutý **Email**. Pro Google zapni **Google** a vlož Client ID a Secret z [Google Cloud Console](https://console.cloud.google.com/apis/credentials) (OAuth client typu Web, do Authorized redirect URIs dej adresu, kterou ti Supabase ukáže u Google).
-4. **Authentication → Emails → Magic Link**: do šablony přidej kód, třeba `<h2>{{ .Token }}</h2>`. Appka chce kód, ne jen odkaz (odkaz by se na mobilu otevřel mimo appku).
-5. **Authentication → URL Configuration**: Site URL = adresa appky, do Redirect URLs přidej tutéž adresu.
-6. **Project Settings → API**: zkopíruj URL, anon (publishable) klíč a service_role (secret) klíč do `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
-7. Na ostrý provoz nastav vlastní SMTP (Authentication → Emails → SMTP, třeba Resend). Vestavěný posílá jen pár e-mailů za hodinu.
-
-### 2. Stripe (Plus)
-1. Na [stripe.com](https://stripe.com) založ účet. Na zkoušku stačí testovací režim, naostro Stripe chce IČO a bankovní účet.
-2. **Product catalog → Add product** „codepsat Plus“ se dvěma opakovanými cenami v CZK: 199 Kč měsíčně a 99 Kč týdně. ID cen (`price_…`) dej do `STRIPE_PRICE_MONTH` a `STRIPE_PRICE_WEEK`.
-3. **Developers → API keys**: Secret key do `STRIPE_SECRET_KEY`.
-4. **Developers → Webhooks → Add endpoint**: `https://TVOJE-ADRESA/api/stripe/webhook`, události `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`. Signing secret do `STRIPE_WEBHOOK_SECRET`.
-5. **Settings → Billing → Customer portal**: zapni a povol zrušení předplatného. Odtud uživatel ruší Plus a mění kartu.
-
-### 3. Claude API (čtení screenshotů)
-Na [console.anthropic.com](https://console.anthropic.com) si dobij kredit (Billing) a vytvoř API klíč do `ANTHROPIC_API_KEY`. Jedna analýza s Haiku 5.5 stojí odhadem kolem 0,002 $ (asi 5 haléřů). V Console si nastav měsíční limit útraty.
-
-### 4. Hosting (třeba Railway)
-1. [railway.com](https://railway.com) → New Project → Deploy from GitHub → repo `rizzai`. Railway pozná Node a spustí `npm start`.
-2. Do **Variables** vlož všechny proměnné z kroků 1 až 3, k tomu `TRUST_PROXY=1` a `APP_URL=https://tvoje-adresa`.
-3. **Settings → Networking → Generate Domain**. Tuhle adresu pak dej do Supabase (URL Configuration) a do Stripe webhooku.
-
-### Limity proti zneužití
-Analýzy odečítá server ještě před voláním AI a když AI selže nebo je screenshot nečitelný, vrátí je. Zdarma je 1 analýza denně na účet a max 10 analýz zdarma denně z jedné IP adresy. Plus má strop 100 analýz denně a dalších odpovědí a úprav je max 150 denně. Všechno jde změnit v proměnných `CODEPSAT_*`.
-
-## GitHub Pages
-
-Obsah složky `public/` je ve větvi `gh-pages`, odkud ho GitHub Pages servíruje: https://drixxycekkk.github.io/rizzai/. Tam není server, takže appka běží v ukázkovém režimu a pozvánky se nepočítají. Po změnách aktualizuješ web takhle:
-
-```bash
-git subtree push --prefix public origin gh-pages
-```
-
-Poprvé je potřeba v repozitáři nastavit **Settings → Pages → Source: Deploy from a branch → `gh-pages` / root**.
