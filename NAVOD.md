@@ -4,7 +4,7 @@ Co budeš potřebovat: Mac s tímhle repem, iPhone a účty Railway (už máš),
 
 Jak to funguje:
 
-- **Jen Claude (Opus 5.5):** odpovědi fungují a všechno je zdarma, jen se stropem proti zneužití. Supabase se zatím nepoužívá.
+- **Jen Claude (Haiku 5.5):** odpovědi fungují a všechno je zdarma, jen se stropem proti zneužití. Supabase se zatím nepoužívá.
 - **Claude + Supabase + Stripe:** každá zkratka má 5 odpovědí zdarma. Pak ji tlačítko pošle do účtu na webu, kde jde předplatné koupit i zrušit a vybrat tón odpovědí. Stripe stačí v testovacím režimu, kde se skutečné peníze nestrhávají.
 
 > Klíče patří jen do Railway → Variables. Neposílej je do chatu ani do GitHubu.
@@ -19,10 +19,10 @@ cd ~/Downloads/codepsat/app && git add -A && git commit -m "Nová verze" && git 
 
 Proměnné z kroků 2 až 4 jde na Railway přidat před pushem i po něm. Po každé změně proměnných se Railway nasadí znovu.
 
-## 2. Claude API (model Opus 5.5)
+## 2. Claude API (model Haiku 5.5)
 
 1. Otevři [console.anthropic.com](https://console.anthropic.com) a přihlas se. Je to jiný účet než claude.ai.
-2. **Billing**: kup kredit, API se platí předem. Jedna odpověď s Opus 5.5 stojí odhadem 0,01 až 0,02 $, takže 10 $ vystačí zhruba na 500 až 1000 odpovědí.
+2. **Billing**: kup kredit, API se platí předem. Jedna odpověď s Haiku 5.5 stojí odhadem 0,0003 až 0,0006 $, takže 10 $ vystačí zhruba na 16 000 až 33 000 odpovědí.
 3. **Limits**: nastav měsíční limit útraty. Je to pojistka, kdyby to někdo zneužil.
 4. **API Keys → Create Key**: klíč zkopíruj. Ukáže se jen jednou.
 5. Railway → projekt → služba **rizzai** → **Variables** a přidej:
@@ -81,7 +81,7 @@ Otevři [rizzai-production.up.railway.app/api/status](https://rizzai-production.
 Další kontrola: Railway → **Deployments → View logs**. Po startu tam má být:
 
 ```
-  mozek:     Claude (claude-opus-5-5, úsilí low)
+  mozek:     Claude (claude-haiku-5-5, úsilí low)
   placení:   zapnuté, 5 odpovědí zdarma, pak předplatné (Stripe)
   úložiště:  Supabase
 ```

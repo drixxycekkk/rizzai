@@ -38,7 +38,7 @@ Bez Stripu je placení vypnuté a všechno je zdarma (jen se stropy). Se Stripem
 
 1. Zkratka načte své číslo ze souboru `codepsat.txt` ve složce Zkratky. Napoprvé tam žádné není.
 2. Pořídí snímek obrazovky, převede ho na JPEG o šířce 800 px a pošle ho na `POST /api/reply`. Číslo zkratky jde v hlavičce `X-Codepsat-Id`.
-3. Server ověří, že zkratka má ještě odpovědi zdarma nebo předplatné, a pošle snímek Claude Opus 5.5 (nízké úsilí, strukturovaný výstup). Model bere bubliny vpravo jako tvoje zprávy a kopíruje z nich délku, velká písmena, interpunkci, háčky, emoji a slang.
+3. Server ověří, že zkratka má ještě odpovědi zdarma nebo předplatné, a pošle snímek Claude Haiku 5.5 (nízké úsilí, strukturovaný výstup). Model bere bubliny vpravo jako tvoje zprávy a kopíruje z nich délku, velká písmena, interpunkci, háčky, emoji a slang.
 4. Zkratka odpověď zkopíruje, zavibruje a ukáže oznámení. Nadpis posílá server, třeba „Zkopírováno · zbývají 3 zdarma“. Když se odpověď nepovede, ukáže důvod. Když došly odpovědi zdarma, nebo když na obrazovce není chat (třeba plocha), otevře účet.
 5. Napoprvé server pošle nové číslo zkratky a ta si ho uloží do `codepsat.txt`. Server si z čísla ukládá jen otisk SHA-256.
 
@@ -92,7 +92,7 @@ Další adresy:
 | Proměnná | Výchozí | K čemu |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | – | klíč ke Claude API (na hostingu povinný) |
-| `CODEPSAT_MODEL` | `claude-opus-5-5` | model, který píše odpovědi (`claude-haiku-5-5` je zhruba 40× levnější) |
+| `CODEPSAT_MODEL` | `claude-haiku-5-5` | model, který píše odpovědi (`claude-opus-5-5` je silnější, ale zhruba 40× dražší) |
 | `CODEPSAT_EFFORT` | `low` | úsilí modelu; vyšší je pomalejší a dražší |
 | `STRIPE_SECRET_KEY` | – | tajný klíč Stripe; bez něj, ceny a webhooku je placení vypnuté |
 | `STRIPE_PRICE` | – | ID ceny předplatného (`price_…`) |
@@ -111,7 +111,7 @@ Další adresy:
 | `CODEPSAT_DATA_DIR` | `data` | složka pro `phones.json`, když není Supabase |
 | `PORT` | `4174` | port serveru |
 
-Denní stropy se počítají v paměti serveru po pražských dnech a restart je vynuluje. Počítají se jen hotové odpovědi. Jedna odpověď stojí s Opus 5.5 odhadem kolem 0,01 až 0,02 $ (s Haiku 5.5 kolem 0,0005 $), takže strop 5000 odpovědí zdarma za den znamená až zhruba 50 až 100 $ denně. Pro začátek ho klidně sniž.
+Denní stropy se počítají v paměti serveru po pražských dnech a restart je vynuluje. Počítají se jen hotové odpovědi. Jedna odpověď stojí s Haiku 5.5 odhadem 0,0003 až 0,0006 $ (s Opus 5.5 zhruba 40× víc), takže strop 5000 odpovědí zdarma za den znamená nejvýš zhruba 1,5 až 3 $ denně.
 
 `SUPABASE_SECRET_KEY` funguje taky (místo `SUPABASE_SERVICE_ROLE_KEY`). Tabulku a funkce vytvoří [supabase/schema.sql](supabase/schema.sql).
 
