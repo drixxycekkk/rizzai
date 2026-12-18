@@ -1,4 +1,4 @@
--- codepsat: odpovědi zdarma a předplatné pro každou zkratku.
+-- codepsat: odpovědi zdarma, předplatné a nastavení pro každou zkratku a přepisy chatů, ze kterých se učí.
 -- Supabase → SQL Editor → New query → vlož celý soubor → Run. Jde spustit opakovaně, nic nesmaže.
 
 create table if not exists public.codepsat_phones (
@@ -11,10 +11,16 @@ create table if not exists public.codepsat_phones (
   stripe_subscription text,
   sub_status text,                        -- stav předplatného ve Stripu (active, past_due, canceled…)
   plus_until timestamptz,                 -- do kdy platí předplatné; prázdné = žádné
-  tone text                               -- tón odpovědí zvolený v účtu (auto, flirt, humor, short, warm); prázdné = podle chatu
+  tone text,                              -- tón odpovědí zvolený v nastavení (auto, flirt, humor, short, warm); prázdné = podle chatu
+  learn boolean,                          -- učení z chatů: true zapnuté, false vypnuté, prázdné = zatím jen stará zkratka (nic se neukládá)
+  learn_at timestamptz,                   -- odkdy je učení zapnuté
+  style jsonb                             -- co se codepsat naučil: popis stylu a poslední vlastní zprávy člověka
 );
--- starší tabulka sloupec tone ještě nemá
+-- starší tabulka tyhle sloupce ještě nemá
 alter table public.codepsat_phones add column if not exists tone text;
+alter table public.codepsat_phones add column if not exists learn boolean;
+alter table public.codepsat_phones add column if not exists learn_at timestamptz;
+alter table public.codepsat_phones add column if not exists style jsonb;
 create index if not exists codepsat_phones_subscription on public.codepsat_phones (stripe_subscription);
 
 -- k tabulce smí jen server (service_role), z prohlížeče nikdo
@@ -22,7 +28,47 @@ alter table public.codepsat_phones enable row level security;
 revoke all on table public.codepsat_phones from anon, authenticated;
 grant select, insert, update, delete on table public.codepsat_phones to service_role;
 
--- Odečte jednu odpověď: s předplatným vždycky projde, zdarma jen do p_free. Vrátí i zvolený tón.
+-- Přepisy chatů. Jeden řádek = jedno podržení tlačítka. Snímek se neukládá, jména, čísla a odkazy jsou smazané
+-- a citlivé chaty se sem nedostanou vůbec. Když člověk učení vypne, jeho řádky se smažou.
+create table if not exists public.codepsat_chats (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  phone text not null references public.codepsat_phones (id) on delete cascade,
+  app text,                               -- ve které appce (instagram, whatsapp, messenger…)
+  kind text,                              -- chat, nebo skupina
+  chat text not null,                     -- přepis, na každém řádku jedna zpráva: „já: …“ nebo „protějšek: …“
+  reply text,                             -- co codepsat navrhl
+  sent text,                              -- co pak člověk opravdu poslal (pozná se z dalšího snímku stejného chatu)
+  outcome text,                           -- sent = poslal návrh, edited = upravil si ho, own = napsal něco jiného, prázdné = nevíme
+  tone text,                              -- zvolený tón
+  sides_ok boolean,                       -- sedělo rychlé čtení „kdo co napsal“ s pečlivým přepisem
+  model text,
+  prompt text                             -- verze zadání (lib/prompt.mjs)
+);
+create index if not exists codepsat_chats_phone on public.codepsat_chats (phone, created_at desc);
+create index if not exists codepsat_chats_created on public.codepsat_chats (created_at);
+alter table public.codepsat_chats enable row level security;
+revoke all on table public.codepsat_chats from anon, authenticated;
+grant select, insert, update, delete on table public.codepsat_chats to service_role;
+
+-- Přehled po týdnech: jestli lidi návrhy opravdu posílají a jestli se to zlepšuje.
+create or replace view public.codepsat_prehled with (security_invoker = true) as
+select
+  date_trunc('week', created_at)::date as tyden_od,
+  count(*) as chatu,
+  count(outcome) as vime_co_poslali,
+  count(*) filter (where outcome = 'sent') as poslali_navrh,
+  count(*) filter (where outcome = 'edited') as upravili_si_ho,
+  count(*) filter (where outcome = 'own') as napsali_neco_jineho,
+  round(100.0 * count(*) filter (where outcome in ('sent', 'edited')) / nullif(count(outcome), 0)) as pouzili_navrh_procent,
+  round(100.0 * count(*) filter (where sides_ok) / nullif(count(sides_ok), 0)) as kdo_co_napsal_sedi_procent
+from public.codepsat_chats
+group by 1
+order by 1 desc;
+revoke all on table public.codepsat_prehled from anon, authenticated;
+grant select on table public.codepsat_prehled to service_role;
+
+-- Odečte jednu odpověď: s předplatným vždycky projde, zdarma jen do p_free. Vrátí i nastavení a naučený styl.
 create or replace function public.codepsat_take(p_id text, p_free integer)
 returns jsonb
 language plpgsql
@@ -31,21 +77,23 @@ set search_path = public
 as $$
 declare
   r public.codepsat_phones;
+  settings jsonb;
 begin
   insert into public.codepsat_phones (id) values (p_id) on conflict (id) do nothing;
   select * into r from public.codepsat_phones where id = p_id for update;
+  settings := jsonb_build_object('tone', r.tone, 'learn', r.learn, 'style', r.style);
   if r.plus_until is not null and r.plus_until > now() then
     update public.codepsat_phones set replies = replies + 1, last_used_at = now() where id = p_id;
-    return jsonb_build_object('ok', true, 'plus', true, 'left', null, 'tone', r.tone);
+    return settings || jsonb_build_object('ok', true, 'plus', true, 'left', null);
   end if;
   if r.free_used >= p_free then
     update public.codepsat_phones set last_used_at = now() where id = p_id;
-    return jsonb_build_object('ok', false, 'plus', false, 'left', 0, 'tone', r.tone);
+    return settings || jsonb_build_object('ok', false, 'plus', false, 'left', 0);
   end if;
   update public.codepsat_phones
      set free_used = free_used + 1, replies = replies + 1, last_used_at = now()
    where id = p_id;
-  return jsonb_build_object('ok', true, 'plus', false, 'left', p_free - r.free_used - 1, 'tone', r.tone);
+  return settings || jsonb_build_object('ok', true, 'plus', false, 'left', p_free - r.free_used - 1);
 end;
 $$;
 
@@ -66,3 +114,6 @@ revoke execute on function public.codepsat_take(text, integer) from public, anon
 revoke execute on function public.codepsat_refund(text, boolean) from public, anon, authenticated;
 grant execute on function public.codepsat_take(text, integer) to service_role;
 grant execute on function public.codepsat_refund(text, boolean) to service_role;
+
+-- ať nové sloupce a tabulku hned vidí i API, přes které sem server chodí
+notify pgrst, 'reload schema';

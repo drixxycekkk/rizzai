@@ -3,14 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Můj účet · codepsat</title>
-<meta name="description" content="Účet codepsat: odpovědi zdarma, předplatné a tón odpovědí.">
+<title>Nastavení · codepsat</title>
+<meta name="description" content="Nastavení codepsat: tón odpovědí, učení a předplatné.">
 <meta name="theme-color" content="#0B0C0D">
 <meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/archivo-v25-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/archivo-v25-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
 <script src="ucet.js" type="module"></script>
 </head>
@@ -30,44 +32,53 @@
       <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.35"/>
       <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
     </radialGradient>
+    <linearGradient id="cp-band" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#BFE9FB" stop-opacity="0"/><stop offset="50%" stop-color="#BFE9FB" stop-opacity="0.55"/><stop offset="100%" stop-color="#BFE9FB" stop-opacity="0"/></linearGradient>
+    <linearGradient id="cp-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9"/><stop offset="45%" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="100%" stop-color="#9FDCF5" stop-opacity="0.75"/></linearGradient>
     <clipPath id="cp-clip"><circle cx="60" cy="60" r="58"/></clipPath>
   </defs>
 </svg>
 
-<main class="page">
+<main class="page settings">
   <header class="brand">
-    <a class="brand-link" href="/" aria-label="codepsat, úvod">
-      <svg class="ball" viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="60" cy="60" r="58" fill="url(#cp-chrome)"/>
-        <g clip-path="url(#cp-clip)"><ellipse cx="37" cy="30" rx="21" ry="12" fill="url(#cp-spec)" transform="rotate(-30 37 30)"/></g>
-        <g fill="#0B0C0E" stroke-linecap="round"><rect x="42" y="44" width="10" height="22" rx="5"/><rect x="68" y="44" width="10" height="22" rx="5"/><path d="M50 80 q10 7 20 0" fill="none" stroke="#0B0C0E" stroke-width="4"/></g>
-      </svg>
-      <span class="word">codepsat</span>
-    </a>
+    <a class="brand-link" href="/"><span class="word">codepsat</span></a>
+    <a class="top-link" href="/">Úvod</a>
   </header>
 
   <section class="pay" aria-live="polite">
     <p class="banner" id="banner" hidden></p>
-    <h1 id="acc-h">Můj účet</h1>
+    <div class="acc-head">
+      <h1 id="acc-h">Nastavení</h1>
+      <!-- výraz Chromíka podle stavu, kreslí ho ucet.js -->
+      <span class="chromik" aria-hidden="true">
+        <svg viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="58" fill="url(#cp-chrome)"/>
+          <g clip-path="url(#cp-clip)">
+            <ellipse cx="60" cy="76" rx="74" ry="8" fill="url(#cp-band)" transform="rotate(-14 60 76)"/>
+            <ellipse cx="37" cy="30" rx="21" ry="12" fill="url(#cp-spec)" transform="rotate(-30 37 30)"/>
+          </g>
+          <circle cx="60" cy="60" r="57.3" fill="none" stroke="url(#cp-rim)" stroke-width="1.4"/>
+          <g class="face" id="mood"></g>
+        </svg>
+        <i class="ground"></i>
+      </span>
+    </div>
     <p class="lead" id="acc-lead">Načítám…</p>
 
     <!-- stav: odpovědi zdarma, nebo předplatné -->
-    <div class="plan" id="state" hidden>
-      <p class="plan-price" id="state-big"></p>
-      <p class="state-small" id="state-small"></p>
-      <div class="meter" id="meter" hidden><i id="meter-fill"></i></div>
-      <button class="btn" id="manage-btn" type="button" hidden>Spravovat předplatné</button>
-      <p class="cta-note" id="manage-note" hidden>Zrušení, platební karta a faktury. Otevře se ve Stripu.</p>
+    <div class="group" id="state" hidden>
+      <div class="row"><span><b class="big" id="state-big"></b><small id="state-small"></small></span></div>
+      <div class="meter" id="meter" aria-hidden="true" hidden></div>
+      <button class="row go" id="state-go" type="button" hidden><span><b id="go-label"></b><small id="go-note"></small></span></button>
     </div>
 
-    <!-- předplatné -->
+    <!-- předplatné, když odpovědi zdarma došly -->
     <div id="plan" hidden>
-      <div class="plan">
-        <p class="plan-price" id="plan-price"></p>
-        <ul class="plan-list">
+      <div class="group">
+        <p class="price" id="plan-price"><b id="price-big"></b><span id="price-unit"></span></p>
+        <ul class="checks">
           <li>Odpověď pokaždé, když podržíš tlačítko</li>
-          <li>Píše tvým stylem a v tónu chatu</li>
-          <li id="plan-cancel" hidden>Zrušit jde kdykoli tady v účtu</li>
+          <li>Píše tvým stylem a&nbsp;v&nbsp;tónu chatu</li>
+          <li id="plan-cancel" hidden>Zrušíš kdykoli tady v&nbsp;nastavení</li>
         </ul>
       </div>
       <button class="cta" id="pay-btn" type="button">Předplatit</button>
@@ -76,27 +87,51 @@
   </section>
 
   <!-- tón odpovědí -->
-  <section class="tone-sec" id="tone" aria-labelledby="tone-h" hidden>
-    <h2 id="tone-h">Jak má codepsat psát</h2>
-    <p class="hint">Tvůj styl psaní (háčky, emoji, slang) drží vždycky. Tady vybereš, jak mají odpovědi vyznít.</p>
-    <fieldset class="tones" id="tones"><legend class="sr-only">Tón odpovědí</legend></fieldset>
-    <p class="tone-state" id="tone-state" role="status"></p>
+  <section class="set" id="tone" aria-labelledby="tone-h" hidden>
+    <h2 class="label" id="tone-h">Jak mají odpovědi vyznít</h2>
+    <fieldset class="group tones" id="tones"><legend class="sr-only">Tón odpovědí</legend></fieldset>
+    <p class="under" id="tone-state" role="status">Tvůj styl psaní drží vždycky. Tohle mění jen náladu.</p>
   </section>
+
+  <!-- učení z chatů -->
+  <section class="set" id="learn" aria-labelledby="learn-h" hidden>
+    <h2 class="label" id="learn-h">Učení</h2>
+    <div class="group">
+      <label class="row"><span><b>Učit se, jak píšu</b><small>Odpovědi pak znějí čím dál víc jako ty.</small></span><input class="switch" id="learn-switch" type="checkbox" role="switch"></label>
+      <div class="row ask" id="learn-ask" hidden>
+        <p>Vypnutím se smaže i&nbsp;všechno, co už se codepsat naučil. Vrátit to nejde.</p>
+        <div class="two">
+          <button class="btn danger" id="learn-off" type="button">Vypnout a&nbsp;smazat</button>
+          <button class="btn" id="learn-keep" type="button">Nechat</button>
+        </div>
+      </div>
+      <div class="row know" id="learn-know" hidden>
+        <span class="chromik mini" aria-hidden="true">
+          <svg viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="58" fill="url(#cp-chrome)"/>
+            <g clip-path="url(#cp-clip)"><ellipse cx="37" cy="30" rx="21" ry="12" fill="url(#cp-spec)" transform="rotate(-30 37 30)"/></g>
+            <g class="face" id="learn-mood"></g>
+          </svg>
+        </span>
+        <p class="bubble" id="learn-style"></p>
+      </div>
+      <div class="row" id="learn-chats" hidden><span>Uložené chaty</span><span class="val" id="learn-count"></span></div>
+    </div>
+    <p class="under" id="learn-state" role="status"></p>
+  </section>
+
+  <p class="under again" id="again" hidden>Sem se vrátíš kdykoli: podrž tlačítko mimo chat, třeba na ploše.</p>
 
   <!-- bez odkazu ze zkratky -->
   <section class="steps" id="login" hidden>
     <ol>
-      <li><strong>Vezmi iPhone se zkratkou</strong><span>Účet je schovaný v něm, žádné heslo ani e-mail nepotřebuješ.</span></li>
+      <li><strong>Vezmi iPhone se zkratkou</strong><span>Nastavení patří k&nbsp;ní. Žádné heslo ani e‑mail nepotřebuješ.</span></li>
       <li><strong>Jdi kamkoli mimo chat</strong><span>Třeba na plochu.</span></li>
-      <li><strong>Podrž akční tlačítko</strong><span>Zkratka pozná, že nejde o chat, a otevře ti tady tvůj účet.</span></li>
+      <li><strong>Podrž akční tlačítko</strong><span>Zkratka pozná, že nejde o&nbsp;chat, a&nbsp;otevře ti nastavení.</span></li>
     </ol>
-    <p class="hint" id="email-login" hidden>Platíš předplatné a iPhone nemáš po ruce? <a id="email-link" href="#">Spravovat předplatné přes e-mail</a></p>
+    <p class="hint" id="email-login" hidden>Platíš předplatné a&nbsp;iPhone nemáš po ruce? <a id="email-link" href="#">Spravovat předplatné přes e‑mail</a></p>
     <a class="btn" href="/">Ještě zkratku nemám</a>
   </section>
-
-  <footer class="foot">
-    <a href="/">Úvod</a>
-  </footer>
 </main>
 </body>
 </html>

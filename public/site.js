@@ -1,5 +1,6 @@
 // Úvodní stránka. Tlačítko vede na /zkratka: server přesměruje na odkaz z iCloudu, nebo nabídne soubor se zkratkou.
-// Když je zapnuté placení, ukáže se i sekce „Kolik to stojí“ (cena se bere ze Stripu).
+// Když je zapnuté placení, ukáže se i sekce „Kolik to stojí“ (cena se bere ze Stripu) a všechno o učení (data-billing):
+// bez placení server nic neukládá.
 const $ = (id) => document.getElementById(id);
 const odpovedi = (n) => (n === 1 ? 'odpověď' : n >= 2 && n <= 4 ? 'odpovědi' : 'odpovědí');
 
@@ -70,11 +71,17 @@ function startDock() {
   }
 
   if (!s?.billing) return;
+  for (const el of document.querySelectorAll('[data-billing]')) el.hidden = false;
   const plan = await json('api/plan');
-  const price = plan?.available ? `předplatné za ${plan.label}` : 'předplatné';
-  $('pricing-text').textContent = `Prvních ${free} ${odpovedi(free)} je zdarma, bez registrace. Pak ${price}. `
-    + 'Až ti odpovědi zdarma dojdou, tlačítko tě samo pošle na platbu.'
-    + (plan?.manage ? ' Zrušit můžeš kdykoli ve svém účtu.' : '');
+  const first = free === 1 ? 'První odpověď' : `${free < 5 ? 'První' : 'Prvních'} ${free}\u00a0${odpovedi(free)}`;
+  $('price-free').textContent = `${first}, bez registrace a bez karty.`;
+  if (plan?.available) {
+    const [amount, ...every] = plan.label.split(' '); // „10 Kč měsíčně“: uvnitř částky je pevná mezera
+    $('price-big').textContent = amount;
+    $('price-unit').textContent = every.join(' ');
+    $('price').hidden = false;
+  }
+  if (plan?.manage) $('price-plus').textContent += ' Zrušíš kdykoli v\u00a0nastavení.';
   $('pricing').hidden = false;
 })();
 

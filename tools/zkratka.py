@@ -23,6 +23,9 @@ import tempfile
 import uuid
 
 DEFAULT_URL = 'https://rizzai-production.up.railway.app'
+# Verze zkratky, posílá se serveru. Od verze 3 se ukládá text chatů (viz LEARN_SINCE v server.mjs), proto to musí být
+# napsané u tlačítka na webu i v komentáři níž.
+VERSION = '3'
 ID_FILE = 'codepsat.txt'  # číslo zkratky, ve složce Zkratky (iCloud Drive)
 # logo do oznámení (malý náhled vpravo), je přímo ve zkratce, takže se nic nestahuje
 LOGO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logo-oznameni.png')
@@ -32,7 +35,8 @@ ICON_GLYPH = 0xE816   # CHATBUBBLE
 ICON_COLOR = 0x55DAE1FF  # LIGHT_BLUE
 
 NOTE = ('codepsat · Vyfotí obrazovku a pošle ji na server, který napíše odpověď. Tu ti zkopíruje do schránky. '
-        'Server snímek neukládá. Soubor codepsat.txt ve složce Zkratky je číslo téhle zkratky, '
+        'Snímek se neukládá. Ukládá se text chatu bez jmen, aby codepsat psal víc jako ty. Vypneš to v nastavení: '
+        'podrž tlačítko kdekoli mimo chat. Soubor codepsat.txt ve složce Zkratky je číslo téhle zkratky, '
         'podle něj server počítá odpovědi zdarma a předplatné.')
 
 
@@ -87,7 +91,7 @@ def notify(title, body, logo):
 
 
 def build(url):
-    f, saved_id, shot, jpeg, small, http = (uid() for _ in range(6))
+    shot, small, jpeg, f, saved_id, http = (uid() for _ in range(6))
     reply, title, message, link, new_id = (uid() for _ in range(5))
     logo_text, logo_data, logo = (uid() for _ in range(3))
     with open(LOGO, 'rb') as fh:
@@ -97,19 +101,22 @@ def build(url):
     return {
         'WFWorkflowActions': [
             action('is.workflow.actions.comment', UUID=uid(), WFCommentActionText=NOTE),
+            # snímek hned po podržení: šířka 800 px a JPEG, text je dobře čitelný a odešle se rychle
+            action('is.workflow.actions.takescreenshot', UUID=shot),
+            action('is.workflow.actions.image.resize', UUID=small, WFImageResizeKey='Size', WFImageResizeWidth='800',
+                   WFImage=var(shot, 'Screenshot')),
+            action('is.workflow.actions.image.convert', UUID=jpeg, WFImageFormat='JPEG', WFImageCompressionQuality=0.8,
+                   WFImagePreserveMetadata=False, WFInput=var(small, 'Resized Image')),
+            # Žádná akce: zahodí výstup předchozího kroku, jinak by se obrázek mohl předat čtení souboru jako složka, ve které hledat
+            action('is.workflow.actions.nothing', UUID=uid()),
             # číslo zkratky (po prvním použití je uložené v souboru)
             action('is.workflow.actions.documentpicker.open', UUID=f, WFGetFilePath=ID_FILE,
                    WFFileErrorIfNotFound=False, WFShowFilePicker=False),
             action('is.workflow.actions.detect.text', UUID=saved_id, WFInput=var(f, 'File')),
-            # snímek obrazovky: JPEG a šířka 800 px, text je pořád dobře čitelný a odešle se rychle
-            action('is.workflow.actions.takescreenshot', UUID=shot),
-            action('is.workflow.actions.image.convert', UUID=jpeg, WFImageFormat='JPEG', WFImageCompressionQuality=0.8,
-                   WFImagePreserveMetadata=False, WFInput=var(shot, 'Screenshot')),
-            action('is.workflow.actions.image.resize', UUID=small, WFImageResizeKey='Size', WFImageResizeWidth='800',
-                   WFImage=var(jpeg, 'Converted Image')),
             action('is.workflow.actions.downloadurl', UUID=http, WFURL=url.rstrip('/') + '/api/reply', WFHTTPMethod='POST',
-                   ShowHeaders=True, WFHTTPHeaders=headers([('X-Codepsat-Id', text(action_uuid=saved_id, name='Text'))]),
-                   WFHTTPBodyType='File', WFRequestVariable=var(small, 'Resized Image')),
+                   ShowHeaders=True, WFHTTPHeaders=headers([('X-Codepsat-Id', text(action_uuid=saved_id, name='Text')),
+                                                            ('X-Codepsat-Verze', text(VERSION))]),
+                   WFHTTPBodyType='File', WFRequestVariable=var(jpeg, 'Converted Image')),
             # logo do oznámení: text v base64 → obrázek codepsat.png
             action('is.workflow.actions.gettext', UUID=logo_text, WFTextActionText=text(logo_b64)),
             action('is.workflow.actions.base64encode', UUID=logo_data, WFEncodeMode='Decode', WFInput=var(logo_text, 'Text')),
@@ -122,7 +129,7 @@ def build(url):
             action('is.workflow.actions.vibrate', UUID=uid()),
             notify(text(action_uuid=title, name=dv), text(action_uuid=reply, name=dv), logo),
             otherwise(g_reply),
-            # nepovedlo se: ukázat proč (věta od serveru), a když server poslal odkaz (předplatné), otevřít ho
+            # nepovedlo se: ukázat proč (věta od serveru), a když server poslal odkaz (nastavení), otevřít ho
             value_of(message, http, 'message'),
             when_has_value(g_message, message, dv),
             notify(text(action_uuid=title, name=dv), text(action_uuid=message, name=dv), logo),

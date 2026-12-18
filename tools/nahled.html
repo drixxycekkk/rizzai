@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Obrázek k odkazu (og:image), 1200 × 630 bodů. Po úpravě ho vyfoť a ulož do public/icons/nahled.jpg, třeba takhle:
+     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --window-size=1200,630 --screenshot=nahled.png "file://$PWD/tools/nahled.html"
+     sips -s format jpeg -s formatOptions 90 nahled.png --out public/icons/nahled.jpg && rm nahled.png -->
+<html lang="cs">
+<meta charset="utf-8">
+<title>codepsat: obrázek k odkazu</title>
+<link rel="stylesheet" href="../public/site.css">
+<style>
+  body { width: 1200px; height: 630px; overflow: hidden; }
+  .box { position: relative; width: 1200px; height: 630px; padding: 64px 72px; display: flex; flex-direction: column; }
+  .word { font-size: 24px; }
+  h1 { margin: auto 0 0; font-size: 92px; line-height: 0.98; }
+  h1 span { color: var(--ice); }
+  .chromik { position: absolute; right: 74px; top: 96px; --size: 330px; }
+  .chromik svg, .chromik .ground, .chromik .eye { animation: none; }
+  .chromik svg { filter: drop-shadow(0 34px 44px rgba(0, 0, 0, 0.55)); }
+  .chromik .ground { bottom: -34px; height: 26px; }
+</style>
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <defs>
+    <radialGradient id="cp-chrome" cx="32%" cy="28%" r="80%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="18%" stop-color="#DDF3FD"/><stop offset="46%" stop-color="#5E9FC0"/><stop offset="70%" stop-color="#0E2C40"/><stop offset="88%" stop-color="#93D3EF"/><stop offset="100%" stop-color="#EFFAFF"/></radialGradient>
+    <radialGradient id="cp-spec" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/><stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.35"/><stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+    <linearGradient id="cp-band" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#BFE9FB" stop-opacity="0"/><stop offset="50%" stop-color="#BFE9FB" stop-opacity="0.55"/><stop offset="100%" stop-color="#BFE9FB" stop-opacity="0"/></linearGradient>
+    <linearGradient id="cp-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9"/><stop offset="45%" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="100%" stop-color="#9FDCF5" stop-opacity="0.75"/></linearGradient>
+    <clipPath id="cp-clip"><circle cx="60" cy="60" r="58"/></clipPath>
+  </defs>
+</svg>
+<div class="box">
+  <span class="word">codepsat</span>
+  <span class="chromik">
+    <svg viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="58" fill="url(#cp-chrome)"/>
+      <g clip-path="url(#cp-clip)"><ellipse cx="60" cy="76" rx="74" ry="8" fill="url(#cp-band)" transform="rotate(-14 60 76)"/><ellipse cx="37" cy="30" rx="21" ry="12" fill="url(#cp-spec)" transform="rotate(-30 37 30)"/></g>
+      <circle cx="60" cy="60" r="57.3" fill="none" stroke="url(#cp-rim)" stroke-width="1.4"/>
+      <g class="face"><rect x="42" y="46" width="10" height="22" rx="5"/><path class="line" d="M64 60 q9 -10 18 0" stroke-width="5"/><path class="line" d="M48 80 q12 8 24 -2" stroke-width="4"/></g>
+    </svg>
+    <i class="ground"></i>
+  </span>
+  <h1>Nevíš, co<br>odepsat?<br><span>Podrž tlačítko.</span></h1>
+</div>
+</html>
