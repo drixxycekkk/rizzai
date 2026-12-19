@@ -19,7 +19,7 @@ export const SCENES = {
   },
   rande: {
     pick: 'Na rande', who: 'Saša', to: 'Saše',
-    about: 'Saša je někdo, s kým si píšeš a líbíte se jeden druhému. Nevíš, jestli je to kluk, nebo holka, tak se rodu u Saši vyhni. Nápověda: plány neznáš, tak se nech od Saši pozvat nebo překvapit, nebo se zeptej, co by podnikla druhá strana, s lehkou jiskrou.',
+    about: 'Saša je někdo, s kým si píšeš a líbíte se jeden druhému. Nevíš, jestli je to kluk, nebo holka, tak se rodu u Saši vyhni. Nápověda: víkend máš zatím volný a se Sašou by se ti líbilo něco podniknout. Dej to najevo s lehkou jiskrou, třeba že čekáš na dobrý tip nebo na pozvání. Nepoužívej slova jako "podnikl" a "podnikla".',
     chat: ['jak se dneska máš?', 'a co víkend, máš něco v plánu?'],
     starts: ['dneska uz toho mam fakt dost xd', 'Jde to, mám se fajn.', 'docela v klidu 😄'],
     tones: ['auto', 'flirt', 'humor', 'short', 'warm'],
@@ -33,7 +33,7 @@ export const SCENES = {
   },
   prace: {
     pick: 'Do práce', who: 'Klára z práce', to: 'Kláře z práce',
-    about: 'Klára je kolegyně z práce, tykáte si. Piš věcně a slušně, žádný flirt. Neslibuj termín, který v chatu není. Nápověda: prezentaci děláš ty, Klára na ni čeká. Řekni, že na tom makáš a dáš jí hned vědět, nebo se zeptej, v kolik ji zítra nejpozději potřebuje.',
+    about: 'Klára je kolegyně z práce, tykáte si. Piš věcně a slušně, žádný flirt. Neslibuj termín, který v chatu není. Nápověda: prezentaci děláš ty, Klára na ni čeká. Zeptej se, v kolik ji zítra nejpozději potřebuje.',
     chat: ['Ahoj, jak to vypadá s tou prezentací?', 'Super. Stihneš to poslat do zítřka?'],
     starts: ['Ahoj, už na tom dělám.', 'jj uz to skoro mam', 'Makám na tom 😅'],
     tones: ['auto', 'humor', 'short', 'warm'],
@@ -48,7 +48,7 @@ export const SCENES = {
     pick: 'Na nabídku', who: 'Martin z agentury', to: 'Martinovi',
     about: 'Martin ti píše poprvé a nabízí ti reklamu pro tvoji firmu. Vykej mu a piš slušně a věcně. Nic neobjednávej, neslibuj schůzku ani peníze. Nápověda: když zájem spíš je, ať ukázky a ceník pošle a ty se podíváš. Když jsi v předchozí zprávě nabídku odmítl(a), poděkuj a řekni, že teď ukázky posílat nemusí.',
     chat: ['Dobrý den, děláme reklamu pro menší firmy. Řešíte teď něco takového?', 'Rozumím. Můžu Vám poslat ukázky a ceník?'],
-    starts: ['Dobrý den, záleží na ceně.', 'Dobry den, mozna casem', 'Dobrý den, teď ne, děkuji.'],
+    starts: ['Dobrý den, záleží na ceně.', 'Dobry den, mozna casem', 'Dobrý den, zatím si to děláme sami.'],
     tones: ['auto', 'short', 'warm'],
     ready: {
       auto: 'Můžete, podívám se na to. Nic ale zatím neslibuji.',
