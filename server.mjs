@@ -186,11 +186,29 @@ setInterval(() => { for (const [phone, s] of shown) if (Date.now() - s.at > SHOW
 async function writeFor(phone, write) {
   const prev = shown.get(phone);
   if (!prev || Date.now() - prev.at > SHOWN_FOR) return { r: await write([]), before: [] };
-  const [plain, other] = await Promise.allSettled([write([]), write(prev.texts)]);
-  if (plain.status === 'rejected') throw plain.reason;
-  if (newSince(prev.last, plain.value.last)?.length !== 0) return { r: plain.value, before: [] };
-  return { r: other.value?.reply ? other.value : plain.value, before: prev.texts };
+  const stop = new AbortController();
+  const second = write(prev.texts, stop.signal).catch(() => null);
+  let plain;
+  try { plain = await write([]); } catch (e) { stop.abort(); throw e; }
+  // v chatu něco přibylo, nebo je to jiný chat: běžná odpověď je správně a na druhou se nečeká
+  if (newSince(prev.last, plain.last)?.length !== 0) { stop.abort(); return { r: plain, before: [] }; }
+  const other = await second;
+  return { r: other?.reply ? other : plain, before: prev.texts };
 }
+
+// ---------- Známé zkratky ----------
+// Kdo tlačítko používá opakovaně, u toho server už ví tón a styl. Psát proto začne hned a odečtení odpovědi
+// v databázi běží zároveň. Když databáze řekne, že odpovědi došly, rozepsaná odpověď se zahodí.
+const KNOWN_FOR = 30 * 60 * 1000;
+const known = new Map(); // otisk zkratky → { tone, style, learn, plus, left, at }
+setInterval(() => { for (const [phone, k] of known) if (Date.now() - k.at > KNOWN_FOR) known.delete(phone); }, KNOWN_FOR).unref();
+const saveSettings = phones.set;
+phones.set = (phone, fields) => {
+  const k = known.get(phone);
+  if (k) for (const f of ['tone', 'style', 'learn']) if (f in fields) k[f] = fields[f];
+  return saveSettings(phone, fields);
+};
+const settingsOf = (t) => ({ tone: t.tone ?? null, style: (t.learn === true && t.style) || null });
 
 // ---------- Odpověď pro zkratku ----------
 // Vždy 200 a JSON. Zkratka ukáže oznámení s nadpisem "title".
@@ -260,15 +278,30 @@ async function reply(req, res) {
 
   // Odpovědi zdarma a předplatné (jen se zapnutým placením). Odpověď se odečte hned a vrátí se, když se nepovede.
   let plan = { plus: false, left: null, taken: false, tone: null, style: null, learn: false };
+  const controller = new AbortController();
+  const picture = { type, data: image.toString('base64') };
+  const write = (settings) => writeFor(phone, (texts, stop) => ai.reply(
+    { image: picture, ...settings, shown: texts },
+    { signal: stop ? AbortSignal.any([controller.signal, stop]) : controller.signal },
+  ));
+  let writing = null; // odpověď rozepsaná dřív, než se ozvala databáze
   if (billing.enabled) {
+    const k = known.get(phone);
+    if (k && Date.now() - k.at < KNOWN_FOR && (k.plus || k.left > 0) && !capFor(ip, phone, k.plus)) {
+      writing = write(settingsOf(k));
+      writing.catch(() => {}); // chyba se vyřeší níž, až se na odpověď čeká
+    }
     let t;
-    try { t = await phones.take(phone, FREE); } catch (e) { log(`úložiště: ${e.message}`); return fail('failed'); }
+    try { t = await phones.take(phone, FREE); } catch (e) { controller.abort(); log(`úložiště: ${e.message}`); return fail('failed'); }
     if (!t?.ok) {
+      controller.abort();
+      known.delete(phone);
       log('odpověď: odpovědi zdarma došly');
       return fail('paywall', null, { url: accountUrl(req, phone) });
     }
+    known.set(phone, { tone: t.tone ?? null, style: t.style ?? null, learn: t.learn, plus: Boolean(t.plus), left: t.left ?? 0, at: Date.now() });
     const learn = t.learn === true;
-    plan = { plus: Boolean(t.plus), left: t.plus ? null : t.left, taken: true, tone: t.tone ?? null, style: (learn && t.style) || null, learn };
+    plan = { plus: Boolean(t.plus), left: t.plus ? null : t.left, taken: true, ...settingsOf(t), learn };
     // první použití nové zkratky: učení se zapne a platí, dokud ho člověk v nastavení nevypne
     if (t.learn === null && Number(req.headers['x-codepsat-verze']) >= LEARN_SINCE) {
       plan.learn = true;
@@ -280,18 +313,15 @@ async function reply(req, res) {
   };
 
   const capped = capFor(ip, phone, plan.plus);
-  if (capped) { await giveBack(); log(`odpověď: ${capped}`); return fail(capped); }
+  if (capped) { controller.abort(); await giveBack(); log(`odpověď: ${capped}`); return fail(capped); }
 
   inc(busyPhone, phone);
   inc(busyIp, ip);
-  const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, TIMEOUT);
   res.on('close', () => { if (!res.writableEnded) controller.abort(); });
   try {
-    const picture = { type, data: image.toString('base64') };
-    const write = (shown) => ai.reply({ image: picture, tone: plan.tone, style: plan.style, shown }, { signal: controller.signal });
-    const { r, before } = await writeFor(phone, write);
+    const { r, before } = await (writing || write({ tone: plan.tone, style: plan.style }));
     if (!r.readable || !r.reply) {
       await giveBack();
       countReply(ip, phone, plan.plus); // odpověď zdarma se vrátí, ale do stropu proti zneužití se volání počítá

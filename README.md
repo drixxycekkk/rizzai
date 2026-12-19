@@ -47,6 +47,8 @@ Bez Stripu je placení vypnuté a všechno je zdarma (jen se stropy). Se Stripem
 
 Když člověk podrží tlačítko do 3 minut znovu a v chatu nic nepřibylo, dostane jiný nápad. Server proto krátce po návrhu píše dvě odpovědi naráz, běžnou a s jiným nápadem, a vybere podle toho, jestli je na snímku pořád stejný chat. Takové podržení stojí dvě volání, ale netrvá déle. Poslední chat a 3 návrhy jsou jen v paměti.
 
+Aby odpověď přišla co nejdřív: Haiku píše bez přemýšlení předem, server odpověď odešle hned, jak je celá (nečeká na zbytek JSON), zadání si API hodinu pamatuje a u zkratky použité v poslední půlhodině se píše zároveň s odečtením odpovědi v databázi. Když je na snímku jiný chat než minule, na druhou odpověď se nečeká.
+
 Odpověď, která se nepovede (na snímku není chat, chyba AI, strop), se nepočítá. Odpověď zdarma se vrátí.
 
 ### Kdo co napsal
@@ -117,6 +119,7 @@ Další adresy:
 | `ANTHROPIC_API_KEY` | – | klíč ke Claude API (na hostingu povinný) |
 | `CODEPSAT_MODEL` | `claude-haiku-5-5` | model, který píše odpovědi (`claude-opus-5-5` je silnější, ale zhruba 40× dražší) |
 | `CODEPSAT_EFFORT` | `low` | úsilí modelu; vyšší je pomalejší a dražší |
+| `CODEPSAT_THINK` | vypnuté | `1` = Haiku si před odpovědí promyslí, co napsat (pomalejší) |
 | `STRIPE_SECRET_KEY` | – | tajný klíč Stripe; bez něj, ceny a webhooku je placení vypnuté |
 | `STRIPE_PRICE` | – | ID ceny předplatného (`price_…`) |
 | `STRIPE_WEBHOOK_SECRET` | – | podpisový klíč webhooku (`whsec_…`) |
