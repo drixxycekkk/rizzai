@@ -13,60 +13,30 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0B0C0D">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1552BD">
+<meta name="color-scheme" content="light">
 <meta name="format-detection" content="telephone=no">
-<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preload" href="fonts/archivo-v25-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/archivo-v25-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="img/nebe-m.webp" as="image" type="image/webp" media="(max-width: 919px)">
 <link rel="stylesheet" href="site.css">
 <script src="site.js" defer></script>
 </head>
 <body>
-<svg width="0" height="0" class="defs" aria-hidden="true" focusable="false">
-  <defs>
-    <radialGradient id="cp-chrome" cx="32%" cy="28%" r="80%">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="18%" stop-color="#DDF3FD"/>
-      <stop offset="46%" stop-color="#5E9FC0"/>
-      <stop offset="70%" stop-color="#0E2C40"/>
-      <stop offset="88%" stop-color="#93D3EF"/>
-      <stop offset="100%" stop-color="#EFFAFF"/>
-    </radialGradient>
-    <radialGradient id="cp-spec" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
-      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.35"/>
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="cp-tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F1F3F5"/><stop offset="1" stop-color="#AEB5BD"/></linearGradient>
-    <linearGradient id="cp-band" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#BFE9FB" stop-opacity="0"/><stop offset="50%" stop-color="#BFE9FB" stop-opacity="0.55"/><stop offset="100%" stop-color="#BFE9FB" stop-opacity="0"/></linearGradient>
-    <linearGradient id="cp-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9"/><stop offset="45%" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="100%" stop-color="#9FDCF5" stop-opacity="0.75"/></linearGradient>
-    <clipPath id="cp-clip"><circle cx="60" cy="60" r="58"/></clipPath>
-  </defs>
-</svg>
-
-<main class="page home">
-  <header class="brand">
-    <span class="word">codepsat</span>
-    <a class="top-link" href="/nastaveni">Nastavení</a>
-  </header>
-
+<main class="home">
+  <div class="top">
+    <picture class="sky" aria-hidden="true"><source media="(min-width: 700px)" srcset="img/nebe-d.webp"><img src="img/nebe-m.webp" width="1170" height="1950" alt=""></picture>
+    <picture class="front" aria-hidden="true"><source media="(min-width: 700px)" srcset="img/mrak-d.webp"><img src="img/mrak-m.webp" width="1170" height="840" alt=""></picture>
+    <div class="in">
+      <header class="brand">
+        <span class="brand-link"><img src="img/klid.webp" width="320" height="320" alt=""><span class="word">codepsat</span></span>
+        <a class="top-link" href="/nastaveni">Nastavení</a>
+      </header>
+    </div>
+    <div class="in first">
   <section class="hero">
-    <span class="chromik" aria-hidden="true">
-      <svg viewBox="0 0 120 120">
-        <circle cx="60" cy="60" r="58" fill="url(#cp-chrome)"/>
-        <g clip-path="url(#cp-clip)">
-          <ellipse cx="60" cy="76" rx="74" ry="8" fill="url(#cp-band)" transform="rotate(-14 60 76)"/>
-          <ellipse cx="37" cy="30" rx="21" ry="12" fill="url(#cp-spec)" transform="rotate(-30 37 30)"/>
-        </g>
-        <circle cx="60" cy="60" r="57.3" fill="none" stroke="url(#cp-rim)" stroke-width="1.4"/>
-        <g fill="#0B0C0E"><rect class="eye" x="42" y="44" width="10" height="22" rx="5"/><rect class="eye r" x="68" y="44" width="10" height="22" rx="5"/><path d="M50 80 q10 7 20 0" fill="none" stroke="#0B0C0E" stroke-width="4" stroke-linecap="round"/></g>
-      </svg>
-      <i class="ground"></i>
-    </span>
-    <h1>Nevíš, co odepsat?<br><span>Podrž tlačítko.</span></h1>
-    <p class="lead">codepsat přečte chat a&nbsp;napíše odpověď tak, jak píšeš ty. Hned ji máš zkopírovanou, stačí vložit.</p>
+    <h1>Nevíš, co odepsat?</h1>
+    <p class="lead">Podrž tlačítko. codepsat přečte chat a&nbsp;napíše odpověď tak, jak píšeš ty.</p>
     <div class="inapp" id="inapp" hidden>
       <p><strong>Otevři tuhle stránku v&nbsp;Safari.</strong> Z&nbsp;prohlížeče v&nbsp;Instagramu ani v&nbsp;jiné appce zkratka přidat nejde.</p>
       <p>Klepni vpravo nahoře na <b>⋯</b> a&nbsp;vyber <b>Otevřít v externím prohlížeči</b>.</p>
@@ -74,13 +44,16 @@
     </div>
   </section>
 
+  <section class="get">
+    <a class="cta" id="cta" href="/zkratka">Přidat zkratku do iPhonu</a>
+    <p class="cta-note" id="cta-note">Bez registrace a&nbsp;bez nastavování. Jen iPhone.</p>
+    <!-- Zkratka od verze 3 ukládá text chatů. Musí to být napsané tady u tlačítka (viz LEARN_SINCE v server.mjs). -->
+    <p class="cta-note" data-billing hidden>Aby psal jako ty, ukládá si codepsat text chatů bez jmen. Snímky ne. Vypneš to v&nbsp;nastavení.</p>
+  </section>
   <figure class="demo" aria-labelledby="demo-cap">
-    <div class="stage">
+    <div class="peek" aria-hidden="true"><i><img src="img/chromik.webp" width="464" height="464" alt=""><b></b></i></div>
       <div class="phone">
         <i class="hw hw-action" aria-hidden="true"></i>
-        <i class="hw hw-up" aria-hidden="true"></i>
-        <i class="hw hw-down" aria-hidden="true"></i>
-        <i class="hw hw-power" aria-hidden="true"></i>
         <i class="ring" aria-hidden="true"></i>
         <div class="screen">
           <div class="status" aria-hidden="true">
@@ -120,97 +93,102 @@
           <div class="note" role="img" aria-label="Oznámení: Zkopírováno, stačí vložit. zatim nic, ale jestli mas tip tak se necham premluvit xd">
             <span class="note-icon" aria-hidden="true"><i></i><i></i></span>
             <span class="note-body" aria-hidden="true"><strong>Zkopírováno, stačí vložit</strong><span>zatim nic, ale jestli mas tip tak se necham premluvit xd</span></span>
-            <svg class="note-thumb" viewBox="0 0 120 120" aria-hidden="true">
-              <rect width="120" height="120" fill="url(#cp-tile)"/>
-              <g transform="translate(60 61) scale(.7) translate(-60 -60)">
-                <circle cx="60" cy="60" r="58" fill="url(#cp-chrome)"/>
-                <g clip-path="url(#cp-clip)"><ellipse cx="37" cy="30" rx="21" ry="12" fill="url(#cp-spec)" transform="rotate(-30 37 30)"/></g>
-                <g fill="#0B0C0E"><rect x="42" y="44" width="10" height="22" rx="5"/><rect x="68" y="44" width="10" height="22" rx="5"/><path d="M50 80 q10 7 20 0" fill="none" stroke="#0B0C0E" stroke-width="4" stroke-linecap="round"/></g>
-              </g>
-            </svg>
+            <img class="note-thumb" src="img/klid.webp" width="320" height="320" alt="">
           </div>
           <i class="tap" aria-hidden="true"></i>
           <i class="flash" aria-hidden="true"></i>
         </div>
       </div>
-    </div>
-    <figcaption class="say" id="demo-cap">
-      <span class="chromik mini" aria-hidden="true">
-        <svg viewBox="0 0 120 120">
-          <circle cx="60" cy="60" r="58" fill="url(#cp-chrome)"/>
-          <g clip-path="url(#cp-clip)"><ellipse cx="37" cy="30" rx="21" ry="12" fill="url(#cp-spec)" transform="rotate(-30 37 30)"/></g>
-          <g fill="none" stroke="#0B0C0E" stroke-width="5" stroke-linecap="round"><path d="M38 58 q8 -11 16 0"/><path d="M66 58 q8 -11 16 0"/></g>
-          <path d="M46 72 h28 q-2 15 -14 15 q-12 0 -14 -15z" fill="#0B0C0E"/>
-        </svg>
-      </span>
-      <span class="bubble">Tohle je ukázka. Píšu jako ty: tady bez háčků, krátce a&nbsp;s&nbsp;„xd“.</span>
-    </figcaption>
+    <figcaption class="sr-only" id="demo-cap">Ukázka: podržíš akční tlačítko, odpověď se zkopíruje a stačí ji vložit.</figcaption>
   </figure>
-
-  <section class="get">
-    <a class="cta" id="cta" href="/zkratka">Přidat zkratku do iPhonu</a>
-    <p class="cta-note" id="cta-note">Bez registrace a&nbsp;bez nastavování. Jen iPhone.</p>
-    <!-- Zkratka od verze 3 ukládá text chatů. Musí to být napsané tady u tlačítka (viz LEARN_SINCE v server.mjs). -->
-    <p class="cta-note" data-billing hidden>Aby psal jako ty, ukládá si codepsat text chatů bez jmen. Snímky ne. Vypneš to v&nbsp;nastavení.</p>
-  </section>
-
-  <section class="steps" aria-labelledby="steps-h">
-    <h2 id="steps-h">Za minutu to máš</h2>
-    <ol>
-      <li><strong>Přidej si zkratku</strong><span id="step-1">Klepni na tlačítko nahoře a&nbsp;pak na Přidat zkratku.</span></li>
-      <li><strong>Dej ji na akční tlačítko</strong><span>Nastavení → Akční tlačítko → přejeď na Zkratka → vyber codepsat.</span></li>
-      <li><strong>V&nbsp;chatu tlačítko podrž</strong><span>Za pár vteřin máš odpověď zkopírovanou. Klepni do pole pro zprávu a&nbsp;dej Vložit.</span></li>
-    </ol>
-  </section>
-
-  <section class="tips" aria-labelledby="tips-h">
-    <h2 id="tips-h">Ať to jde hladce</h2>
-    <ul class="group">
-      <li class="row"><span><b>Napoprvé dej Povolit vždy</b><small>iPhone se zeptá na pár povolení. Když dáš Povolit jednou, bude se ptát pokaždé.</small></span></li>
-      <li class="row"><span><b>Nejdřív podrž, pak klepni do pole</b><small>Když je klávesnice ještě schovaná, vejde se na snímek víc z&nbsp;chatu a&nbsp;iOS&nbsp;27 ti pak Vložit nabídne rovnou nad klávesnicí.</small></span></li>
-      <li class="row"><span><b>Nesedne ti? Podrž znovu</b><small>Přijde jiný nápad, ne ta samá věta jinak.</small></span></li>
-      <li class="row"><span><b>Nemáš akční tlačítko?</b><small>Má ho iPhone&nbsp;15 Pro a&nbsp;novější. Na starším jdi do Nastavení → Zpřístupnění → Dotyk → Klepnutí na zadní stranu → Poklepání a&nbsp;vyber codepsat. Pak stačí dvakrát ťuknout na záda telefonu.</small></span></li>
-    </ul>
-  </section>
-
-  <section class="learning" aria-labelledby="learn-h" data-billing hidden>
-    <h2 id="learn-h">Učí se psát jako ty</h2>
-    <p>Z&nbsp;každého chatu si všimne, jak píšeš: jak dlouhé zprávy, jestli s&nbsp;háčky, které emoji. A&nbsp;když jeho návrh před odesláním přepíšeš, příště ví, co změnit.</p>
-    <div class="say">
-      <span class="chromik mini" aria-hidden="true">
-        <svg viewBox="0 0 120 120">
-          <circle cx="60" cy="60" r="58" fill="url(#cp-chrome)"/>
-          <g clip-path="url(#cp-clip)"><ellipse cx="37" cy="30" rx="21" ry="12" fill="url(#cp-spec)" transform="rotate(-30 37 30)"/></g>
-          <g class="face"><rect x="42" y="46" width="10" height="22" rx="5"/><path class="line" d="M64 60 q9 -10 18 0" stroke-width="5"/><path class="line" d="M48 80 q12 8 24 -2" stroke-width="4"/></g>
-        </svg>
-      </span>
-      <p class="bubble">Píšeš krátce, malými písmeny a&nbsp;bez háčků. Smích je u&nbsp;tebe „xd“ a&nbsp;tečku na konci nedáváš.</p>
     </div>
-    <p class="under">Ukázka. Co ví o&nbsp;tobě, uvidíš v&nbsp;nastavení. Tam taky přepneš tón odpovědí nebo učení vypneš: stačí podržet tlačítko mimo chat, třeba na ploše.</p>
-  </section>
+  </div>
 
-  <section class="pricing" id="pricing" aria-labelledby="pricing-h" hidden>
-    <h2 id="pricing-h">Kolik to stojí</h2>
-    <div class="group">
-      <div class="row"><span><b>Na zkoušku</b><small id="price-free"></small></span><span class="amount"><b>0&nbsp;Kč</b></span></div>
-      <div class="row"><span><b>Předplatné</b><small id="price-plus">Odpověď pokaždé, když podržíš tlačítko.</small></span><span class="amount" id="price" hidden><b id="price-big"></b><small id="price-unit"></small></span></div>
+  <div class="band white">
+    <div class="in">
+      <section class="split" aria-labelledby="tone-h">
+        <div>
+          <h2 id="tone-h">Pořád ty. Jen v&nbsp;jiné náladě.</h2>
+          <p class="sec-lead">Styl drží vždycky tvůj. Tón si přepneš v&nbsp;nastavení.</p>
+        </div>
+        <div class="moods">
+          <div class="scene">
+            <img src="img/nebe-m.webp" width="1170" height="1950" alt="" loading="lazy">
+            <p class="say them">a co víkend, máš něco v&nbsp;plánu?</p>
+            <p class="say me" id="mood-reply" aria-live="polite">zatim nic, ale jestli mas tip tak se necham premluvit xd</p>
+          </div>
+          <div class="pills" id="moods" role="group" aria-label="Ukázka tónů">
+            <button class="pill" type="button" aria-pressed="true" data-say="zatim nic, ale jestli mas tip tak se necham premluvit xd">Podle chatu</button>
+            <button class="pill" type="button" aria-pressed="false" data-say="zatim mam volno, cekam jestli me nekam vezmes xd">Víc flirtu</button>
+            <button class="pill" type="button" aria-pressed="false" data-say="v planu mam gauc, ale ten pocka xd">Víc humoru</button>
+            <button class="pill" type="button" aria-pressed="false" data-say="zatim nic, a ty?">Stručně</button>
+            <button class="pill" type="button" aria-pressed="false" data-say="zatim nic, ale s tebou klidne neco vymyslim. co te bavi?">Mile</button>
+          </div>
+          <p class="under">Ukázka. Odpovědi v&nbsp;tvých chatech budou jiné.</p>
+        </div>
+      </section>
+
+      <section class="split flip" aria-labelledby="learn-h" data-billing hidden>
+        <div>
+          <h2 id="learn-h">Učí se psát jako&nbsp;ty</h2>
+          <p class="sec-lead">Všímá si délky zpráv, háčků i&nbsp;emoji. A&nbsp;když jeho návrh přepíšeš, příště ví, co změnit.</p>
+        </div>
+        <div>
+          <div class="quote">
+            <img src="img/smich.webp" width="320" height="320" alt="" loading="lazy">
+            <p>„Píšeš krátce, malými písmeny a&nbsp;bez háčků. Tečku na konci nedáváš.“</p>
+          </div>
+          <p class="under">Ukázka. Co ví o&nbsp;tobě, uvidíš v&nbsp;nastavení. Učení tam i&nbsp;vypneš.</p>
+        </div>
+      </section>
     </div>
-    <p class="under">Až odpovědi zdarma dojdou, tlačítko tě samo pošle na platbu.</p>
-  </section>
+  </div>
 
-  <section class="privacy" aria-labelledby="privacy-h">
-    <h2 id="privacy-h">Co se děje s&nbsp;tvým chatem</h2>
-    <ul class="group checks">
-      <li>Snímek obrazovky neukládáme. Server ho pošle umělé inteligenci Claude (Anthropic), která napíše odpověď, a&nbsp;pak ho zahodí.</li>
-      <li data-billing hidden>Ukládáme text chatu, ze kterého se codepsat učí, bez jmen, telefonů, e‑mailů a&nbsp;odkazů. Chaty o&nbsp;zdraví, sexu nebo penězích vynecháváme.</li>
-      <li data-billing hidden>Učení vypneš v&nbsp;nastavení a&nbsp;tím se smaže i&nbsp;všechno uložené. Jinak se text smaže sám po roce.</li>
-    </ul>
-  </section>
+  <div class="band dark">
+    <div class="in">
+      <section aria-labelledby="steps-h">
+        <h2 id="steps-h">Za minutu to máš</h2>
+        <ol class="cards">
+          <li>
+            <div class="pic" aria-hidden="true"><img class="bg" src="img/nebe-m.webp" width="1170" height="1950" alt="" loading="lazy"><div class="tile"><img src="img/klid.webp" width="320" height="320" alt=""><span><b>codepsat</b><small>Zkratka</small></span></div></div>
+            <div class="txt"><b>1. Přidej si zkratku</b><span id="step-1">Klepni na tlačítko nahoře a&nbsp;pak na Přidat zkratku.</span></div>
+          </li>
+          <li>
+            <div class="pic press" aria-hidden="true"><img class="bg" src="img/tlacitko.webp" width="1000" height="750" alt="" loading="lazy"></div>
+            <div class="txt"><b>2. Dej ji na akční tlačítko</b><span>Nastavení → Akční tlačítko → přejeď na Zkratka → vyber codepsat.</span></div>
+          </li>
+          <li>
+            <div class="pic" aria-hidden="true"><img class="bg" src="img/nebe-d.webp" width="2560" height="1440" alt="" loading="lazy"><div class="notif"><img src="img/klid.webp" width="320" height="320" alt=""><span><b>Zkopírováno, stačí vložit</b>v planu mam gauc, ale ten pocka xd</span></div></div>
+            <div class="txt"><b>3. V&nbsp;chatu ho podrž</b><span>Za pár vteřin máš odpověď zkopírovanou. Klepni do pole pro zprávu a&nbsp;dej Vložit.</span></div>
+          </li>
+        </ol>
+      </section>
 
-  <footer class="foot">
-    <span>codepsat</span>
-    <a href="/nastaveni">Nastavení</a>
-  </footer>
+      <section class="split" id="pricing" aria-labelledby="pricing-h" hidden>
+        <div>
+          <h2 id="pricing-h">Nejdřív zkus, pak plať</h2>
+          <p class="sec-lead">Až odpovědi zdarma dojdou, tlačítko tě samo pošle na platbu.</p>
+        </div>
+        <div class="prices">
+          <div class="price-card"><b>Na zkoušku</b><span class="num">0&nbsp;Kč</span><span class="unit"></span><small id="price-free"></small></div>
+          <div class="price-card pro"><img src="img/nebe-m.webp" width="1170" height="1950" alt="" loading="lazy"><b>Předplatné</b><span id="price" hidden><span class="num" id="price-big"></span><span class="unit" id="price-unit"></span></span><small id="price-plus">Odpověď pokaždé, když podržíš tlačítko.</small></div>
+        </div>
+      </section>
+
+      <section class="split top-align" aria-labelledby="faq-h">
+        <h2 id="faq-h">Časté otázky</h2>
+        <div class="faq">
+          <details><summary>Co když mi návrh nesedne?</summary><p>Podrž tlačítko znovu. Přijde jiný nápad, ne ta samá věta jinak.</p></details>
+          <details><summary>iPhone se ptá na povolení. Co dát?</summary><p>Povolit vždy. Když dáš Povolit jednou, bude se ptát pokaždé.</p></details>
+          <details><summary>Jak dostat na snímek co nejvíc z&nbsp;chatu?</summary><p>Nejdřív podrž tlačítko, až pak klepni do pole. Když je klávesnice ještě schovaná, vejde se na snímek víc z&nbsp;chatu a&nbsp;iOS&nbsp;27 ti pak Vložit nabídne rovnou nad klávesnicí.</p></details>
+          <details><summary>Nemám akční tlačítko</summary><p>Má ho iPhone&nbsp;15 Pro a&nbsp;novější. Na starším jdi do Nastavení → Zpřístupnění → Dotyk → Klepnutí na zadní stranu → Poklepání a&nbsp;vyber codepsat. Pak stačí dvakrát ťuknout na záda telefonu.</p></details>
+          <details><summary>Co se děje s&nbsp;mým chatem?</summary><p>Snímek obrazovky neukládáme. Server ho pošle umělé inteligenci Claude (Anthropic), která napíše odpověď, a&nbsp;pak ho zahodí.</p><p data-billing hidden>Ukládáme text chatu, ze kterého se codepsat učí, bez jmen, telefonů, e‑mailů a&nbsp;odkazů. Chaty o&nbsp;zdraví, sexu nebo penězích vynecháváme.</p><p data-billing hidden>Učení vypneš v&nbsp;nastavení a&nbsp;tím se smaže i&nbsp;všechno uložené. Jinak se text smaže sám po roce.</p></details>
+        </div>
+      </section>
+
+      <footer class="foot"><span>codepsat</span><a href="/nastaveni">Nastavení</a></footer>
+    </div>
+  </div>
 </main>
 
 <div class="dock" id="dock" aria-hidden="true">

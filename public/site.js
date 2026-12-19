@@ -40,6 +40,20 @@ function startDock() {
   }).observe($('cta'));
 }
 
+// ukázka tónů: stejná zpráva, jiná nálada
+$('moods').addEventListener('click', (e) => {
+  const pill = e.target.closest('.pill');
+  if (!pill) return;
+  for (const p of $('moods').children) p.setAttribute('aria-pressed', String(p === pill));
+  const say = $('mood-reply');
+  say.textContent = pill.dataset.say;
+  say.classList.remove('pop');
+  void say.offsetWidth; // ať se animace pustí znovu
+  say.classList.add('pop');
+  const box = $('moods');
+  box.scrollTo({ left: pill.offsetLeft - (box.clientWidth - pill.offsetWidth) / 2, behavior: 'smooth' });
+});
+
 (async () => {
   const note = $('cta-note');
   if (ios && inApp) {

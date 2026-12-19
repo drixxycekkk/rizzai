@@ -527,7 +527,7 @@ async function serveStatic(req, res, url) {
     // vždy se zeptat serveru (ať jsou úpravy hned vidět), nezměněné soubory jdou jako 304
     const etag = `W/"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
     // písmo má verzi v názvu souboru, takže ho prohlížeč může mít uložené napořád
-    const cache = ext === '.woff2' ? 'public, max-age=31536000, immutable' : ext === '.png' || ext === '.svg' ? 'public, max-age=3600' : 'no-cache';
+    const cache = ext === '.woff2' ? 'public, max-age=31536000, immutable' : ext === '.png' || ext === '.webp' ? 'public, max-age=3600' : 'no-cache';
     const headers = {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Cache-Control': cache,

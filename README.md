@@ -164,6 +164,7 @@ supabase/schema.sql tabulky codepsat_phones a codepsat_chats, funkce codepsat_ta
 tools/zkratka.py    vyrobí a podepíše zkratku codepsat.shortcut
 tools/nahled.html   předloha obrázku, který se ukáže u poslaného odkazu (public/icons/nahled.jpg)
 public/             web: úvod (index.html, site.js), nastavení (ucet.html, ucet.js), site.css, codepsat.shortcut
+public/img/         obrázky vykreslené pro nás: Chromík (výrazy, pohledy pro úvod), iPhone, obloha a mraky
 public/sw.js        odhlásí service worker staré appky v prohlížečích, kde zůstal
 NAVOD.md            jak to nasadit a otestovat na iPhonu
 ```

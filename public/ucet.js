@@ -9,18 +9,13 @@ const fromHome = query.get('z') === 'plocha';
 
 const odpovedi = (n) => (n === 1 ? 'odpověď' : n >= 2 && n <= 4 ? 'odpovědi' : 'odpovědí');
 const zbyva = (n) => (n >= 2 && n <= 4 ? 'Zbývají' : 'Zbývá');
+const dayMonth = (iso) => new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'long' }).format(new Date(iso));
 const date = (iso) => new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
 /** Pevné mezery: po jednopísmenných slovech a po číslech, ať nezůstanou na konci řádku. */
 const nbsp = (s) => s.replace(/(^|\s)(\S) /g, '$1$2\u00a0').replace(/(\d\.?) (?=\S)/g, '$1\u00a0');
 
-// Výrazy Chromíka z návrhu Chrom.
-const FACES = {
-  klid: '<rect class="eye" x="42" y="44" width="10" height="22" rx="5"/><rect class="eye r" x="68" y="44" width="10" height="22" rx="5"/><path class="line" d="M50 80 q10 7 20 0" stroke-width="4"/>',
-  sok: '<circle class="eye" cx="46" cy="54" r="8"/><circle class="eye" cx="74" cy="54" r="8"/><ellipse cx="60" cy="82" rx="6" ry="8"/>',
-  premysli: '<rect class="eye" x="50" y="40" width="10" height="18" rx="5"/><rect class="eye" x="74" y="38" width="10" height="18" rx="5"/><path class="line" d="M54 82 h14" stroke-width="4"/>',
-  smich: '<path class="line" d="M38 58 q8 -11 16 0" stroke-width="5"/><path class="line" d="M66 58 q8 -11 16 0" stroke-width="5"/><path d="M46 72 h28 q-2 15 -14 15 q-12 0 -14 -15z"/>',
-};
-const face = (id, name) => { if ($(id).dataset.face !== name) { $(id).dataset.face = name; $(id).innerHTML = FACES[name]; } };
+// Výrazy Chromíka: klid, smich, sok, premysli (obrázky v img/).
+const face = (id, name) => { const src = `img/${name}.webp`; if ($(id).getAttribute('src') !== src) $(id).src = src; };
 
 let token = new URLSearchParams(location.hash.slice(1)).get('t');
 try {
@@ -42,6 +37,7 @@ const why = (r, text) => (r.status === 0 ? 'Nejde se připojit. Zkontroluj inter
 
 function head(h, lead, mood) {
   $('acc-h').textContent = h;
+  $('acc-h').classList.remove('sr-only');
   $('acc-lead').textContent = nbsp(lead);
   $('acc-lead').hidden = !lead;
   face('mood', mood);
@@ -96,21 +92,21 @@ function render(a) {
   else if (over) head('Odpovědi zdarma došly', 'S předplatným ti tlačítko odepíše pokaždé, když ho podržíš.', 'sok');
   else head('Nastavení', '', due ? 'sok' : 'klid');
 
+  // Nahoře je místo nadpisu rovnou stav, velký jako zůstatek na účtu.
+  $('acc-h').classList.toggle('sr-only', !over);
+
   // Stav. Bez předplatného a bez odpovědí zdarma říká všechno nadpis, karta by se jen opakovala.
   $('state').hidden = over;
   $('state-big').classList.toggle('warn', due);
-  if (due) {
-    $('state-big').textContent = 'Platba se nepovedla';
-    $('state-small').textContent = nbsp('Oprav platební kartu, jinak předplatné skončí.');
-  } else if (a.plus) {
-    $('state-big').textContent = a.ending && a.until ? nbsp(`Předplatné do ${date(a.until)}`) : 'Předplatné běží';
-    const when = a.until ? (a.ending ? 'Je zrušené, takže se už neobnoví.' : `Obnoví se ${date(a.until)}.`) : '';
-    $('state-small').textContent = nbsp(`${when} Odpovědí celkem: ${a.replies}.`.trim());
-  } else {
-    // háček u „ď“ zasahuje do mezery za ním a v širokém písmu by zmizela, proto je tam ještě jedna úzká
-    $('state-big').textContent = nbsp(`${zbyva(a.freeLeft)} ${a.freeLeft} ${odpovedi(a.freeLeft)} zdarma`).replace('ď ', 'ď\u2009 ');
-    $('state-small').textContent = nbsp(`Pak předplatné${a.price ? ` za ${a.price}` : ''}.`);
-  }
+  const say = (label, big, small) => {
+    $('state-label').textContent = label;
+    $('state-big').textContent = nbsp(big);
+    $('state-small').textContent = nbsp(small);
+  };
+  if (due) say('Předplatné', 'Platba se nepovedla', 'Oprav platební kartu, jinak předplatné skončí.');
+  else if (a.plus && a.ending && a.until) say('Předplatné běží do', dayMonth(a.until), `Je zrušené, takže se už neobnoví. Odpovědí celkem: ${a.replies}.`);
+  else if (a.plus) say('Předplatné', 'Běží', `${a.until ? `Obnoví se ${date(a.until)}. ` : ''}Odpovědí celkem: ${a.replies}.`);
+  else say(`Zdarma ti ${zbyva(a.freeLeft).toLowerCase()}`, `${a.freeLeft} ${odpovedi(a.freeLeft)}`, `Pak předplatné${a.price ? ` za ${a.price}` : ''}.`);
   if (a.plus && a.canManage) go(due ? 'Opravit platbu' : 'Spravovat předplatné', 'Zrušení, karta a faktury ve Stripu.', 'portal');
   else if (a.plus) go();
   else go('Předplatit už teď', '', 'pay');
