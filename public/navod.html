@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Přidat codepsat do iPhonu</title>
+<meta name="description" content="Tři krátké kroky: přidej zkratku, dej ji na tlačítko a vyzkoušej.">
+<meta property="og:title" content="Přidat codepsat do iPhonu">
+<meta property="og:type" content="website">
+<meta property="og:url" content="%APP_URL%/navod">
+<meta property="og:image" content="%APP_URL%/icons/nahled.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1552BD">
+<meta name="color-scheme" content="light">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="icons/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="site.css">
+<link rel="modulepreload" href="chromik.js">
+<script src="navod.js" type="module"></script>
+</head>
+<body>
+<main class="guide" id="guide">
+
+  <!-- počítač a Android: průvodce je pro iPhone -->
+  <section class="leaf" id="jinde" hidden>
+    <header class="brand"><a class="brand-link" href="/"><img src="img/klid.webp" width="320" height="320" alt=""><span class="word">codepsat</span></a></header>
+    <div class="pic"><img class="bg" src="img/nebe-d.webp" width="2560" height="1440" alt=""><div class="scan-me"><img class="qr" id="qr" src="/qr.svg" width="260" height="260" alt="QR kód s&nbsp;odkazem na průvodce"><img class="droid" id="droid" src="img/klid.webp" width="320" height="320" alt="" hidden></div></div>
+    <div class="body">
+      <h1 id="jinde-h">Naskenuj to iPhonem</h1>
+      <p class="lead" id="jinde-p">Otevře se průvodce, který tě přidáním provede. Zabere to minutu.</p>
+      <a class="btn" id="jinde-a" href="/napsat">Nemám iPhone, nahraju screenshot</a>
+    </div>
+  </section>
+
+  <!-- 1. přidat zkratku -->
+  <section class="leaf" id="krok-1">
+    <header class="brand"><a class="brand-link" href="/"><img src="img/klid.webp" width="320" height="320" alt=""><span class="word">codepsat</span></a><span class="top-link">1 ze 3</span></header>
+    <div class="pic" aria-hidden="true"><img class="bg" src="img/nebe-m.webp" width="1170" height="1950" alt=""><div class="tile"><img src="img/klid.webp" width="320" height="320" alt=""><span><b>codepsat</b><small>Zkratka</small></span></div></div>
+    <div class="body">
+      <h1 tabindex="-1">Přidej si zkratku</h1>
+      <div class="inapp" id="inapp" hidden>
+        <p><strong>Tady to nepůjde, je to potřeba otevřít v&nbsp;Safari.</strong> Klepni vpravo nahoře na <b>⋯</b> a&nbsp;vyber <b>Otevřít v&nbsp;externím prohlížeči</b>.</p>
+      </div>
+      <p class="lead" id="icloud-p" hidden>Otevře se appka Zkratky. Dole klepni na Přidat zkratku.</p>
+      <ol class="how" id="file-how">
+        <li>Klepni na Stáhnout zkratku a&nbsp;potvrď to.</li>
+        <li>Klepni na ikonu stahování <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="M12 7.2v9.2M8.2 12.8l3.8 3.8 3.8-3.8"/></svg> u&nbsp;adresy a&nbsp;na codepsat.</li>
+        <li>Otevřou se Zkratky. Dej Přidat zkratku.</li>
+      </ol>
+      <a class="cta" id="get" href="/zkratka">Stáhnout zkratku</a>
+      <!-- Zkratka od verze 3 ukládá text chatů. Musí to být napsané tady u tlačítka (viz LEARN_SINCE v server.mjs). -->
+      <p class="cta-note" data-billing hidden>Aby psal jako ty, ukládá si codepsat text chatů bez jmen. Snímky ne. Vypneš to v&nbsp;nastavení.</p>
+      <button class="btn" type="button" data-go="2">Mám ji přidanou</button>
+    </div>
+  </section>
+
+  <!-- 2. dát ji na tlačítko -->
+  <section class="leaf" id="krok-2" hidden>
+    <header class="brand"><button class="top-link back-link" type="button" data-go="1">Zpět</button><span class="top-link">2 ze 3</span></header>
+    <div class="pic night" id="pic-akcni" aria-hidden="true"><img class="bg" src="img/tlacitko.webp" width="1000" height="750" alt=""></div>
+    <div class="pic" id="pic-zada" aria-hidden="true" hidden><img class="bg" src="img/nebe-m.webp" width="1170" height="1950" alt=""><img class="back-view" src="img/zada.webp" width="800" height="1000" alt=""></div>
+    <div class="body" id="co-nevim" hidden>
+      <h1 tabindex="-1">Co máš nad hlasitostí?</h1>
+      <p class="lead">Koukni na levý bok telefonu.</p>
+      <div class="choose">
+        <button type="button" data-kind="akcni"><img src="img/tlacitko.webp" width="1000" height="750" alt=""><span>Tlačítko</span></button>
+        <button type="button" data-kind="zada"><img src="img/prepinac.webp" width="1000" height="750" alt=""><span>Přepínač zvuku</span></button>
+      </div>
+    </div>
+    <div class="body" id="co-akcni">
+      <h1 tabindex="-1">Dej ji na tlačítko</h1>
+      <ol class="how">
+        <li>Otevři Nastavení → Akční tlačítko.</li>
+        <li>Přejeď prstem až na Zkratka.</li>
+        <li>Klepni na výběr a&nbsp;zvol codepsat.</li>
+      </ol>
+      <button class="cta" type="button" data-go="3">Hotovo, vyzkoušet</button>
+      <button class="link" type="button" data-kind="zada">Nemám akční tlačítko</button>
+    </div>
+    <div class="body" id="co-zada" hidden>
+      <h1 tabindex="-1">Dej ji na záda telefonu</h1>
+      <ol class="how">
+        <li>Otevři Nastavení → Zpřístupnění → Dotyk.</li>
+        <li>Úplně dole klepni na Klepnutí na zadní stranu → Poklepání.</li>
+        <li>Vyber codepsat. Pak stačí dvakrát ťuknout na záda.</li>
+      </ol>
+      <button class="cta" type="button" data-go="3">Hotovo, vyzkoušet</button>
+      <button class="link" type="button" data-kind="akcni">Mám akční tlačítko</button>
+    </div>
+  </section>
+
+  <!-- 3. zkouška: chat, který zkratka opravdu přečte -->
+  <section class="room" id="krok-3" hidden>
+    <header class="brand"><div class="who"><span class="avatar">S</span>Saša</div><button class="top-link" type="button" data-go="2">Zpět</button></header>
+    <div class="talk" id="talk">
+      <p class="msg them">jak se dneska máš?</p>
+      <p class="msg me">dneska uz toho mam fakt dost xd</p>
+      <p class="msg them">to znám 😅 a co víkend, máš něco v plánu?</p>
+    </div>
+    <form class="write" id="write">
+      <input id="paste" type="text" placeholder="Zpráva" aria-label="Sem vlož odpověď" autocomplete="off" enterkeyhint="send">
+      <button type="submit" aria-label="Odeslat"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.5V2M2.4 5.6 6 2l3.6 3.6"/></svg></button>
+    </form>
+    <div class="coach">
+      <h1 tabindex="-1" id="coach-h">Teď podrž tlačítko</h1>
+      <p id="coach-p">Až přijde oznámení, klepni nahoře do pole a&nbsp;dej Vložit.</p>
+      <details>
+        <summary>Nic se nestalo?</summary>
+        <p><b>iPhone se ptá na povolení:</b> dej Povolit vždy, jinak se bude ptát pokaždé.</p>
+        <p><b>Otevřelo se něco jiného:</b> vrať se o&nbsp;krok a&nbsp;zkontroluj, že je vybraný codepsat.</p>
+        <p><b>Přišla chyba:</b> počkej chvilku a&nbsp;zkus to znovu.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- hotovo -->
+  <section class="leaf done" id="hotovo" hidden>
+    <header class="brand"><a class="brand-link" href="/"><img src="img/klid.webp" width="320" height="320" alt=""><span class="word">codepsat</span></a></header>
+    <div class="pic" aria-hidden="true"><img class="bg" src="img/nebe-m.webp" width="1170" height="1950" alt=""><span class="chromik" id="face"><img src="img/klid.webp" width="320" height="320" alt=""></span></div>
+    <div class="body">
+      <h1 tabindex="-1">Máš to</h1>
+      <p class="lead">Otevři opravdový chat a&nbsp;podrž tlačítko. Funguje to v&nbsp;každé appce, kde vidíš konverzaci.</p>
+      <p class="cta-note">Tón odpovědí změníš v&nbsp;nastavení. Otevřeš ho tak, že tlačítko podržíš mimo chat.</p>
+      <a class="btn" href="/">Zpět na úvod</a>
+    </div>
+  </section>
+</main>
+</body>
+</html>

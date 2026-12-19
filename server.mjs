@@ -19,6 +19,9 @@ const { createPhones } = await import('./lib/phones.mjs');
 const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
 const { createLearning, newSince } = await import('./lib/learning.mjs');
+const { tryText, readyReply } = await import('./lib/try.mjs');
+const { createAssets } = await import('./lib/assets.mjs');
+const { qrSvg } = await import('./lib/qr.mjs');
 
 const PORT = Number(process.env.PORT) || 4174;
 const PUBLIC = path.join(here, 'public');
@@ -37,11 +40,15 @@ const DAILY_CAP = num(process.env.CODEPSAT_DAILY_CAP, 5000);
 const PLUS_DAILY = num(process.env.CODEPSAT_PLUS_DAILY, 300);
 // Kolik odpovědí se smí psát najednou z jedné IP adresy (za jednou adresou mobilního operátora bývá víc lidí).
 const BUSY_IP = num(process.env.CODEPSAT_BUSY_IP, 8);
+// Strop pro vyzkoušení na úvodní stránce: na jednu IP adresu a celkem za den. Nad ním přijde připravená ukázka.
+const TRY_PER_IP = num(process.env.CODEPSAT_TRY_PER_IP, 60);
+const TRY_DAILY = num(process.env.CODEPSAT_TRY_DAILY, 5000);
 // Kolik odpovědí má každá zkratka zdarma, než ji tlačítko pošle na předplatné. Platí jen se zapnutým placením.
 const FREE = num(process.env.CODEPSAT_FREE, 5);
 // Jak dlouho platí odkaz na nastavení, který otevře zkratka (dny).
 const ACCOUNT_DAYS = 30;
-// Od které verze zkratky se text chatů ukládá (u tlačítka na webu to tak stojí). Starší zkratky to nemají, u nich se neukládá nic.
+// Od které verze zkratky se text chatů ukládá (na /navod a /napsat to u tlačítka tak stojí). Starší zkratky to nemají, u nich se
+// neukládá nic.
 const LEARN_SINCE = 3;
 // Po kolika dnech se přepisy chatů samy smažou (0 = nikdy).
 const CHAT_DAYS = num(process.env.CODEPSAT_CHAT_DAYS, 365);
@@ -59,20 +66,7 @@ const RAILWAY_URL = /^[a-z0-9.-]+$/i.test(clean(process.env.RAILWAY_PUBLIC_DOMAI
 // Za proxy (Railway) je skutečná adresa návštěvníka v hlavičkách, které proxy sama přepisuje.
 const BEHIND_PROXY = process.env.TRUST_PROXY === '1' || Boolean(process.env.RAILWAY_ENVIRONMENT);
 
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2',
-  '.txt': 'text/plain; charset=utf-8',
-  '.shortcut': 'application/octet-stream',
-};
+const sendFile = createAssets({ dir: PUBLIC, frozen: Boolean(process.env.RAILWAY_ENVIRONMENT) });
 
 // ---------- .env ----------
 function loadEnv(file) {
@@ -143,7 +137,7 @@ function log(msg) {
 
 // ---------- Denní strop ----------
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' });
-const usage = { day: today(), total: 0, byIp: new Map(), byPhone: new Map() };
+const usage = { day: today(), total: 0, byIp: new Map(), byPhone: new Map(), tries: 0, triesByIp: new Map() };
 // kolik odpovědí se právě píše: pro jednu zkratku a z jedné IP adresy
 const busyPhone = new Map();
 const busyIp = new Map();
@@ -152,7 +146,7 @@ const dec = (m, k) => { const n = (m.get(k) || 1) - 1; if (n > 0) m.set(k, n); e
 
 function resetIfNewDay() {
   const d = today();
-  if (d !== usage.day) { usage.day = d; usage.total = 0; usage.byIp.clear(); usage.byPhone.clear(); }
+  if (d !== usage.day) { usage.day = d; usage.total = 0; usage.byIp.clear(); usage.byPhone.clear(); usage.tries = 0; usage.triesByIp.clear(); }
 }
 
 /** Smí tahle odpověď ještě projít? Vrací kód chyby, nebo null. */
@@ -214,6 +208,7 @@ const settingsOf = (t) => ({ tone: t.tone ?? null, style: (t.learn === true && t
 // Vždy 200 a JSON. Zkratka ukáže oznámení s nadpisem "title".
 // Když je všechno v pořádku, je text v "reply" a zkratka ho zkopíruje.
 // Když ne, "reply" chybí a v "message" je věta pro uživatele. Když přijde i "url", zkratka ho otevře.
+// "left" = kolik odpovědí zdarma zbývá (null = předplatné); zkratka ho nečte, ukazuje ho stránka /napsat.
 // "id" je nové číslo zkratky; zkratka si ho uloží a příště ho pošle v hlavičce X-Codepsat-Id.
 // Když člověk podrží tlačítko mimo chat (třeba na ploše), zkratka mu otevře nastavení.
 const TITLE = {
@@ -280,8 +275,9 @@ async function reply(req, res) {
   let plan = { plus: false, left: null, taken: false, tone: null, style: null, learn: false };
   const controller = new AbortController();
   const picture = { type, data: image.toString('base64') };
+  const wide = req.headers['x-codepsat-siroky'] === '1'; // snímek z počítače, posílá to stránka /napsat
   const write = (settings) => writeFor(phone, (texts, stop) => ai.reply(
-    { image: picture, ...settings, shown: texts },
+    { image: picture, ...settings, shown: texts, wide },
     { signal: stop ? AbortSignal.any([controller.signal, stop]) : controller.signal },
   ));
   let writing = null; // odpověď rozepsaná dřív, než se ozvala databáze
@@ -336,10 +332,10 @@ async function reply(req, res) {
     const tone = plan.tone && toneOf(plan.tone) !== 'auto' ? `, tón ${toneOf(plan.tone)}` : '';
     const how = `${tone}${plan.style?.text ? ', zná styl' : ''}${before.length ? `, ${before.length + 1}. návrh` : ''}`;
     log(`odpověď ok ${Date.now() - started} ms, ${Math.round(image.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
-    sendJSON(res, 200, { ...extra, title: okTitle(plan.left), reply: r.reply });
+    sendJSON(res, 200, { ...extra, title: okTitle(plan.left), reply: r.reply, left: plan.left });
     shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now() });
     // přepis do textu a učení až teď, ať na ně nikdo nečeká
-    if (plan.learn) learning.observe({ phone, image: picture, reply: r.reply, last: r.last, tone: toneOf(plan.tone) });
+    if (plan.learn) learning.observe({ phone, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone) });
     return undefined;
   } catch (err) {
     await giveBack();
@@ -350,6 +346,34 @@ async function reply(req, res) {
   } finally {
     clearTimeout(timer);
     dec(busyPhone, phone);
+    dec(busyIp, ip);
+  }
+}
+
+// ---------- Vyzkoušení na úvodní stránce ----------
+async function tryOut(req, res) {
+  const body = await readJSON(req);
+  const text = tryText(body?.text);
+  const tone = toneOf(body?.tone);
+  if (!text) return sendJSON(res, 400, { code: 'empty' });
+  const ready = () => sendJSON(res, 200, { reply: readyReply(text, tone), ready: true });
+  const ip = clientIp(req);
+  resetIfNewDay();
+  const over = (TRY_DAILY > 0 && usage.tries >= TRY_DAILY) || (TRY_PER_IP > 0 && (usage.triesByIp.get(ip) || 0) >= TRY_PER_IP);
+  if (!ai.available || over || (BUSY_IP > 0 && (busyIp.get(ip) || 0) >= BUSY_IP)) return ready();
+  usage.tries += 1;
+  inc(usage.triesByIp, ip);
+  inc(busyIp, ip);
+  const started = Date.now();
+  try {
+    const r = await ai.tryOut({ text, tone }, { signal: AbortSignal.timeout(9000) });
+    if (!r.reply) return ready();
+    log(`zkouška ok ${Date.now() - started} ms`);
+    return sendJSON(res, 200, { reply: r.reply, ready: false });
+  } catch (e) {
+    log(`zkouška: ${e.code || ''} ${e.message}`);
+    return ready();
+  } finally {
     dec(busyIp, ip);
   }
 }
@@ -415,6 +439,15 @@ async function api(req, res, url) {
     });
   }
   if (p === '/api/reply' && req.method === 'POST') return reply(req, res);
+  if (p === '/api/try' && req.method === 'POST') return tryOut(req, res);
+
+  // lístek do nastavení pro stránku /napsat: prokáže se číslem, které dostala při prvním použití
+  if (p === '/api/link' && req.method === 'POST') {
+    if (!billing.enabled) return sendJSON(res, 503, { code: 'billing_off' });
+    const id = String(req.headers['x-codepsat-id'] || '').trim();
+    if (!validPhoneId(id)) return sendJSON(res, 400, { code: 'bad_id' });
+    return sendJSON(res, 200, { t: tokens.make(phoneKey(id), ACCOUNT_DAYS) });
+  }
 
   // cena předplatného pro web (bere se ze Stripu)
   if (p === '/api/plan' && req.method === 'GET') {
@@ -527,56 +560,37 @@ async function api(req, res, url) {
   return sendJSON(res, 404, { code: 'not_found' });
 }
 
-// ---------- Statické soubory ----------
+// ---------- Stránky a soubory ----------
 async function serveStatic(req, res, url) {
-  // tlačítko „Přidat zkratku“: odkaz z iCloudu, jinak soubor se zkratkou
+  // zkratka: odkaz z iCloudu, jinak soubor
   if (url.pathname === '/zkratka') {
     const to = SHORTCUT_URL || (fs.existsSync(SHORTCUT_FILE) ? '/codepsat.shortcut' : '/');
     res.writeHead(302, { Location: to, 'Cache-Control': 'no-store' });
     return res.end();
   }
-  let rel = decodeURIComponent(url.pathname);
+  // QR kód pro lidi na počítači: otevře průvodce v iPhonu
+  if (url.pathname === '/qr.svg') {
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+    return res.end(qrSvg(`${appUrl(req)}/navod`));
+  }
+  let rel;
+  try { rel = decodeURIComponent(url.pathname); } catch { rel = '/404.html'; } // adresa s překlepem
   if (['/nastaveni', '/predplatne', '/predplatne.html'].includes(rel)) rel = '/ucet';
   if (rel.endsWith('/')) rel += 'index.html';
+  const isFile = async (f) => { try { return f.startsWith(`${PUBLIC}${path.sep}`) && !path.basename(f).startsWith('.') && (await fsp.stat(f)).isFile(); } catch { return false; } };
   const file = path.normalize(path.join(PUBLIC, rel));
-  if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
-
-  const statOf = async (f) => { try { return await fsp.stat(f); } catch { return null; } };
-  let target = file;
-  const stat = await statOf(file);
-  if (stat?.isDirectory()) target = path.join(file, 'index.html');
-  else if (!stat) {
-    if (path.extname(rel)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Nenalezeno'); }
-    const page = `${file}.html`; // /ucet → ucet.html
-    target = (await statOf(page))?.isFile() ? page : path.join(PUBLIC, 'index.html'); // staré odkazy vedou na úvod
-  }
-
-  try {
-    const st = await fsp.stat(target);
-    const ext = path.extname(target).toLowerCase();
-    // vždy se zeptat serveru (ať jsou úpravy hned vidět), nezměněné soubory jdou jako 304
-    const etag = `W/"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
-    // písmo má verzi v názvu souboru, takže ho prohlížeč může mít uložené napořád
-    const cache = ext === '.woff2' ? 'public, max-age=31536000, immutable' : ext === '.png' || ext === '.webp' ? 'public, max-age=3600' : 'no-cache';
-    const headers = {
-      'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': cache,
-      ETag: etag,
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'strict-origin-when-cross-origin',
-      'X-Frame-Options': 'DENY',
-    };
-    if (ext === '.shortcut') headers['Content-Disposition'] = 'attachment; filename="codepsat.shortcut"';
-    if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); return res.end(); }
-    let data = await fsp.readFile(target);
-    // náhled odkazu (og:image) potřebuje celou adresu webu
-    if (ext === '.html') data = Buffer.from(data.toString('utf8').replaceAll('%APP_URL%', appUrl(req)));
-    res.writeHead(200, headers);
-    res.end(req.method === 'HEAD' ? undefined : data);
-  } catch {
-    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Nenalezeno');
-  }
+  const fill = { '%APP_URL%': appUrl(req) }; // náhled odkazu (og:image) potřebuje celou adresu
+  const headers = {
+    ...(fill['%APP_URL%'].startsWith('https://') ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}),
+    ...(path.extname(file) === '.shortcut' ? { 'Content-Disposition': 'attachment; filename="codepsat.shortcut"' } : {}),
+  };
+  const version = url.searchParams.get('v');
+  const missing = () => sendFile(req, res, path.join(PUBLIC, '404.html'), { status: 404, fill, headers });
+  if (rel === '/404' || rel === '/404.html') return missing();
+  if (await isFile(file)) return sendFile(req, res, file, { fill, headers, version });
+  if (!path.extname(rel) && await isFile(`${file}.html`)) return sendFile(req, res, `${file}.html`, { fill, headers }); // /ucet → ucet.html
+  if (path.extname(rel)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Nenalezeno'); }
+  return missing();
 }
 
 const server = http.createServer(async (req, res) => {

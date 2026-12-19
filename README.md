@@ -2,7 +2,14 @@
 
 Podržíš akční tlačítko na iPhonu a zkratka **codepsat** vyfotí obrazovku. Server z chatu vyčte, jak píšeš a jaký má konverzace tón, a vrátí **jednu** odpověď napsanou tvým stylem. Zkratka ji zkopíruje do schránky, takže ji stačí vložit. Bez registrace a bez nastavování.
 
-Každá zkratka má 5 odpovědí zdarma. Pak ji tlačítko pošle na web, kde si jde koupit předplatné (Stripe). Web (`public/`) má dvě stránky: úvod s návodem, jak si zkratku přidat (`/`, odkaz do storky), a nastavení (`/ucet`, vede tam i `/nastaveni`) s odpověďmi zdarma, předplatným, tónem odpovědí a učením.
+Každá zkratka má 5 odpovědí zdarma. Pak ji tlačítko pošle na web, kde si jde koupit předplatné (Stripe). Kdo nemá iPhone, nahraje screenshot na webu.
+
+Web (`public/`) má čtyři stránky:
+
+- `/` úvod (odkaz do storky): živý Chromík, ukázka na telefonu, vyzkoušení bez instalace, cena a otázky
+- `/navod` průvodce přidáním zkratky: stáhnout, dát na tlačítko (podle displeje pozná akční tlačítko, u starších iPhonů klepnutí na záda) a vyzkoušet na chatu přímo na stránce. Na počítači ukáže QR kód.
+- `/napsat` verze pro Android a počítač: člověk vybere, přetáhne nebo vloží screenshot a odpověď si zkopíruje. Platí pro ni stejné odpovědi zdarma, předplatné i učení.
+- `/ucet` (vede tam i `/nastaveni`): odpovědi zdarma, předplatné, tón odpovědí a učení
 
 Po každé odpovědi server chat ještě jednou v klidu přepíše do textu bez jmen a učí se z něj, jak člověk píše. Snímky se neukládají.
 
@@ -89,6 +96,9 @@ Cena v kódu není. Mění se ve Stripu (nová cena → nové `STRIPE_PRICE`).
 - nepovedlo se: `{"title": "Odpověď se nepovedla", "message": "…", "error": "kód"}` (pole `reply` chybí)
 - došly odpovědi zdarma: navíc `"url": "https://…/ucet#t=…"` (se zapnutým placením i u `unreadable`, s `?z=plocha`)
 - zkratka ještě nemá číslo: navíc `"id": "…"`, které si má uložit
+- `left` u povedené odpovědi: kolik odpovědí zdarma zbývá (`null` = předplatné). Čte ho `/napsat`, zkratka ne.
+
+Hlavička `X-Codepsat-Siroky: 1` řekne, že snímek je z počítače (chat může být jen v části okna). Posílá ji `/napsat`.
 
 | `error` | kdy |
 |---|---|
@@ -110,6 +120,9 @@ Další adresy:
 - `POST /api/checkout` s `{"t": "lístek"}`: vrátí `{"url": "…"}` na platbu Stripe (409 `already`, když předplatné už běží)
 - `POST /api/portal` s `{"t": "lístek"}`: vrátí `{"url": "…"}` do zákaznického portálu Stripe
 - `POST /api/stripe/webhook`: webhooky ze Stripu (ověřuje podpis)
+- `POST /api/try` s `{"text": "…", "tone": "auto"}`: vyzkoušení na úvodu. Odepíše za člověka na další zprávu ukázkového chatu. `"ready": true` znamená připravenou ukázku místo AI (AI nejde, nebo je vyčerpaný strop) a stránka to napíše. Nic se neukládá.
+- `POST /api/link` s hlavičkou `X-Codepsat-Id`: vrátí `{"t": "lístek"}` do nastavení pro lidi z `/napsat`
+- `GET /qr.svg`: QR kód s odkazem na průvodce (`lib/qr.mjs`, bez cizí služby)
 - `GET /zkratka`: přesměruje na odkaz iCloudu, nebo na soubor `/codepsat.shortcut`. Odkazy `/nastaveni` a `/predplatne` ukážou stejnou stránku jako `/ucet`.
 
 ## Nastavení
@@ -133,6 +146,8 @@ Další adresy:
 | `CODEPSAT_PER_IP` | `200` | strop odpovědí zdarma z jedné IP adresy za den |
 | `CODEPSAT_DAILY_CAP` | `5000` | strop odpovědí zdarma celkem za den |
 | `CODEPSAT_BUSY_IP` | `8` | kolik odpovědí najednou smí běžet z jedné IP adresy |
+| `CODEPSAT_TRY_PER_IP` | `60` | vyzkoušení na úvodu: kolik odpovědí od AI denně z jedné IP adresy, pak připravená ukázka |
+| `CODEPSAT_TRY_DAILY` | `5000` | vyzkoušení na úvodu: kolik odpovědí od AI denně celkem |
 | `SHORTCUT_ICLOUD_URL` | – | odkaz iCloudu na zkratku; dokud chybí, tlačítko na webu stáhne soubor `public/codepsat.shortcut` |
 | `TRUST_PROXY` | na Railway samo | `1` za jinou proxy, aby server viděl skutečnou IP adresu |
 | `CODEPSAT_DATA_DIR` | `data` | složka pro `phones.json` a `chats.json`, když není Supabase |
@@ -163,11 +178,15 @@ lib/ids.mjs         číslo zkratky, jeho otisk a podepsané odkazy na nastaven�
 lib/phones.mjs      počty odpovědí, nastavení, předplatné a přepisy (Supabase, nebo soubory)
 lib/tones.mjs       tóny odpovědí a pokyny pro model
 lib/billing.mjs     Stripe: cena, platba, portál, webhooky
+lib/try.mjs         vyzkoušení na úvodu: připravená odpověď, když AI zrovna nejde
+lib/assets.mjs      soubory webu: komprese, otisky v adresách (dlouhá cache), bezpečnostní hlavičky
+lib/qr.mjs          QR kód pro průvodce na počítači
 supabase/schema.sql tabulky codepsat_phones a codepsat_chats, funkce codepsat_take / codepsat_refund, přehled codepsat_prehled
 tools/zkratka.py    vyrobí a podepíše zkratku codepsat.shortcut
 tools/nahled.html   předloha obrázku, který se ukáže u poslaného odkazu (public/icons/nahled.jpg)
-public/             web: úvod (index.html, site.js), nastavení (ucet.html, ucet.js), site.css, codepsat.shortcut
-public/img/         obrázky vykreslené pro nás: Chromík (výrazy, pohledy pro úvod), iPhone, obloha a mraky
+public/             web: úvod (index.html, site.js), průvodce (navod), screenshot (napsat), nastavení (ucet), 404.html, site.css, codepsat.shortcut
+public/chromik.js   živý Chromík: koule počítaná na grafické kartě (WebGL 2), odráží img/okoli.webp; bez WebGL zůstane obrázek
+public/img/         obrázky vykreslené pro nás: Chromík (výrazy), iPhone z boku a zezadu, obloha a mraky (denní a večerní), odrazy
 public/sw.js        odhlásí service worker staré appky v prohlížečích, kde zůstal
 NAVOD.md            jak to nasadit a otestovat na iPhonu
 ```

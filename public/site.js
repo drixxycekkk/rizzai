@@ -1,94 +1,260 @@
-// Úvodní stránka. Tlačítko vede na /zkratka: server přesměruje na odkaz z iCloudu, nebo nabídne soubor se zkratkou.
-// Když je zapnuté placení, ukáže se i sekce „Kolik to stojí“ (cena se bere ze Stripu) a všechno o učení (data-billing):
-// bez placení server nic neukládá.
+// Úvodní stránka: tlačítka podle zařízení, živý Chromík a vyzkoušení. O ceně a učení (data-billing) se píše,
+// jen když je zapnuté placení: bez něj server nic neukládá.
+import { chromik } from './chromik.js';
+
 const $ = (id) => document.getElementById(id);
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const odpovedi = (n) => (n === 1 ? 'odpověď' : n >= 2 && n <= 4 ? 'odpovědi' : 'odpovědí');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const ua = navigator.userAgent;
-const ios = /iPhone|iPod|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); // iPad se hlásí jako Mac
-const android = /Android/i.test(ua);
-// prohlížeč uvnitř jiné appky (odkaz ze storky na Instagramu a podobně)
+const iphone = /iPhone|iPod/.test(ua);
+const phone = iphone || /Android/i.test(ua) || (/Macintosh|iPad/.test(ua) && navigator.maxTouchPoints > 1);
+// prohlížeč uvnitř jiné appky (odkaz ze storky na Instagramu a podobně); zkratka se z něj přidat nedá
 const inApp = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|Messenger|TikTok|musical_ly|Bytedance|Snapchat|Twitter|LinkedInApp|Line\//i.test(ua);
 
 async function json(url) {
   try {
     const r = await fetch(url, { cache: 'no-store' });
     return r.ok ? await r.json() : null;
-  } catch {
-    return null;
+  } catch { return null; }
+}
+
+// ---------- hlavní tlačítko ----------
+const ctas = [$('cta'), $('dock-cta'), $('end-cta')];
+if (phone && !iphone) {
+  // Android a iPad: akční tlačítko nemají, stačí jim snímek chatu
+  for (const a of ctas) { a.href = '/napsat'; a.textContent = 'Nahrát screenshot chatu'; }
+}
+$('alt').hidden = phone;
+if (iphone && inApp) {
+  for (const a of ctas) {
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      location.href = `x-safari-https://${location.host}/navod`;
+      // když se Safari neotevřelo, stránka je pořád vidět: ukážeme ruční cestu
+      setTimeout(() => {
+        if (document.visibilityState !== 'visible') return;
+        $('inapp').hidden = false;
+        $('inapp').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+      }, 900);
+    });
   }
 }
 
-function setCta(href, label, enabled = true) {
-  for (const a of [$('cta'), $('dock-cta')]) {
-    a.href = href;
-    if (label) a.textContent = label;
-    if (enabled) a.removeAttribute('aria-disabled'); else a.setAttribute('aria-disabled', 'true');
-  }
-}
-
-// tlačítko dole na mobilu: ukáže se, když to hlavní není na obrazovce
-function startDock() {
-  if (!('IntersectionObserver' in window) || !window.matchMedia('(max-width: 699px)').matches) return;
+// tlačítko dole na mobilu: ukáže se, když není vidět žádné z hlavních
+if (phone && 'IntersectionObserver' in window && matchMedia('(max-width: 699px)').matches) {
   const dock = $('dock');
-  document.body.classList.add('has-dock');
-  new IntersectionObserver(([e]) => {
-    const on = !e.isIntersecting;
+  const seen = new Set();
+  let typing = false;
+  const show = () => {
+    const on = !seen.size && !typing;
     dock.classList.toggle('on', on);
-    dock.setAttribute('aria-hidden', on ? 'false' : 'true');
+    dock.setAttribute('aria-hidden', String(!on));
     $('dock-cta').tabIndex = on ? 0 : -1;
-  }).observe($('cta'));
+  };
+  document.body.classList.add('has-dock');
+  const watch = new IntersectionObserver((list) => { for (const e of list) seen[e.isIntersecting ? 'add' : 'delete'](e.target); show(); });
+  for (const el of [$('cta'), $('end-cta'), $('scene')]) watch.observe(el);
+  addEventListener('focusin', (e) => { typing = e.target.matches('input'); show(); });
+  addEventListener('focusout', () => { typing = false; show(); });
 }
 
-// ukázka tónů: stejná zpráva, jiná nálada
-$('moods').addEventListener('click', (e) => {
-  const pill = e.target.closest('.pill');
-  if (!pill) return;
-  for (const p of $('moods').children) p.setAttribute('aria-pressed', String(p === pill));
-  const say = $('mood-reply');
-  say.textContent = pill.dataset.say;
-  say.classList.remove('pop');
-  void say.offsetWidth; // ať se animace pustí znovu
-  say.classList.add('pop');
-  const box = $('moods');
-  box.scrollTo({ left: pill.offsetLeft - (box.clientWidth - pill.offsetWidth) / 2, behavior: 'smooth' });
-});
+// ---------- Chromík nahoře ----------
+// Jede podle stejné smyčky jako telefon: kouká na tlačítko, na oznámení, do chatu a zasměje se.
+// Když člověk pohne myší nebo klepne, podívá se za ním.
+const face = chromik($('face'), { low: -0.16 });
+{
+  const clock = document.querySelector('.hw-action')?.getAnimations?.()[0];
+  const spot = { button: '.hw-action', note: '.note-body', chat: '.compose' };
+  const plan = [[0], [9, 'button'], [25, 'note', 'klid', 1], [30, 'note'], [43], [57, 'chat'], [74, 'chat', 'smich'], [93]];
+  let part = -1;
+  let guest = 0;
+  let laugh = 0;
+  const at = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const tick = () => {
+    const now = performance.now();
+    if (now < laugh || document.hidden) return;
+    const pc = ((clock?.currentTime || 0) % 10000) / 100;
+    let i = plan.findLastIndex(([from]) => pc >= from);
+    if (i === part) return;
+    part = i;
+    const [, where, mood = 'klid', light = 0] = plan[i];
+    face.mood(mood);
+    face.glow(light);
+    if (now < guest) return;
+    if (where) face.lookAt(...at(spot[where]), 4000); else face.look(0, 0, 0);
+  };
+  if (clock && !calm) setInterval(tick, 100);
+  addEventListener('pointermove', (e) => {
+    if (scrollY > innerHeight) return;
+    guest = performance.now() + 1600;
+    face.lookAt(e.clientX, e.clientY, 1600);
+  }, { passive: true });
+  document.querySelector('.peek').addEventListener('pointerdown', () => { laugh = performance.now() + 1500; part = -1; face.mood('smich'); face.blink(); });
+  addEventListener('scroll', () => { if (scrollY < innerHeight * 1.5) face.turn(scrollY * -0.0007, 0); }, { passive: true });
+}
+const last = chromik($('end-face'), { night: true });
+addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') last.lookAt(e.clientX, e.clientY, 1600); }, { passive: true });
+$('end-cta').addEventListener('pointerenter', () => last.mood('smich'));
+$('end-cta').addEventListener('pointerleave', () => last.mood('klid'));
 
-(async () => {
-  const note = $('cta-note');
-  if (ios && inApp) {
-    $('inapp').hidden = false;
-    $('inapp-try').href = `x-safari-https://${location.host}${location.pathname}`;
+// ---------- vyzkoušení ----------
+const EMOJI = /\p{Extended_Pictographic}\uFE0F?/gu;
+/** Co je na jedné zprávě opravdu vidět. */
+function habits(text) {
+  const words = text.match(/\p{L}+/gu) || [];
+  const marks = /[a-z]\p{M}/iu.test(text.normalize('NFD'));
+  const bare = !marks && /\b(uz|neni|mam|mas|jeste|neco|vikend|prace|praci|unaven\w*|muzu|vcera|vecer|spat|dobre|ucit|skola|bezi|tezk\w*|spatn\w*|skvel\w*|uplne|hrozn\w*|dnesk?a uz|ctu|trosk\w*|porad|litam|nestiham)\b/i.test(text);
+  return {
+    short: words.length > 0 && words.length <= 6,
+    long: words.length >= 15,
+    small: /^\p{Ll}/u.test(text),
+    big: /^\p{Lu}/u.test(text),
+    marks,
+    bare,
+    dot: /[^.]\.$/.test(text),
+    open: /[\p{L}\d)]$/u.test(text),
+    laugh: text.match(/(?:^|\s)(x+d+|:d+|:\)+|;\)|haha+h?|lol)(?=\s|$|[.!])/i)?.[1] || null,
+    emoji: [...new Set(text.match(EMOJI) || [])].slice(0, 2).join(''),
+  };
+}
+const chips = (h) => [h.short && 'krátká zpráva', h.long && 'delší zpráva', h.small && 'malé písmeno na začátku', h.big && 'velké písmeno na začátku', h.bare && 'bez háčků', h.marks && 's háčky', h.dot && 'tečka na konci', h.laugh && `„${h.laugh}“`, h.emoji].filter(Boolean).slice(0, 4);
+function sentence(h) {
+  const how = [h.short && 'krátce', h.small && 'malými písmeny', h.bare && 'bez háčků', h.marks && 's háčky'].filter(Boolean);
+  const list = how.length > 1 ? `${how.slice(0, -1).join(', ')} a\u00a0${how.at(-1)}` : how[0];
+  const end = [list && `Píšeš ${list}.`, h.dot ? 'Na konci děláš tečku.' : h.open && 'Tečku na konci nedáváš.', h.laugh && `Směješ se ‚${h.laugh}‘.`, h.emoji && `Používáš ${h.emoji}.`].filter(Boolean);
+  return end.slice(0, 3).join(' ');
+}
+
+const buddy = chromik($('try-face'));
+const talk = $('talk');
+const made = new Map(); // tón → slib odpovědi
+let said = '';
+let turn = 0; // když člověk začne znovu, staré odpovědi se zahodí
+
+function bubble(from, text) {
+  const p = document.createElement('p');
+  p.className = `say ${from} pop`;
+  if (text === null) { p.classList.add('dots'); p.setAttribute('aria-label', 'píše'); p.innerHTML = '<i></i><i></i><i></i>'; } else p.textContent = text;
+  talk.append(p);
+  return p;
+}
+const only = (id) => { for (const x of ['write', 'hold', 'retry']) $(x).hidden = x !== id; };
+
+function write(tone) {
+  if (!made.has(tone)) {
+    made.set(tone, fetch('api/try', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: said, tone }) })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((d) => { if (!d?.reply) made.delete(tone); return d?.reply ? d : null; }));
   }
+  return made.get(tone);
+}
 
+async function start(text) {
+  said = text.replace(/\s+/g, ' ').trim().slice(0, 160);
+  if (!said) { $('try-text').focus(); return; }
+  const my = ++turn;
+  made.clear();
+  $('try-text').blur();
+  only(null);
+  $('starts').hidden = true;
+  bubble('me', said);
+  buddy.look(0.2, -0.45, 1200);
+  const h = habits(said);
+  $('traits').replaceChildren(...chips(h).map((t, i) => { const li = document.createElement('li'); li.textContent = t; li.style.animationDelay = `${0.2 + i * 0.12}s`; return li; }));
+  $('traits').hidden = !$('traits').children.length;
+  const about = sentence(h);
+  if (about) {
+    $('know').textContent = `„${about}“`;
+    $('know-note').textContent = 'Tohle jde poznat z jedné tvojí zprávy. Po pár chatech ví víc a najdeš to v nastavení. Učení tam i vypneš.';
+  }
+  write('auto'); // ať je odpověď hotová, než člověk tlačítko podrží
+  await wait(650);
+  if (my !== turn) return;
+  const dots = bubble('them', null);
+  await wait(calm ? 300 : 1300);
+  if (my !== turn) return;
+  dots.remove();
+  bubble('them', 'a co víkend, máš něco v plánu?');
+  buddy.look(0, -0.5, 60000);
+  only('hold');
+}
+
+let mine = null; // bublina s napsanou odpovědí
+async function answer(tone) {
+  const my = turn;
+  const pills = [...$('moods').children];
+  for (const p of pills) { p.setAttribute('aria-pressed', String(p.dataset.tone === tone)); p.disabled = true; }
+  mine?.remove();
+  only(null);
+  buddy.mood('premysli');
+  buddy.look(0.25, 0.3, 60000);
+  mine = bubble('me', null);
+  const [d] = await Promise.all([write(tone), wait(calm ? 0 : 480)]);
+  if (my !== turn) return;
+  mine.remove();
+  for (const p of pills) p.disabled = false;
+  if (!d) {
+    mine = null;
+    buddy.mood('sok');
+    $('try-note').textContent = 'Nejde se připojit. Zkontroluj internet a zkus to znovu.';
+    only('hold');
+    return;
+  }
+  mine = bubble('me', d.reply);
+  mine.classList.add('made');
+  buddy.mood('smich');
+  buddy.look(0.2, -0.45, 1600);
+  setTimeout(() => { if (my === turn) buddy.mood('klid'); }, 2200);
+  $('try-note').textContent = d.ready ? 'Připravená ukázka. Opravdové odpovědi píše umělá inteligence podle tvého chatu.' : 'Tohle napsala umělá inteligence podle tvojí zprávy. Nic z toho se neukládá.';
+  $('moods').hidden = false;
+  only('retry');
+}
+
+$('write').addEventListener('submit', (e) => { e.preventDefault(); start($('try-text').value); });
+$('try-text').addEventListener('input', (e) => { // kouká na to, co člověk píše
+  const r = e.target.getBoundingClientRect();
+  buddy.lookAt(r.left + Math.min(r.width, e.target.value.length * 8.5), r.top, 2500);
+});
+$('starts').addEventListener('click', (e) => { const p = e.target.closest('.pill'); if (p) start(p.textContent); });
+$('moods').addEventListener('click', (e) => {
+  const p = e.target.closest('.pill');
+  if (!p || p.disabled) return;
+  answer(p.dataset.tone);
+  const box = $('moods');
+  box.scrollTo({ left: p.offsetLeft - (box.clientWidth - p.offsetWidth) / 2, behavior: 'smooth' });
+});
+$('retry').addEventListener('click', () => {
+  turn += 1;
+  mine = null;
+  while (talk.children.length > 1) talk.lastElementChild.remove();
+  $('try-text').value = '';
+  $('moods').hidden = true;
+  $('starts').hidden = false;
+  buddy.mood('klid');
+  only('write');
+  if (!phone) $('try-text').focus();
+});
+{
+  const hold = $('hold');
+  let timer = 0;
+  const go = () => { clearTimeout(timer); timer = 0; hold.classList.remove('down'); navigator.vibrate?.(12); answer('auto'); };
+  hold.addEventListener('pointerdown', () => { hold.classList.add('down'); buddy.lookAt(innerWidth / 2, hold.getBoundingClientRect().top, 1500); timer = setTimeout(go, 450); });
+  for (const t of ['pointerup', 'pointerleave', 'pointercancel']) hold.addEventListener(t, () => { if (timer) { clearTimeout(timer); timer = 0; hold.classList.remove('down'); } });
+  hold.addEventListener('click', () => { if (!hold.hidden) go(); }); // stačí i klepnout, nebo Enter
+  hold.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+// ---------- cena a učení ----------
+(async () => {
   const s = await json('api/status');
   const free = s?.billing ? s.free : null;
-  const freeText = free ? `Bez registrace a bez nastavování. ${free} ${odpovedi(free)} máš zdarma.` : 'Bez registrace a bez nastavování.';
-
-  if (!s?.shortcut) {
-    setCta('#', s ? 'Zkratku právě chystáme' : 'Přidat zkratku do iPhonu', false);
-    note.textContent = s ? 'Odkaz tu bude za chvíli.' : 'Nejde se spojit se serverem. Zkus stránku načíst znovu.';
-  } else if (!ios) {
-    setCta(s.shortcut === 'icloud' ? s.shortcutUrl : '/zkratka', null, false);
-    note.textContent = android ? 'codepsat je zatím jen pro iPhone.' : `Funguje na iPhonu. Otevři tuhle stránku v něm: ${location.host}`;
-  } else {
-    if (s.shortcut === 'icloud') {
-      setCta(s.shortcutUrl);
-      note.textContent = freeText;
-    } else {
-      // bez odkazu z iCloudu se stáhne soubor se zkratkou
-      setCta('/codepsat.shortcut');
-      note.textContent = `${freeText} Stáhne se soubor se zkratkou.`;
-      $('step-1').textContent = 'Klepni na tlačítko nahoře a stáhni soubor. Pak ho otevři (v Safari klepni na ikonu stahování u adresy) a dej Přidat zkratku.';
-    }
-    if (!inApp) startDock();
-  }
-
+  if (free) $('cta-note').textContent = `${free}\u00a0${odpovedi(free)} zdarma. Bez registrace.`;
   if (!s?.billing) return;
   for (const el of document.querySelectorAll('[data-billing]')) el.hidden = false;
   const plan = await json('api/plan');
-  const first = free === 1 ? 'První odpověď' : `${free < 5 ? 'První' : 'Prvních'} ${free}\u00a0${odpovedi(free)}`;
-  $('price-free').textContent = `${first}, bez registrace a bez karty.`;
+  $('price-free').textContent = `${free === 1 ? 'První odpověď' : `${free < 5 ? 'První' : 'Prvních'} ${free}\u00a0${odpovedi(free)}`}, bez registrace a bez karty.`;
   if (plan?.available) {
     const [amount, ...every] = plan.label.split(' '); // „10 Kč měsíčně“: uvnitř částky je pevná mezera
     $('price-big').textContent = amount;
@@ -100,6 +266,4 @@ $('moods').addEventListener('click', (e) => {
 })();
 
 // Dřívější verze webu byla appka, která se ukládala do prohlížeče. Tady ji odhlásíme, ať neukazuje staré stránky.
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then((list) => list.forEach((r) => r.unregister())).catch(() => {});
-}
+navigator.serviceWorker?.getRegistrations().then((list) => list.forEach((r) => r.unregister())).catch(() => {});

@@ -12,6 +12,7 @@
 <link rel="icon" href="icons/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="site.css">
+<link rel="modulepreload" href="chromik.js">
 <script src="ucet.js" type="module"></script>
 </head>
 <body>
@@ -28,7 +29,7 @@
   <section class="pay" aria-live="polite">
     <p class="banner" id="banner" hidden></p>
       <!-- výraz Chromíka podle stavu, kreslí ho ucet.js -->
-      <img class="mood" id="mood" src="img/premysli.webp" width="320" height="320" alt="">
+      <span class="mood chromik" id="mood" aria-hidden="true"><img src="img/premysli.webp" width="320" height="320" alt=""></span>
     <h1 id="acc-h">Nastavení</h1>
     <p class="lead" id="acc-lead">Načítám…</p>
 
@@ -89,6 +90,7 @@
   </section>
 
   <p class="under again" id="again" hidden>Sem se vrátíš kdykoli: podrž tlačítko mimo chat, třeba na ploše.</p>
+  <a class="btn" id="to-shot" href="/napsat" hidden>Nahrát další screenshot</a>
 
   <!-- bez odkazu ze zkratky -->
   <section class="steps" id="login" hidden>
@@ -98,7 +100,7 @@
         <li class="row"><span class="num-ico" aria-hidden="true">3</span><span><b>Podrž akční tlačítko</b><small>Zkratka pozná, že nejde o&nbsp;chat, a&nbsp;otevře ti nastavení.</small></span></li>
       </ol>
     <p class="hint" id="email-login" hidden>Platíš předplatné a&nbsp;iPhone nemáš po ruce? <a id="email-link" href="#">Spravovat předplatné přes e‑mail</a></p>
-    <a class="btn" href="/">Ještě zkratku nemám</a>
+    <a class="btn" href="/navod">Ještě zkratku nemám</a>
   </section>
   </div>
 </main>

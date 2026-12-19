@@ -95,12 +95,13 @@ Zkratka je hotová a podepsaná (`public/codepsat.shortcut`) a míří na `rizza
 
 **Máš už v iPhonu starší zkratku?** Nejdřív ji v appce Zkratky smaž, pak přidej novou a v bodě 2 ji znovu vyber. O nic nepřijdeš: předplatné i počty odpovědí patří k souboru `codepsat.txt` ve složce Zkratky, ten nech být. Učení se zapne až s novou zkratkou (verze 3).
 
-1. V iPhonu otevři v **Safari** `https://rizzai-production.up.railway.app` a klepni na **Přidat zkratku do iPhonu**.
+1. V iPhonu otevři v **Safari** `https://rizzai-production.up.railway.app` a klepni na **Přidat do iPhonu**. Otevře se průvodce (`/navod`), který tě provede třemi kroky. Na počítači ukáže QR kód, ten stačí naskenovat iPhonem.
    - S odkazem iCloudu (`SHORTCUT_ICLOUD_URL`) se rovnou otevřou Zkratky, tam dej **Přidat zkratku**.
    - Bez něj se stáhne soubor. Klepni na šipku stahování v adresním řádku Safari, otevři `codepsat.shortcut` a dej **Přidat zkratku**.
    - Jde to i přes AirDrop: soubor `public/codepsat.shortcut` pošli do iPhonu a otevři ho v aplikaci **Soubory**.
 2. **Nastavení → Akční tlačítko** → přejeď na **Zkratka** → vyber **codepsat**.
    Bez akčního tlačítka (starší než iPhone 15 Pro): **Nastavení → Zpřístupnění → Dotyk → Klepnutí na zadní stranu → Poklepání** → codepsat.
+3. V posledním kroku průvodce je zkušební chat. Podrž na něm tlačítko a odpověď vlož do pole. Spotřebuje to jednu odpověď zdarma.
 
 Když zkratku později vyrobíš znovu (`python3 tools/zkratka.py`, uloží ji do `public/`), je potřeba ji pushnout a v iPhonu přidat znovu.
 
@@ -120,7 +121,8 @@ Když zkratku později vyrobíš znovu (`python3 tools/zkratka.py`, uloží ji d
    - Vrátí tě to do nastavení. Po pár vteřinách tam má být „Hotovo, předplatné máš“ a datum obnovení.
 6. Vrať se do chatu a podrž tlačítko. Má přijít **„Zkopírováno, stačí vložit“**, už bez počítání.
 7. Učení: po pár odpovědích v různých chatech otevři nastavení. Dole má být počet uložených chatů a po pár chatech i věta, jak píšeš. Zkus učení vypnout: všechno uložené se má smazat.
-8. Zrušení: v nastavení **Spravovat předplatné** → ve Stripu **Zrušit předplatné**. Nastavení pak ukáže „Předplatné do …“ a že se už neobnoví. Odpovědi jdou do konce zaplaceného období.
+8. Android a počítač: otevři `https://rizzai-production.up.railway.app/napsat`, nahraj screenshot chatu a odpověď zkopíruj. Má vlastních 5 odpovědí zdarma a vlastní nastavení, protože patří k prohlížeči, ne ke zkratce v iPhonu.
+9. Zrušení: v nastavení **Spravovat předplatné** → ve Stripu **Zrušit předplatné**. Nastavení pak ukáže „Předplatné do …“ a že se už neobnoví. Odpovědi jdou do konce zaplaceného období.
 
 Každá odpověď je v logu na Railway, třeba `odpověď ok 2300 ms, 95 kB, tokeny …, zdarma zbývá 3`. Pár vteřin po ní přijde řádek o učení, třeba `učení: uložený přepis (12 zpráv, kdo co napsal sedí)`. Obsah chatů v logu není nikdy.
 
@@ -156,5 +158,5 @@ Když přepis v `codepsat_chats` prohodí, kdo co napsal, pošli mi, z jaké app
 - Stripe naostro: živé klíče, skutečná cena, nový webhook a odkaz na portál bez `test_`. Proměnnou `CODEPSAT_FREE` smaž.
 - Vlastní doména: adresa je ve zkratce natvrdo, takže zkratku vyrob s doménou dřív, než ji sdílíš (`python3 tools/zkratka.py --url https://tvoje-domena`). Doménu pak uvidí i lidi v dotazu na povolení.
 - Odkaz pro ostatní: Zkratky → codepsat → **Sdílet → Kopírovat odkaz iCloudu** a vlož ho na Railway do `SHORTCUT_ICLOUD_URL`. Tlačítko na webu pak místo stažení souboru otevře rovnou Zkratky, je to pro lidi o pár kroků kratší.
-- Odkaz do storky: adresa webu (`https://rizzai-production.up.railway.app`, později vlastní doména). Instagram ho otevře ve svém prohlížeči, odkud zkratka přidat nejde. Web to pozná a ukáže, jak stránku otevřít v Safari.
+- Odkaz do storky: adresa webu (`https://rizzai-production.up.railway.app`, později vlastní doména). Instagram ho otevře ve svém prohlížeči, odkud zkratka přidat nejde. Web to pozná, zkusí otevřít Safari sám, a když to nevyjde, ukáže jak na to.
 - Obchodní podmínky a zásady ochrany osobních údajů: prodáváte předplatné, snímky cizích chatů jdou do Claude API a jejich text se ukládá.

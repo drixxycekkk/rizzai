@@ -1,6 +1,8 @@
 // Stránka nastavení. Otevírá ji zkratka (když dojdou odpovědi zdarma, nebo když člověk podrží tlačítko mimo chat)
 // s lístkem v adrese: /ucet#t=…  Lístek si stránka zapamatuje, takže nastavení jde příště otevřít i z úvodu.
 // Po platbě se Stripe vrátí na /ucet?hotovo=1#t=…
+// Kdo používá stránku /napsat místo zkratky, dostane lístek podle čísla uloženého v prohlížeči.
+import { chromik } from './chromik.js';
 const $ = (id) => document.getElementById(id);
 const KEY = 'codepsat_t';
 const query = new URLSearchParams(location.search);
@@ -15,13 +17,25 @@ const date = (iso) => new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 
 const nbsp = (s) => s.replace(/(^|\s)(\S) /g, '$1$2\u00a0').replace(/(\d\.?) (?=\S)/g, '$1\u00a0');
 
 // Výrazy Chromíka: klid, smich, sok, premysli (obrázky v img/).
-const face = (id, name) => { const src = `img/${name}.webp`; if ($(id).getAttribute('src') !== src) $(id).src = src; };
+const live = chromik($('mood'), { start: 'premysli' });
+const face = (id, name) => {
+  if (id === 'mood') { live.mood(name); return; }
+  const src = `img/${name}.webp`;
+  if ($(id).getAttribute('src') !== src) $(id).src = src;
+};
+addEventListener('pointermove', (e) => live.lookAt(e.clientX, e.clientY, 1400), { passive: true });
 
 let token = new URLSearchParams(location.hash.slice(1)).get('t');
 try {
   if (token) localStorage.setItem(KEY, token);
   else token = localStorage.getItem(KEY);
 } catch { /* soukromé okno: lístek jen z adresy */ }
+let web = null; // číslo stránky /napsat v tomhle prohlížeči
+try { web = localStorage.getItem('codepsat_web'); } catch { /* soukromé okno */ }
+const viaWeb = query.get('z') === 'web' || (!token && Boolean(web));
+if (!token && web) {
+  try { token = (await (await fetch('api/link', { method: 'POST', headers: { 'X-Codepsat-Id': web } })).json()).t || null; } catch { /* bez připojení */ }
+}
 // lístek z adresy schováme, ať nezůstane na snímku obrazovky ani v historii sdílení
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 
@@ -57,7 +71,7 @@ function forget() {
 
 async function showLogin(h = 'Nastavení', lead = 'Otevřeš ho z iPhonu, kde máš zkratku:', mood = 'klid') {
   head(h, lead, mood);
-  for (const id of ['state', 'plan', 'tone', 'learn', 'again']) $(id).hidden = true;
+  for (const id of ['state', 'plan', 'tone', 'learn', 'again', 'to-shot']) $(id).hidden = true;
   $('login').hidden = false;
   try {
     const plan = await (await fetch('api/plan', { cache: 'no-store' })).json();
@@ -83,13 +97,14 @@ function go(label, note, action) {
 function render(a) {
   account = a;
   $('login').hidden = true;
-  $('again').hidden = false;
+  $('again').hidden = viaWeb;
+  $('to-shot').hidden = !viaWeb;
   const over = !a.plus && a.freeLeft === 0;
   const due = a.plus && a.status === 'past_due';
   const ended = over && ['canceled', 'unpaid', 'incomplete_expired'].includes(a.status);
 
   if (ended) head('Předplatné skončilo', 'Obnovit ho můžeš tady, stačí pár klepnutí.', 'sok');
-  else if (over) head('Odpovědi zdarma došly', 'S předplatným ti tlačítko odepíše pokaždé, když ho podržíš.', 'sok');
+  else if (over) head('Odpovědi zdarma došly', viaWeb ? 'S předplatným ti odepíšu na každý screenshot.' : 'S předplatným ti tlačítko odepíše pokaždé, když ho podržíš.', 'sok');
   else head('Nastavení', '', due ? 'sok' : 'klid');
 
   // Nahoře je místo nadpisu rovnou stav, velký jako zůstatek na účtu.
@@ -254,7 +269,7 @@ if (!token) {
   // webhook ze Stripu může přijít o pár vteřin později než návrat z platby
   if (done && a && !a.plus) {
     head('Ještě chvilku', 'Platba prošla, předplatné se zapíná…', 'premysli');
-    for (const id of ['state', 'plan', 'tone', 'learn', 'again']) $(id).hidden = true; // ať nikdo neplatí podruhé
+    for (const id of ['state', 'plan', 'tone', 'learn', 'again', 'to-shot']) $(id).hidden = true; // ať nikdo neplatí podruhé
     let on = false;
     for (let i = 0; i < 15 && !on; i++) {
       await new Promise((r) => setTimeout(r, 2000));
@@ -275,5 +290,5 @@ if (!token) {
 }
 
 function paid() {
-  head('Hotovo, předplatné máš', 'Vrať se do chatu a podrž tlačítko.', 'smich');
+  head('Hotovo, předplatné máš', viaWeb ? 'Nahraj další screenshot.' : 'Vrať se do chatu a podrž tlačítko.', 'smich');
 }

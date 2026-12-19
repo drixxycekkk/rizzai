@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>codepsat: nahraj screenshot chatu</title>
+<meta name="description" content="Nahraj screenshot chatu a codepsat napíše odpověď tak, jak píšeš ty. Na Androidu i na počítači.">
+<meta property="og:title" content="codepsat: nahraj screenshot chatu">
+<meta property="og:description" content="Odpověď do chatu napsaná tvým stylem. Na Androidu i na počítači.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="%APP_URL%/napsat">
+<meta property="og:image" content="%APP_URL%/icons/nahled.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1552BD">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="icons/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="site.css">
+<link rel="modulepreload" href="chromik.js">
+<script src="napsat.js" type="module"></script>
+</head>
+<body>
+<main class="tool">
+  <div class="top">
+    <picture class="sky" aria-hidden="true"><source media="(min-width: 700px)" srcset="img/nebe-d.webp"><img src="img/nebe-m.webp" width="1170" height="1950" alt=""></picture>
+    <picture class="front" aria-hidden="true"><source media="(min-width: 700px)" srcset="img/mrak-d.webp"><img src="img/mrak-m.webp" width="1170" height="840" alt=""></picture>
+    <div class="in">
+      <header class="brand">
+        <a class="brand-link" href="/"><img src="img/klid.webp" width="320" height="320" alt=""><span class="word">codepsat</span></a>
+        <a class="top-link" id="settings" href="/nastaveni">Nastavení</a>
+      </header>
+    </div>
+    <div class="in desk" id="desk">
+      <span class="chromik" id="face" aria-hidden="true"><img src="img/klid.webp" width="320" height="320" alt=""></span>
+      <h1 id="head" tabindex="-1">Nahraj screenshot chatu</h1>
+      <p class="lead" id="lead">Odpověď napíšu tak, jak píšeš ty.</p>
+      <figure class="view" id="view" hidden><img id="pic" alt="Tvůj screenshot"><i id="beam"></i></figure>
+      <div class="upload result" id="result" hidden>
+        <p class="say me" id="reply"></p>
+        <button class="cta" id="copy" type="button">Zkopírovat</button>
+        <div class="two">
+          <button class="btn" id="more" type="button">Jiný nápad</button>
+          <button class="btn" id="next" type="button">Další chat</button>
+        </div>
+        <p class="cta-note" id="left"></p>
+      </div>
+      <div class="upload" id="paybox" hidden>
+        <a class="cta" id="pay" href="/nastaveni">Pokračovat s&nbsp;předplatným</a>
+        <p class="cta-note" id="pay-note"></p>
+      </div>
+      <div class="upload" id="upload">
+        <label class="drop">
+          <input class="sr-only" id="file" type="file" accept="image/*">
+          <span class="cta" id="drop-label">Vybrat screenshot</span>
+          <small id="drop-tip" hidden>nebo ho sem přetáhni či vlož klávesami <span id="keys">Ctrl&nbsp;+&nbsp;V</span></small>
+        </label>
+        <!-- Text chatů z téhle stránky se ukládá stejně jako ze zkratky. Musí to být napsané tady u tlačítka (viz LEARN_SINCE v server.mjs). -->
+        <p class="cta-note" id="store" hidden>Aby psal jako ty, ukládá si codepsat text chatů bez jmen. Snímky ne. Vypneš to v&nbsp;nastavení.</p>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>
