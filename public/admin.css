@@ -18,7 +18,6 @@
 .login .bad { margin-top: 10px; color: var(--danger); font-size: 15px; font-weight: 500; }
 
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; }
-.head h1 { font-size: 44px; }
 .since { margin: 10px 0 0; color: var(--fg-2); font-size: 15px; text-wrap: pretty; }
 .seg { display: inline-flex; padding: 4px; border-radius: 16px; background: #E1E4EA; }
 .seg button { min-height: 38px; padding: 0 15px; border: 0; border-radius: 12px; background: none; color: #43464D; font: 600 15px/1 var(--font); cursor: pointer; white-space: nowrap; }
@@ -72,11 +71,52 @@
 @media (max-width: 480px) { .box .seg { width: 100%; } .box .seg button { flex: 1 1 auto; padding: 0 8px; font-size: 14px; } }
 @media (min-width: 920px) {
   .admin main, .bar { padding-left: 40px; padding-right: 40px; }
-  .head h1 { font-size: 60px; }
   .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .tiles div { min-height: 176px; padding: 22px 24px; }
   .tiles .big { font-size: 52px; }
   .box { padding: 30px; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .chart svg, .empty { height: 280px; }
+}
+
+/* ---------- záložky ---------- */
+.tabs { display: flex; gap: 24px; margin-top: 14px; }
+.tabs button { min-height: 52px; padding: 0; border: 0; background: none; color: #7A7E87; font: 600 44px/1.1 var(--font-d); letter-spacing: -0.035em; cursor: pointer; }
+.tabs button[aria-pressed='true'] { color: var(--fg); }
+
+/* ---------- data ---------- */
+.find { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 22px; }
+.find input, .find select { width: 100%; min-width: 0; height: 48px; padding: 0 14px; border: 0; border-radius: 16px; background-color: #fff; color: var(--fg); font: 500 16px/1 var(--font); }
+.find select { padding-right: 34px; appearance: none; -webkit-appearance: none; text-overflow: ellipsis; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2343464D' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; }
+.find :focus-visible { outline: 3px solid var(--blue); outline-offset: 1px; }
+.find input { grid-column: 1 / -1; }
+.find select:last-child { grid-column: 1 / -1; }
+.d-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; margin-top: 20px; font-size: 16px; }
+.d-bar p { margin: 0; }
+#d-found { font-weight: 600; }
+.get { color: var(--fg-2); }
+.get a { color: #14509F; font-weight: 600; text-underline-offset: 3px; }
+.talks { display: grid; gap: 12px; margin: 14px 0 0; padding: 0; list-style: none; }
+.talks > li { padding: 20px; border-radius: var(--r); background: var(--card); }
+.talks .meta { display: flex; justify-content: space-between; gap: 16px; margin: 0 0 16px; font-size: 15px; font-weight: 600; }
+.talks .meta span { color: var(--fg-2); font-weight: 500; }
+.talks .meta button { flex: none; align-self: flex-start; padding: 12px; margin: -12px; border: 0; background: none; color: var(--fg-2); font: 500 15px/1.3 var(--font); cursor: pointer; }
+.talks .meta button:hover, .talks .meta .sure { color: var(--danger); }
+.lines { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.lines p { max-width: 82%; margin: 0; padding: 9px 14px; border-radius: 18px; background: var(--soft); font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; white-space: pre-line; }
+.lines .me { align-self: flex-end; background: #0B0C0E; color: #fff; }
+.result { display: grid; gap: 14px; margin: 20px 0 0; padding-top: 18px; border-top: 1px solid var(--soft); }
+.result dt { color: var(--fg-2); font-size: 14px; font-weight: 500; }
+.result dd { margin: 3px 0 0; font-size: 16px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; white-space: pre-line; }
+.result .ours { color: #14509F; }
+.talks .none { padding: 48px 20px; color: var(--fg-2); text-align: center; text-wrap: balance; }
+.more { display: block; margin: 20px auto 0; background: #0B0C0E; color: #fff; }
+@media (min-width: 920px) {
+  .tabs button { min-height: 72px; font-size: 60px; }
+  .tabs { gap: 34px; }
+  .find { grid-template-columns: 2fr 1fr 1fr 1fr; }
+  .find input, .find select:last-child { grid-column: auto; }
+  .talks > li { padding: 26px 30px; }
+  .talks .body { display: grid; grid-template-columns: 1.35fr 1fr; gap: 44px; }
+  .result { align-content: start; margin: 0; padding: 0 0 0 44px; border: 0; border-left: 1px solid var(--soft); }
 }

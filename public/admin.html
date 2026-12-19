@@ -36,8 +36,28 @@
   </section>
 
   <div id="board" hidden>
+    <nav class="tabs" id="tabs" aria-label="Přehled"><button type="button" data-tab="data">Data</button><button type="button" data-tab="cisla">Čísla</button></nav>
+
+    <!-- nasbírané konverzace -->
+    <section id="data" aria-label="Data" hidden>
+      <p class="since" id="d-sum"></p>
+      <form class="find" id="find" role="search">
+        <input id="f-q" type="search" placeholder="Hledat v textu" aria-label="Hledat v textu" autocomplete="off" maxlength="80">
+        <select id="f-whom" aria-label="Komu píšou"><option value="">Komu: všichni</option></select>
+        <select id="f-outcome" aria-label="Co se stalo s návrhem"><option value="">Návrh: všechny</option></select>
+        <select id="f-app" aria-label="Appka"><option value="">Appka: všechny</option></select>
+      </form>
+      <div class="d-bar">
+        <p id="d-found" aria-live="polite"></p>
+        <p class="get">Stáhnout <a id="get-csv" href="/api/admin/data.csv" download>tabulku pro Excel</a> nebo <a id="get-jsonl" href="/api/admin/data.jsonl" download>soubor pro AI</a></p>
+      </div>
+      <ol class="talks" id="talks"></ol>
+      <button class="cta more" id="more" type="button" hidden>Načíst další</button>
+      <p class="note-s">Text bez jmen, telefonů, e‑mailů a&nbsp;odkazů. Maže je umělá inteligence, takže občas něco unikne: takovou konverzaci smaž. E‑maily, citlivé chaty a&nbsp;zkoušky na webu se neukládají. Kdo učení vypne, tomu zmizí i&nbsp;odsud. Po roce se text smaže sám.</p>
+    </section>
+
+    <section id="cisla" aria-label="Čísla" hidden>
     <div class="head">
-      <h1>Přehled</h1>
       <div class="seg" id="range" role="group" aria-label="Období">
         <button type="button" data-days="7">7 dní</button><button type="button" data-days="30">30 dní</button><button type="button" data-days="90">90 dní</button>
       </div>
@@ -67,7 +87,7 @@
       <section class="box" aria-labelledby="whom-h">
         <h2 id="whom-h">Komu odepisují</h2>
         <ol class="bars" id="whom"></ol>
-        <p class="note-s">Určuje to umělá inteligence ze snímku. Ukládá se jen počet, ne kdo a&nbsp;co píše.</p>
+        <p class="note-s">Určuje to umělá inteligence ze snímku. Počítají se všechny odpovědi, i&nbsp;ty, které se do dat neukládají.</p>
       </section>
     </div>
 
@@ -83,6 +103,7 @@
         <details class="table" id="errors" hidden><summary>Poslední chyby</summary><ul id="errs"></ul></details>
       </section>
     </div>
+    </section>
   </div>
 </main>
 </body>

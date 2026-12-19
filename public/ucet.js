@@ -206,7 +206,7 @@ function renderTones(a) {
 }
 
 /** Učení. l = null, když ho server ještě neumí (starší databáze). */
-const LEARN_ON = 'Ukládá se text chatu bez jmen, telefonů a odkazů, snímky nikdy. Chaty o zdraví, sexu nebo penězích se vynechávají. Uložený text se po roce smaže sám.';
+const LEARN_ON = 'Ukládá se text chatu bez jmen, telefonů a odkazů, snímky nikdy. Chaty o zdraví, sexu nebo penězích se vynechávají. Texty čteme i my, abychom codepsat zlepšovali. Uložený text se po roce smaže sám.';
 const LEARN_OFF = 'Teď se neukládá nic. Když učení zapneš, uloží se text chatů bez jmen, telefonů a odkazů. Snímky nikdy.';
 function renderLearn(l) {
   $('learn').hidden = !l;

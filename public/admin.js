@@ -6,6 +6,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const day = (d, long) => new Date(`${d}T12:00:00`).toLocaleDateString('cs-CZ', long ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'numeric' }).replace(/\. /g, '.\u00a0');
 const lidi = (n) => (n === 1 ? 'člověk' : n >= 2 && n <= 4 ? 'lidé' : 'lidí');
 
+let tab = 'data';
 let data = null;
 let days = 30;
 let key = 'odpovedi';
@@ -13,26 +14,103 @@ let key = 'odpovedi';
 const STOPS = {
   missing: ['Přehled ještě nemá heslo', 'Stačí ho jednou nastavit.', ['Otevři Railway a v projektu záložku Variables.', 'Přidej proměnnou CODEPSAT_ADMIN_PASSWORD a vymysli si heslo aspoň o 12 znacích.', 'Ulož to a počkej asi minutu, než se web znovu spustí.']],
   short: ['Heslo je moc krátké', 'Přehled se zapne, až bude mít aspoň 12 znaků.', ['Otevři Railway a v projektu záložku Variables.', 'Uprav CODEPSAT_ADMIN_PASSWORD na delší heslo a ulož ho.']],
-  schema: ['Databáze ještě neumí čísla', 'Chybí jí nová tabulka. Nic se tím nesmaže a trvá to minutu.', ['Otevři Supabase a v něm SQL Editor.', 'Vlož celý soubor supabase/schema.sql a dej Run.']],
+  schema: ['Databáze potřebuje aktualizaci', 'Chybí jí poslední verze. Nic se tím nesmaže a trvá to minutu.', ['Otevři Supabase a v něm SQL Editor.', 'Vlož celý soubor supabase/schema.sql a dej Run.']],
   storage: ['Databáze neodpovídá', 'Zkus to za chvilku znovu. Když to nepomůže, podívej se do Supabase, jestli projekt běží.', []],
   offline: ['Nejde se připojit', 'Zkontroluj internet a zkus to znovu.', []],
 };
 
 function show(id) { for (const x of ['login', 'stop', 'board']) $(x).hidden = x !== id; $('out').hidden = id !== 'board'; }
 
-async function load() {
-  $('board').classList.add('busy');
-  let res = null;
-  let body = null;
-  try { res = await fetch(`api/admin?days=${days}`, { cache: 'no-store' }); body = await res.json(); } catch { /* bez připojení */ }
-  $('board').classList.remove('busy');
-  if (res?.ok) { data = body; draw(); show('board'); return; }
-  if (body?.code === 'login') { show('login'); $('pass').focus(); return; }
-  const [h, p, steps] = STOPS[body?.code] || STOPS.offline;
+/** Otevře záložku a načte, co na ní je. */
+function load() {
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
+  return tab === 'data' ? talks() : numbers();
+}
+/** Přihlášení chybí nebo něco nejde: ukáže, co s tím. */
+function trouble(code) {
+  if (code === 'login') { show('login'); $('pass').focus(); return; }
+  const [h, p, steps] = STOPS[code] || STOPS.offline;
   $('stop-h').textContent = h;
   $('stop-p').textContent = p;
   $('stop-steps').replaceChildren(...steps.map((s) => el('li', '', s)));
   show('stop');
+}
+function reveal() { show('board'); $('data').hidden = tab !== 'data'; $('cisla').hidden = tab !== 'cisla'; }
+
+// ---------- data ----------
+let asked = 0;
+let next = null;
+const when = (t) => new Date(t).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(/\. /g, '.\u00a0');
+const filters = () => { const q = new URLSearchParams(); for (const k of ['q', 'whom', 'outcome', 'app']) { const v = $(`f-${k}`).value.trim(); if (v) q.set(k, v); } return q; };
+const fill = (id, list) => { const s = $(id); for (const x of list) if (![...s.options].some((o) => o.value === x.id)) s.add(new Option(x.label, x.id)); };
+const plural = (n, one, few, many) => `${num(n)} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
+
+function talk(r) {
+  const li = el('li');
+  const meta = el('div', 'meta');
+  const head = el('div', '', `${r.whom}${r.app ? ` · ${r.app}` : ''} `);
+  head.append(el('span', '', when(r.at)));
+  const del = el('button', '', 'Smazat');
+  del.type = 'button';
+  del.addEventListener('click', async () => {
+    if (!del.classList.contains('sure')) { del.classList.add('sure'); del.textContent = 'Opravdu smazat?'; setTimeout(() => { del.classList.remove('sure'); del.textContent = 'Smazat'; }, 4000); return; }
+    del.disabled = true;
+    const ok = await fetch(`/api/admin/data/${r.id}`, { method: 'DELETE' }).then((x) => x.ok, () => false);
+    if (ok) li.remove(); else { del.disabled = false; del.textContent = 'Nešlo to, zkus znovu'; }
+  });
+  meta.append(head, del);
+  const body = el('div', 'body');
+  const lines = el('div', 'lines');
+  for (const m of r.messages) { const p = el('p', m.from); p.append(el('span', 'sr-only', m.from === 'me' ? 'Uživatel: ' : 'Protějšek: '), m.text); lines.append(p); }
+  const dl = el('dl', 'result');
+  const row = (t, d, cls = '') => { const x = el('div'); x.append(el('dt', '', t), el('dd', cls, d)); dl.append(x); };
+  row('codepsat navrhl', r.reply || '–', 'ours');
+  if (r.outcome === 'sent') row('Uživatel poslal', 'Přesně tohle');
+  else if (r.sent) row(r.outcome === 'edited' ? 'Uživatel si to upravil' : 'Uživatel napsal něco jiného', r.sent);
+  else row('Uživatel poslal', 'Zatím nevíme. Pozná se to z dalšího podržení ve stejném chatu.');
+  body.append(lines, dl);
+  li.append(meta, body);
+  return li;
+}
+
+async function talks(more) {
+  const mine = ++asked; // rychlé psaní do hledání: platí jen poslední odpověď
+  const q = filters();
+  $('get-csv').href = `/api/admin/data.csv?${q}`;
+  $('get-jsonl').href = `/api/admin/data.jsonl?${q}`;
+  if (more) q.set('before', next);
+  $('board').classList.add('busy');
+  let res = null;
+  let d = null;
+  try { res = await fetch(`/api/admin/data?${q}`, { cache: 'no-store' }); d = await res.json(); } catch { /* bez připojení */ }
+  if (mine !== asked || tab !== 'data') return;
+  $('board').classList.remove('busy');
+  if (!res?.ok) { trouble(d?.code); return; }
+  fill('f-whom', d.whom); fill('f-outcome', d.outcomes); fill('f-app', d.apps);
+  $('d-sum').textContent = d.total ? `Uložených konverzací: ${num(d.total)} od ${plural(d.people, 'člověka', 'lidí', 'lidí')}. První je z ${day(d.since.slice(0, 10))}` : 'Zatím tu nic není. První konverzace přibude, jakmile někdo se zkratkou odepíše na chat.';
+  $('d-found').textContent = [...filters()].length ? `Nalezeno: ${num(d.found)}` : 'Od nejnovější';
+  next = d.next;
+  $('more').hidden = !next;
+  const list = d.rows.map(talk);
+  if (more) { $('talks').append(...list); list[0]?.scrollIntoView({ block: 'nearest' }); } else $('talks').replaceChildren(...(list.length ? list : [el('li', 'none', d.total ? 'Tomuhle výběru nic neodpovídá.' : 'Žádné konverzace')]));
+  reveal();
+}
+let typing = 0;
+$('find').addEventListener('input', (e) => { clearTimeout(typing); typing = setTimeout(() => talks(), e.target.id === 'f-q' ? 350 : 0); });
+$('find').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(typing); talks(); });
+$('more').addEventListener('click', () => talks(true));
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.tab !== tab) { tab = b.dataset.tab; load(); } });
+
+// ---------- čísla ----------
+async function numbers() {
+  $('board').classList.add('busy');
+  let res = null;
+  let body = null;
+  try { res = await fetch(`api/admin?days=${days}`, { cache: 'no-store' }); body = await res.json(); } catch { /* bez připojení */ }
+  if (tab !== 'cisla') return;
+  $('board').classList.remove('busy');
+  if (res?.ok) { data = body; reveal(); draw(); return; }
+  trouble(body?.code);
 }
 
 function tile(label, big, sub, main) {
@@ -160,5 +238,5 @@ $('login').addEventListener('submit', async (e) => {
   $('login-bad').hidden = false;
   $('pass').select();
 });
-$('out').addEventListener('click', async () => { await fetch('api/admin/logout', { method: 'POST' }).catch(() => {}); data = null; show('login'); });
+$('out').addEventListener('click', async () => { $('talks').replaceChildren(); await fetch('api/admin/logout', { method: 'POST' }).catch(() => {}); data = null; show('login'); });
 load();

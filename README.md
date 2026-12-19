@@ -200,6 +200,7 @@ NAVOD.md            jak to nasadit a otestovat na iPhonu
 - **Zapnutí:** nastavit `CODEPSAT_ADMIN_PASSWORD` a spustit poslední `supabase/schema.sql`. Změna hesla všechny odhlásí.
 - **Přihlášení** (`lib/admin.mjs`): podepsaná cookie na týden, 8 špatných pokusů z jedné adresy za čtvrt hodiny.
 - **Čísla** (`lib/stats.mjs`): počítá se jen kolikrát se co za den stalo, do tabulky `codepsat_dny` se přičítá každých 20 sekund. Žádné texty ani IP adresy. Návštěvy a odpovědi po dnech jsou až od nasazení přehledu, lidé a předplatné z tabulky `codepsat_phones`.
+- **Data** (`lib/data.mjs`): uložené konverzace s návrhem a tím, co člověk opravdu poslal. Hledání, filtry, mazání po jedné a stažení (`/api/admin/data.csv`, `/api/admin/data.jsonl`). Místo otisku zkratky je v souborech krátká značka člověka. I bez jmen to jsou osobní údaje, stažené soubory nikam neposílat. Na webu je u tlačítek napsané, že texty čteme.
 - Cena umělé inteligence je odhad z počtu tokenů a ceníku v `lib/stats.mjs`. Platný účet je v Claude Console.
 
 ## Pozvánky, ukázky a verze zkratky

@@ -49,6 +49,7 @@ create table if not exists public.codepsat_chats (
   model text,
   prompt text                             -- verze zadání (lib/prompt.mjs)
 );
+alter table public.codepsat_chats add column if not exists whom text; -- komu se píše (kamarad, rande, prace, obchod…), pozná to AI
 create index if not exists codepsat_chats_phone on public.codepsat_chats (phone, created_at desc);
 create index if not exists codepsat_chats_created on public.codepsat_chats (created_at);
 alter table public.codepsat_chats enable row level security;
@@ -236,6 +237,34 @@ revoke execute on function public.codepsat_count(date, jsonb) from public, anon,
 revoke execute on function public.codepsat_souhrn(integer, integer) from public, anon, authenticated;
 grant execute on function public.codepsat_count(date, jsonb) to service_role;
 grant execute on function public.codepsat_souhrn(integer, integer) to service_role;
+
+-- Data na /admin: uložené konverzace od nejnovější, s hledáním a filtry. p_before = číslo řádku, od kterého pokračovat.
+create or replace function public.codepsat_data(p_filter jsonb, p_before bigint, p_limit integer)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with vyber as (
+    select c.* from public.codepsat_chats c
+     where (p_filter->>'whom' is null or coalesce(c.whom, 'nejasne') = p_filter->>'whom')
+       and (p_filter->>'outcome' is null or coalesce(c.outcome, 'nevime') = p_filter->>'outcome')
+       and (p_filter->>'app' is null or c.app = p_filter->>'app')
+       and (p_filter->>'q' is null or strpos(lower(concat_ws(E'\n', c.chat, c.reply, c.sent)), lower(p_filter->>'q')) > 0)
+  )
+  select jsonb_build_object(
+    'celkem', (select count(*) from public.codepsat_chats),
+    'lidi', (select count(distinct phone) from public.codepsat_chats),
+    'od', (select min(created_at) from public.codepsat_chats),
+    'nalezeno', (select count(*) from vyber),
+    'appky', (select coalesce(jsonb_agg(distinct app) filter (where app is not null), '[]') from public.codepsat_chats),
+    'radky', (select coalesce(jsonb_agg(to_jsonb(r) order by r.id desc), '[]')
+                from (select * from vyber where p_before is null or id < p_before order by id desc limit least(p_limit, 500)) r)
+  );
+$$;
+revoke execute on function public.codepsat_data(jsonb, bigint, integer) from public, anon, authenticated;
+grant execute on function public.codepsat_data(jsonb, bigint, integer) to service_role;
 
 -- ať nové sloupce a tabulku hned vidí i API, přes které sem server chodí
 notify pgrst, 'reload schema';

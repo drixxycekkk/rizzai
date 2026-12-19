@@ -17,6 +17,7 @@ const { imageFrom, imageType } = await import('./lib/image.mjs');
 const { newPhoneId, validPhoneId, phoneKey, createTokens } = await import('./lib/ids.mjs');
 const { createStats } = await import('./lib/stats.mjs');
 const { createAdmin } = await import('./lib/admin.mjs');
+const { createData } = await import('./lib/data.mjs');
 const { createPhones } = await import('./lib/phones.mjs');
 const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
@@ -67,6 +68,7 @@ const phones = await createPhones({ dataDir: clean(process.env.CODEPSAT_DATA_DIR
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' });
 const stats = createStats({ phones, log, today }); // čísla pro /admin
 const admin = createAdmin({ password: clean(process.env.CODEPSAT_ADMIN_PASSWORD), secret: clean(process.env.CODEPSAT_SECRET) });
+const data = createData({ phones, secret: clean(process.env.CODEPSAT_SECRET) }); // konverzace pro /admin
 const ai = await createAI({ onUsage: stats.tokens });
 const billing = await createBilling({ phones });
 const tokens = createTokens(clean(process.env.CODEPSAT_SECRET));
@@ -366,7 +368,7 @@ async function reply(req, res) {
     shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now() });
     // přepis do textu a učení až teď, ať na ně nikdo nečeká
     // E-maily se neukládají vůbec: jsou v nich jména, firmy a podpisy a styl chatů by jen popletly.
-    if (plan.learn && !r.email) learning.observe({ phone, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone) });
+    if (plan.learn && !r.email) learning.observe({ phone, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone), whom: r.whom });
     return undefined;
   } catch (err) {
     await giveBack();
@@ -618,16 +620,41 @@ async function adminApi(req, res, url) {
     res.setHeader('Set-Cookie', admin.logout(https));
     return sendJSON(res, 200, { ok: true });
   }
+  if (!admin.ready) return sendJSON(res, 503, { code: admin.reason });
+  if (!admin.signedIn(req)) return sendJSON(res, 401, { code: 'login' });
+  const broken = (e) => {
+    log(`přehled: ${e.message}`);
+    if (res.headersSent) return res.destroy(); // rozestahovaný soubor: ať je poznat, že není celý
+    return sendJSON(res, 502, { code: /codepsat_(souhrn|data)/.test(e.message) ? 'schema' : 'storage' });
+  };
+  if (url.pathname === '/api/admin/data' && req.method === 'GET') {
+    try { return sendJSON(res, 200, await data.page(url.searchParams)); } catch (e) { return broken(e); }
+  }
+  const one = url.pathname.match(/^\/api\/admin\/data\/(\d{1,15})$/);
+  if (one && req.method === 'DELETE') {
+    try { await data.remove(Number(one[1])); return sendJSON(res, 200, { ok: true }); } catch (e) { return broken(e); }
+  }
+  const type = url.pathname.match(/^\/api\/admin\/data\.(csv|jsonl)$/)?.[1];
+  if (type && req.method === 'GET') {
+    try {
+      const file = data.file(type, url.searchParams);
+      const first = await file.next();
+      const second = first.done ? first : await file.next(); // chyba databáze se musí ukázat dřív, než se začne stahovat
+      res.writeHead(200, { 'Content-Type': type === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson; charset=utf-8', 'Content-Disposition': `attachment; filename="codepsat-data-${today()}.${type}"`, 'Cache-Control': 'no-store' });
+      for (const x of [first, second]) if (!x.done) res.write(x.value);
+      for await (const part of file) {
+        if (res.destroyed) return undefined;
+        if (!res.write(part)) await new Promise((ok) => { res.once('drain', ok); res.once('close', ok); });
+      }
+      log(`přehled: stažená data (${type})`);
+      return res.end();
+    } catch (e) { return broken(e); }
+  }
   if (url.pathname === '/api/admin' && req.method === 'GET') {
-    if (!admin.ready) return sendJSON(res, 503, { code: admin.reason });
-    if (!admin.signedIn(req)) return sendJSON(res, 401, { code: 'login' });
     const days = [7, 30, 90].includes(Number(url.searchParams.get('days'))) ? Number(url.searchParams.get('days')) : 30;
     try {
       return sendJSON(res, 200, await stats.overview({ days, free: FREE, model: ai.model, billing }));
-    } catch (e) {
-      log(`přehled: ${e.message}`);
-      return sendJSON(res, 502, { code: /codepsat_souhrn/.test(e.message) ? 'schema' : 'storage' });
-    }
+    } catch (e) { return broken(e); }
   }
   return sendJSON(res, 404, { code: 'not_found' });
 }
