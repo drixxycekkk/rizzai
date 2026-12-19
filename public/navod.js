@@ -17,7 +17,10 @@ function guess() {
   return 'zada';
 }
 
+const friend = document.cookie.match(/(?:^|; )codepsat_p=([a-z2-9]{8})/)?.[1] || null; // kód od kamaráda
+const update = new URLSearchParams(location.search).has('nova'); // přišel kvůli nové verzi zkratky
 const state = { step: 1, kind: null, ...memory() };
+if (update) state.step = 1;
 let face = null;
 
 function go(step, focus = true) {
@@ -65,8 +68,13 @@ $('paste').addEventListener('paste', (e) => {
 });
 
 // ---------- start ----------
+if (friend) $('qr').src = `/qr.svg?p=${friend}&k=navod`;
+if (update) {
+  document.querySelector('#krok-1 h1').textContent = 'Vyměň zkratku za novou';
+  $('update').hidden = false;
+}
 if (iphone) {
-  if (inApp) { $('inapp').hidden = false; $('file-how').hidden = true; $('get').textContent = 'Otevřít v Safari'; $('get').href = `x-safari-https://${location.host}/navod`; }
+  if (inApp) { $('inapp').hidden = false; $('file-how').hidden = true; $('get').textContent = 'Otevřít v Safari'; $('get').href = `x-safari-https://${location.host}/navod${friend ? `?p=${friend}` : ''}`; }
   go([1, 2, 3].includes(state.step) ? state.step : 1, false);
 } else {
   $('krok-1').hidden = true;

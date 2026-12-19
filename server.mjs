@@ -19,9 +19,11 @@ const { createPhones } = await import('./lib/phones.mjs');
 const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
 const { createLearning, newSince } = await import('./lib/learning.mjs');
+const { SCENES, sceneOf } = await import('./public/ukazky.js');
 const { tryText, readyReply } = await import('./lib/try.mjs');
 const { createAssets } = await import('./lib/assets.mjs');
 const { qrSvg } = await import('./lib/qr.mjs');
+const { createInvites, codeFrom, validCode } = await import('./lib/invites.mjs');
 
 const PORT = Number(process.env.PORT) || 4174;
 const PUBLIC = path.join(here, 'public');
@@ -50,6 +52,12 @@ const ACCOUNT_DAYS = 30;
 // Od které verze zkratky se text chatů ukládá (na /navod a /napsat to u tlačítka tak stojí). Starší zkratky to nemají, u nich se
 // neukládá nic.
 const LEARN_SINCE = 3;
+// Verze zkratky (VERSION v tools/zkratka.py). Skoro všechno řídí server, takže nová zkratka je potřeba jen výjimečně.
+// Když vyjde, zvedni LATEST: starší zkratky fungují dál a jednou denně v oznámení připomenou, že je nová.
+// Pod OLDEST zkratka místo odpovědi otevře průvodce s novou verzí. To jen když by stará opravdu přestala fungovat.
+const LATEST = num(process.env.CODEPSAT_SHORTCUT_LATEST, 3);
+const OLDEST = num(process.env.CODEPSAT_SHORTCUT_OLDEST, 0);
+const reminded = new Map(); // otisk zkratky → den poslední připomínky
 // Po kolika dnech se přepisy chatů samy smažou (0 = nikdy).
 const CHAT_DAYS = num(process.env.CODEPSAT_CHAT_DAYS, 365);
 
@@ -57,6 +65,7 @@ const ai = await createAI();
 const phones = await createPhones({ dataDir: clean(process.env.CODEPSAT_DATA_DIR) || path.join(here, 'data') });
 const billing = await createBilling({ phones });
 const tokens = createTokens(clean(process.env.CODEPSAT_SECRET));
+const invites = createInvites({ phones, billing, log });
 const learning = createLearning({ ai, phones, log, days: CHAT_DAYS });
 // odkaz na zkratku sdílenou z iCloudu (https://www.icloud.com/shortcuts/…)
 const SHORTCUT_URL = /^https:\/\/\S+$/.test(clean(process.env.SHORTCUT_ICLOUD_URL)) ? clean(process.env.SHORTCUT_ICLOUD_URL) : null;
@@ -66,6 +75,7 @@ const RAILWAY_URL = /^[a-z0-9.-]+$/i.test(clean(process.env.RAILWAY_PUBLIC_DOMAI
 // Za proxy (Railway) je skutečná adresa návštěvníka v hlavičkách, které proxy sama přepisuje.
 const BEHIND_PROXY = process.env.TRUST_PROXY === '1' || Boolean(process.env.RAILWAY_ENVIRONMENT);
 
+const QR_LOGO = `data:image/webp;base64,${fs.readFileSync(path.join(PUBLIC, 'img', 'klid.webp')).toString('base64')}`;
 const sendFile = createAssets({ dir: PUBLIC, frozen: Boolean(process.env.RAILWAY_ENVIRONMENT) });
 
 // ---------- .env ----------
@@ -219,10 +229,12 @@ const TITLE = {
   ip_cap: 'Dnes už to nepůjde',
   day_cap: 'Dnes už to nepůjde',
   phone_cap: 'Dnes už to nepůjde',
+  old: 'Je nová verze zkratky',
   default: 'Odpověď se nepovedla',
 };
 const MSG = {
   paywall: 'Pokračovat můžeš s předplatným. Otevírám ho na webu.',
+  old: 'Tahle už nefunguje. Otevírám novou, nastavení i předplatné ti zůstanou.',
   image: 'Zkratka neposlala snímek obrazovky. Přidej si ji znovu.',
   format: 'Tenhle obrázek neumím přečíst.',
   too_large: 'Snímek je moc velký.',
@@ -261,6 +273,11 @@ async function reply(req, res) {
     ...extra, ...more, title: TITLE[code] || TITLE.default, message: text || MSG[code] || MSG.failed, error: code,
   });
 
+  // prohlížeč (stránka /napsat) posílá Origin, zkratka ne: verze se hlídá jen u zkratky
+  const version = req.headers.origin ? 0 : Number(req.headers['x-codepsat-verze']) || 0;
+  const old = version > 0 && version < LATEST;
+  if (version > 0 && version < OLDEST) return fail('old', null, { url: `${appUrl(req)}/navod?nova=1` });
+
   if (!ai.available) return fail('ai_off');
   const image = await imageFrom(raw, req.headers['content-type']);
   if (!image) return fail('image');
@@ -289,6 +306,10 @@ async function reply(req, res) {
     }
     let t;
     try { t = await phones.take(phone, FREE); } catch (e) { controller.abort(); log(`úložiště: ${e.message}`); return fail('failed'); }
+    if (t && !t.ok) { // než pošleme člověka platit, zkusíme odměny za pozvané kamarády
+      const won = await invites.refresh(phone, codeFrom(req));
+      if (won?.claimed || won?.added) t = await phones.take(phone, FREE).catch(() => t);
+    }
     if (!t?.ok) {
       controller.abort();
       known.delete(phone);
@@ -324,7 +345,7 @@ async function reply(req, res) {
       log(`odpověď: na snímku není chat (${Date.now() - started} ms)`);
       const why = r.problem ? `${r.problem.replace(/[.!\s]+$/, '')}. ` : '';
       // se zapnutým placením otevře zkratka nastavení: tak se do něj člověk dostane (podrží tlačítko na ploše)
-      if (billing.enabled) return fail('unreadable', `${why}${MSG.unreadable_account}`, { url: accountUrl(req, phone, '?z=plocha') });
+      if (billing.enabled) return fail('unreadable', `${why}${MSG.unreadable_account}`, { url: accountUrl(req, phone, old ? '?z=plocha&nova=1' : '?z=plocha') });
       return fail('unreadable', why ? `${why}${MSG.unreadable}` : null);
     }
     countReply(ip, phone, plan.plus);
@@ -332,10 +353,13 @@ async function reply(req, res) {
     const tone = plan.tone && toneOf(plan.tone) !== 'auto' ? `, tón ${toneOf(plan.tone)}` : '';
     const how = `${tone}${plan.style?.text ? ', zná styl' : ''}${before.length ? `, ${before.length + 1}. návrh` : ''}`;
     log(`odpověď ok ${Date.now() - started} ms, ${Math.round(image.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
-    sendJSON(res, 200, { ...extra, title: okTitle(plan.left), reply: r.reply, left: plan.left });
+    let title = okTitle(plan.left);
+    if (old && reminded.get(phone) !== today()) { reminded.set(phone, today()); title = 'Zkopírováno · nová verze v nastavení'; }
+    sendJSON(res, 200, { ...extra, title, reply: r.reply, left: plan.left });
     shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now() });
     // přepis do textu a učení až teď, ať na ně nikdo nečeká
-    if (plan.learn) learning.observe({ phone, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone) });
+    // E-maily se neukládají vůbec: jsou v nich jména, firmy a podpisy a styl chatů by jen popletly.
+    if (plan.learn && !r.email) learning.observe({ phone, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone) });
     return undefined;
   } catch (err) {
     await giveBack();
@@ -354,9 +378,10 @@ async function reply(req, res) {
 async function tryOut(req, res) {
   const body = await readJSON(req);
   const text = tryText(body?.text);
-  const tone = toneOf(body?.tone);
+  const scene = sceneOf(body?.scene);
+  const tone = SCENES[scene].tones.includes(body?.tone) ? body.tone : 'auto';
   if (!text) return sendJSON(res, 400, { code: 'empty' });
-  const ready = () => sendJSON(res, 200, { reply: readyReply(text, tone), ready: true });
+  const ready = () => sendJSON(res, 200, { reply: readyReply(text, tone, scene), ready: true });
   const ip = clientIp(req);
   resetIfNewDay();
   const over = (TRY_DAILY > 0 && usage.tries >= TRY_DAILY) || (TRY_PER_IP > 0 && (usage.triesByIp.get(ip) || 0) >= TRY_PER_IP);
@@ -366,7 +391,7 @@ async function tryOut(req, res) {
   inc(busyIp, ip);
   const started = Date.now();
   try {
-    const r = await ai.tryOut({ text, tone }, { signal: AbortSignal.timeout(9000) });
+    const r = await ai.tryOut({ text, tone, scene }, { signal: AbortSignal.timeout(9000) });
     if (!r.reply) return ready();
     log(`zkouška ok ${Date.now() - started} ms`);
     return sendJSON(res, 200, { reply: r.reply, ready: false });
@@ -408,7 +433,7 @@ async function accountView(row) {
   const until = sub?.periodEnd || (row?.plus_until ? new Date(new Date(row.plus_until).getTime() - 86400e3).toISOString() : null);
   return {
     free: FREE,
-    freeLeft: Math.max(0, FREE - Math.min(FREE, row?.free_used || 0)),
+    freeLeft: Math.max(0, FREE - (row?.free_used || 0)), // s pozvánkami může být víc než FREE
     replies: row?.replies || 0,
     plus,
     status: sub?.status || row?.sub_status || null,
@@ -435,6 +460,7 @@ async function api(req, res, url) {
       // icloud = odkaz z iCloudu (otevře rovnou Zkratky), file = stáhne se soubor, null = zkratka chybí
       shortcut: SHORTCUT_URL ? 'icloud' : fs.existsSync(SHORTCUT_FILE) ? 'file' : null,
       billing: billing.enabled, free: billing.enabled ? FREE : null,
+      invite: await invites.on() ? invites.terms : null,
       lan: lan && !process.env.RAILWAY_ENVIRONMENT ? `http://${lan}:${PORT}` : null,
     });
   }
@@ -470,7 +496,9 @@ async function api(req, res, url) {
     if (!phone) return sendJSON(res, 400, { code: 'bad_token' });
     let row;
     try { row = await phones.get(phone); } catch (e) { log(`úložiště (nastavení): ${e.message}`); return sendJSON(res, 502, { code: 'storage' }); }
-    return sendJSON(res, 200, await accountView(row));
+    const won = row && await invites.refresh(phone, codeFrom(req), row);
+    if (won?.claimed || won?.added) row = await phones.get(phone).catch(() => row);
+    return sendJSON(res, 200, { ...await accountView(row), invite: won ? invites.view(phone, appUrl(req), won) : null });
   }
 
   // tón odpovědí
@@ -568,10 +596,18 @@ async function serveStatic(req, res, url) {
     res.writeHead(302, { Location: to, 'Cache-Control': 'no-store' });
     return res.end();
   }
-  // QR kód pro lidi na počítači: otevře průvodce v iPhonu
+  // odkaz od kamaráda: kód si nechá cookie (viz lib/invites.mjs) a zůstane i v adrese, kvůli skoku z Instagramu do Safari
+  const shared = url.pathname.match(/^\/p\/([^/]+)\/?$/);
+  if (shared) {
+    res.writeHead(302, { Location: validCode(shared[1]) ? `/?p=${shared[1]}` : '/', 'Cache-Control': 'no-store' });
+    return res.end();
+  }
+  const code = validCode(url.searchParams.get('p')) ? url.searchParams.get('p') : null;
+  // QR kód: s ?p= pozvánka od kamaráda, s &k=navod rovnou průvodce, bez nich průvodce bez pozvánky
   if (url.pathname === '/qr.svg') {
     res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
-    return res.end(qrSvg(`${appUrl(req)}/navod`));
+    const to = !code ? '/navod' : url.searchParams.get('k') === 'navod' ? `/navod?p=${code}` : `/p/${code}`;
+    return res.end(qrSvg(`${appUrl(req)}${to}`, { logo: QR_LOGO }));
   }
   let rel;
   try { rel = decodeURIComponent(url.pathname); } catch { rel = '/404.html'; } // adresa s překlepem
@@ -582,6 +618,7 @@ async function serveStatic(req, res, url) {
   const fill = { '%APP_URL%': appUrl(req) }; // náhled odkazu (og:image) potřebuje celou adresu
   const headers = {
     ...(fill['%APP_URL%'].startsWith('https://') ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}),
+    ...(code ? { 'Set-Cookie': `codepsat_p=${code}; Path=/; Max-Age=${60 * 86400}; SameSite=Lax${fill['%APP_URL%'].startsWith('https://') ? '; Secure' : ''}` } : {}),
     ...(path.extname(file) === '.shortcut' ? { 'Content-Disposition': 'attachment; filename="codepsat.shortcut"' } : {}),
   };
   const version = url.searchParams.get('v');

@@ -30,7 +30,7 @@ function show({ head, lead = '', mood = 'klid', view = false, reading = false, r
   face.mood(mood);
   if (!reading) face.look(0, 0.05, 200); // při čtení kouká dolů na snímek, pak zase na člověka
 }
-const start = () => show({ head: 'Nahraj screenshot chatu', lead: 'Odpověď napíšu tak, jak píšeš ty.', pick: 'Vybrat screenshot' });
+const start = () => show({ head: 'Nahraj screenshot chatu', lead: 'Nebo e‑mailu. Odpověď napíšu tak, jak píšeš ty.', pick: 'Vybrat screenshot' });
 
 // ---------- snímek ----------
 /** Zmenší snímek na velikost, ze které se chat pohodlně přečte. U dlouhého posouvaného snímku nechá konec. */

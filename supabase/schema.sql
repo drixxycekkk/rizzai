@@ -21,6 +21,10 @@ alter table public.codepsat_phones add column if not exists tone text;
 alter table public.codepsat_phones add column if not exists learn boolean;
 alter table public.codepsat_phones add column if not exists learn_at timestamptz;
 alter table public.codepsat_phones add column if not exists style jsonb;
+-- pozvánky: kdo koho pozval a jestli už za to dostal odměnu
+alter table public.codepsat_phones add column if not exists invited_by text references public.codepsat_phones (id) on delete set null;
+alter table public.codepsat_phones add column if not exists invite_paid boolean not null default false;
+create index if not exists codepsat_phones_invited on public.codepsat_phones (invited_by);
 create index if not exists codepsat_phones_subscription on public.codepsat_phones (stripe_subscription);
 
 -- k tabulce smí jen server (service_role), z prohlížeče nikdo
@@ -97,6 +101,60 @@ begin
 end;
 $$;
 
+-- Pozvánky. Odpovědi navíc se odečítají z free_used, takže může být i pod nulou.
+-- claim: přiřadí nováčka k tomu, kdo ho pozval (p_code = začátek jeho otisku), a dá mu odpovědi navíc. Jde to jen jednou,
+-- jen do 30 dní od prvního použití, bez předplatného a jen k někomu, kdo tu byl dřív (dva lidé se tak nepozvou navzájem).
+create or replace function public.codepsat_claim(p_id text, p_code text, p_bonus integer)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  host public.codepsat_phones;
+begin
+  if p_code !~ '^[0-9a-f]{10}$' then return false; end if;
+  select * into host from public.codepsat_phones where left(id, 10) = p_code and id <> p_id order by created_at limit 1;
+  if not found then return false; end if;
+  update public.codepsat_phones
+     set invited_by = host.id, free_used = free_used - p_bonus
+   where id = p_id and invited_by is null and stripe_subscription is null
+     and created_at > now() - interval '30 days' and created_at > host.created_at;
+  return found;
+end;
+$$;
+create index if not exists codepsat_phones_code on public.codepsat_phones (left(id, 10));
+
+-- settle: připíše odměnu za kamarády, kteří už mají aspoň p_after odpovědí (každý jednou, nejvýš p_max lidí).
+create or replace function public.codepsat_settle(p_id text, p_after integer, p_bonus integer, p_max integer)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  before integer;
+  added integer;
+  waiting integer;
+begin
+  perform 1 from public.codepsat_phones where id = p_id for update; -- dva požadavky naráz nepřipíšou odměnu dvakrát
+  select count(*) into before from public.codepsat_phones where invited_by = p_id and invite_paid;
+  update public.codepsat_phones set invite_paid = true where id in (
+    select id from public.codepsat_phones where invited_by = p_id and not invite_paid and replies >= p_after
+    order by created_at limit greatest(p_max - before, 0));
+  get diagnostics added = row_count;
+  if added > 0 then
+    update public.codepsat_phones set free_used = free_used - added * p_bonus where id = p_id;
+  end if;
+  select count(*) into waiting from public.codepsat_phones where invited_by = p_id and not invite_paid;
+  return jsonb_build_object('added', added, 'done', before + added, 'waiting', waiting);
+end;
+$$;
+revoke execute on function public.codepsat_claim(text, text, integer) from public, anon, authenticated;
+revoke execute on function public.codepsat_settle(text, integer, integer, integer) from public, anon, authenticated;
+grant execute on function public.codepsat_claim(text, text, integer) to service_role;
+grant execute on function public.codepsat_settle(text, integer, integer, integer) to service_role;
+
 -- Vrátí odpověď, která se nepovedla (na obrazovce nebyl chat, chyba AI).
 create or replace function public.codepsat_refund(p_id text, p_plus boolean)
 returns void
@@ -105,7 +163,7 @@ security definer
 set search_path = public
 as $$
   update public.codepsat_phones
-     set free_used = case when p_plus then free_used else greatest(free_used - 1, 0) end,
+     set free_used = case when p_plus then free_used else free_used - 1 end,
          replies = greatest(replies - 1, 0)
    where id = p_id;
 $$;

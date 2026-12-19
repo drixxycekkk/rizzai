@@ -3,6 +3,7 @@
 // Po platbě se Stripe vrátí na /ucet?hotovo=1#t=…
 // Kdo používá stránku /napsat místo zkratky, dostane lístek podle čísla uloženého v prohlížeči.
 import { chromik } from './chromik.js';
+import { story } from './pozvanka.js';
 const $ = (id) => document.getElementById(id);
 const KEY = 'codepsat_t';
 const query = new URLSearchParams(location.search);
@@ -71,7 +72,7 @@ function forget() {
 
 async function showLogin(h = 'Nastavení', lead = 'Otevřeš ho z iPhonu, kde máš zkratku:', mood = 'klid') {
   head(h, lead, mood);
-  for (const id of ['state', 'plan', 'tone', 'learn', 'again', 'to-shot']) $(id).hidden = true;
+  for (const id of ['state', 'plan', 'tone', 'learn', 'invite', 'newer', 'again', 'to-shot']) $(id).hidden = true;
   $('login').hidden = false;
   try {
     const plan = await (await fetch('api/plan', { cache: 'no-store' })).json();
@@ -128,7 +129,7 @@ function render(a) {
 
   // co zbývá zdarma, jeden dílek za každou odpověď
   const meter = $('meter');
-  meter.hidden = a.plus || over || a.free > 12;
+  meter.hidden = a.plus || over || a.free > 12 || a.freeLeft > a.free;
   meter.replaceChildren(...Array.from({ length: meter.hidden ? 0 : a.free }, (_, i) => {
     const part = document.createElement('i');
     if (i < a.freeLeft) part.className = 'on';
@@ -144,9 +145,48 @@ function render(a) {
   $('plan-cancel').hidden = !a.manage;
   $('pay-btn').textContent = ended ? 'Obnovit předplatné' : 'Předplatit';
 
+  $('newer').hidden = viaWeb || !query.has('nova');
+  if (a.invite !== undefined) renderInvite(a.invite, over);
   renderTones(a);
   renderLearn(a.learn);
 }
+
+/** Pozvánka. i = null, když ji server ještě neumí. */
+let invite = null;
+const kamaradi = (n) => (n === 1 ? 'kamarád' : n >= 2 && n <= 4 ? 'kamarádi' : 'kamarádů');
+function renderInvite(i, over) {
+  invite = i;
+  $('invite').hidden = !i;
+  if (!i) return;
+  $('inv-h').textContent = over ? 'Nebo pozvi kamaráda' : 'Pozvi kamaráda';
+  $('inv-p').textContent = nbsp(`Ty dostaneš ${i.me} ${odpovedi(i.me)}, kamarád ${i.friend} navíc.${i.off ? ` S předplatným máš k tomu slevu ${i.off} % na další platbu.` : ''}`);
+  if (!$('inv-qr').src) $('inv-qr').src = `/qr.svg?p=${i.code}`;
+  const got = [];
+  if (i.claimed) got.push(`Od kamaráda máš ${i.friend} ${odpovedi(i.friend)} navíc.`);
+  if (i.done) got.push(`Díky tobě ${i.done === 1 ? 'už píše' : i.done < 5 ? 'už píšou' : 'už píše'} ${i.done} ${kamaradi(i.done)}.`);
+  if (i.waiting) got.push(`Čeká se na ${i.waiting === 1 ? 'jednoho, až dostane' : `${i.waiting}, až dostanou`} ${i.after} odpovědi.`);
+  if (!got.length) got.push(`Odměnu dostaneš, až bude mít kamarád ${i.after} odpovědi. Platí nejvýš pro ${i.max} lidí.`);
+  $('inv-state').textContent = nbsp(got.join(' '));
+}
+$('inv-send').addEventListener('click', async () => {
+  const text = `Nevíš, co odepsat? codepsat to napíše tak, jak píšeš ty. Ode mě máš ${invite.friend} odpovědí navíc.`;
+  if (navigator.share) { try { await navigator.share({ text, url: invite.url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(invite.url); $('inv-send').textContent = 'Odkaz je zkopírovaný'; setTimeout(() => { $('inv-send').textContent = 'Poslat odkaz'; }, 2500); } catch { $('inv-state').textContent = invite.url; }
+});
+let picture = null; // obrázek do storky; sdílení ho potřebuje mít hotový hned při klepnutí
+const draw = () => (picture ||= story({ qr: `/qr.svg?p=${invite.code}`, friend: invite.friend }).catch((e) => { picture = null; throw e; }));
+$('inv-story').addEventListener('pointerdown', () => { draw().catch(() => {}); });
+$('inv-story').addEventListener('click', async () => {
+  try {
+    const file = await draw();
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } catch (e) { if (e.name !== 'AbortError') $('inv-state').textContent = 'Obrázek se nepovedl. Zkus to znovu, nebo pošli odkaz.'; }
+});
 
 function renderTones(a) {
   const box = $('tones');
@@ -269,7 +309,7 @@ if (!token) {
   // webhook ze Stripu může přijít o pár vteřin později než návrat z platby
   if (done && a && !a.plus) {
     head('Ještě chvilku', 'Platba prošla, předplatné se zapíná…', 'premysli');
-    for (const id of ['state', 'plan', 'tone', 'learn', 'again', 'to-shot']) $(id).hidden = true; // ať nikdo neplatí podruhé
+    for (const id of ['state', 'plan', 'tone', 'learn', 'invite', 'newer', 'again', 'to-shot']) $(id).hidden = true; // ať nikdo neplatí podruhé
     let on = false;
     for (let i = 0; i < 15 && !on; i++) {
       await new Promise((r) => setTimeout(r, 2000));

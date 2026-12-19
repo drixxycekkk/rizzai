@@ -1,6 +1,7 @@
 // Úvodní stránka: tlačítka podle zařízení, živý Chromík a vyzkoušení. O ceně a učení (data-billing) se píše,
 // jen když je zapnuté placení: bez něj server nic neukládá.
 import { chromik } from './chromik.js';
+import { SCENES } from './ukazky.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -31,7 +32,7 @@ if (iphone && inApp) {
   for (const a of ctas) {
     a.addEventListener('click', (e) => {
       e.preventDefault();
-      location.href = `x-safari-https://${location.host}/navod`;
+      location.href = `x-safari-https://${location.host}/navod${location.search}`; // i s kódem od kamaráda
       // když se Safari neotevřelo, stránka je pořád vidět: ukážeme ruční cestu
       setTimeout(() => {
         if (document.visibilityState !== 'visible') return;
@@ -130,6 +131,8 @@ function sentence(h) {
 const buddy = chromik($('try-face'));
 const talk = $('talk');
 const made = new Map(); // tón → slib odpovědi
+const TONE = { auto: 'Podle chatu', flirt: 'Víc flirtu', humor: 'Víc humoru', short: 'Stručně', warm: 'Mile' };
+let scene = 'rande';
 let said = '';
 let turn = 0; // když člověk začne znovu, staré odpovědi se zahodí
 
@@ -144,7 +147,7 @@ const only = (id) => { for (const x of ['write', 'hold', 'retry']) $(x).hidden =
 
 function write(tone) {
   if (!made.has(tone)) {
-    made.set(tone, fetch('api/try', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: said, tone }) })
+    made.set(tone, fetch('api/try', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: said, tone, scene }) })
       .then((r) => (r.ok ? r.json() : null)).catch(() => null)
       .then((d) => { if (!d?.reply) made.delete(tone); return d?.reply ? d : null; }));
   }
@@ -176,7 +179,7 @@ async function start(text) {
   await wait(calm ? 300 : 1300);
   if (my !== turn) return;
   dots.remove();
-  bubble('them', 'a co víkend, máš něco v plánu?');
+  bubble('them', SCENES[scene].chat[1]);
   buddy.look(0, -0.5, 60000);
   only('hold');
 }
@@ -225,17 +228,37 @@ $('moods').addEventListener('click', (e) => {
   const box = $('moods');
   box.scrollTo({ left: p.offsetLeft - (box.clientWidth - p.offsetWidth) / 2, behavior: 'smooth' });
 });
-$('retry').addEventListener('click', () => {
+const pill = (text, data) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pill'; b.textContent = text; Object.assign(b.dataset, data); return b; };
+function again() {
   turn += 1;
   mine = null;
-  while (talk.children.length > 1) talk.lastElementChild.remove();
+  const s = SCENES[scene];
+  talk.replaceChildren();
+  bubble('them', s.chat[0]);
+  talk.classList.toggle('mail', Boolean(s.mail));
+  $('with').textContent = s.who;
+  $('try-to').textContent = s.to;
+  $('starts').replaceChildren(...s.starts.map((t) => pill(t)));
+  $('moods').replaceChildren(...s.tones.map((t) => { const b = pill(TONE[t], { tone: t }); b.setAttribute('aria-pressed', String(t === 'auto')); return b; }));
+  $('traits').hidden = true;
+  $('try-note').textContent = 'Nic z\u00a0téhle zkoušky se neukládá.';
   $('try-text').value = '';
   $('moods').hidden = true;
   $('starts').hidden = false;
   buddy.mood('klid');
   only('write');
-  if (!phone) $('try-text').focus();
+}
+$('retry').addEventListener('click', () => { again(); if (!phone) $('try-text').focus(); });
+$('scenes').replaceChildren(...Object.entries(SCENES).map(([id, s]) => { const b = pill(s.label, { scene: id }); b.setAttribute('aria-pressed', String(id === scene)); return b; }));
+$('scenes').addEventListener('click', (e) => {
+  const p = e.target.closest('.pill');
+  if (!p || p.dataset.scene === scene) return;
+  scene = p.dataset.scene;
+  for (const b of $('scenes').children) b.setAttribute('aria-pressed', String(b === p));
+  again();
+  buddy.blink();
 });
+again();
 {
   const hold = $('hold');
   let timer = 0;
@@ -250,7 +273,9 @@ $('retry').addEventListener('click', () => {
 (async () => {
   const s = await json('api/status');
   const free = s?.billing ? s.free : null;
-  if (free) $('cta-note').textContent = `${free}\u00a0${odpovedi(free)} zdarma. Bez registrace.`;
+  const gift = s?.invite && /(?:^|; )codepsat_p=/.test(document.cookie) ? s.invite.friend : 0; // přišel přes odkaz od kamaráda
+  if (gift) $('cta-note').textContent = `Od kamaráda máš ${gift}\u00a0${odpovedi(gift)} navíc. Celkem ${free + gift} zdarma.`;
+  else if (free) $('cta-note').textContent = `${free}\u00a0${odpovedi(free)} zdarma. Bez registrace.`;
   if (!s?.billing) return;
   for (const el of document.querySelectorAll('[data-billing]')) el.hidden = false;
   const plan = await json('api/plan');

@@ -107,34 +107,26 @@
       <section class="split try" id="zkus" aria-labelledby="try-h">
         <div>
           <h2 id="try-h">Zkus to hned tady</h2>
-          <p class="sec-lead">Odepiš Saše po svém. Na další zprávu už odepíše codepsat.</p>
+          <p class="sec-lead">Odepiš <span id="try-to">Saše</span> po svém. Na další zprávu už odepíše codepsat.</p>
+          <div class="pills scenes" id="scenes" role="group" aria-label="S kým si píšeš"></div>
         </div>
         <div>
           <div class="scene" id="scene">
             <img src="img/nebe-m.webp" width="1170" height="1950" alt="" loading="lazy">
             <span class="chromik" id="try-face" aria-hidden="true"><img src="img/klid.webp" width="320" height="320" alt="" loading="lazy"></span>
+            <p class="with" id="with">Saša</p>
             <div class="talk" id="talk" aria-live="polite"><p class="say them">jak se dneska máš?</p></div>
             <div class="act">
               <form class="write" id="write">
-                <input id="try-text" type="text" maxlength="160" placeholder="Napiš to po svém" aria-label="Tvoje zpráva pro Sašu" enterkeyhint="send" autocomplete="off">
+                <input id="try-text" type="text" maxlength="160" placeholder="Napiš to po svém" aria-label="Tvoje zpráva" enterkeyhint="send" autocomplete="off">
                 <button type="submit" aria-label="Odeslat"><svg viewBox="0 0 12 12"><path d="M6 10.5V2M2.4 5.6 6 2l3.6 3.6"/></svg></button>
               </form>
               <button class="hold" id="hold" type="button" hidden><span>Podrž a&nbsp;odepíšu</span></button>
               <button class="again-btn" id="retry" type="button" hidden>Zkusit s&nbsp;jinou zprávou</button>
             </div>
           </div>
-          <div class="pills" id="starts" role="group" aria-label="Nebo pošli tohle">
-            <button class="pill" type="button">dneska uz toho mam fakt dost xd</button>
-            <button class="pill" type="button">Jde to, mám se fajn.</button>
-            <button class="pill" type="button">docela v klidu 😄</button>
-          </div>
-          <div class="pills" id="moods" role="group" aria-label="Tón odpovědi" hidden>
-            <button class="pill" type="button" aria-pressed="true" data-tone="auto">Podle chatu</button>
-            <button class="pill" type="button" aria-pressed="false" data-tone="flirt">Víc flirtu</button>
-            <button class="pill" type="button" aria-pressed="false" data-tone="humor">Víc humoru</button>
-            <button class="pill" type="button" aria-pressed="false" data-tone="short">Stručně</button>
-            <button class="pill" type="button" aria-pressed="false" data-tone="warm">Mile</button>
-          </div>
+          <div class="pills" id="starts" role="group" aria-label="Nebo pošli tohle"></div>
+          <div class="pills" id="moods" role="group" aria-label="Tón odpovědi" hidden></div>
           <ul class="traits" id="traits" aria-label="Čeho si na tvojí zprávě všiml" hidden></ul>
           <p class="under" id="try-note">Nic z&nbsp;téhle zkoušky se neukládá.</p>
         </div>
@@ -207,6 +199,7 @@
           <details><summary>V&nbsp;jakých appkách to funguje?</summary><p>V&nbsp;každé, kde máš chat na obrazovce: Instagram, WhatsApp, Messenger, iMessage i&nbsp;Tinder. Nikam se přes codepsat nepřihlašuješ.</p></details>
           <details><summary>Pozná to druhá strana?</summary><p>codepsat jí nic neposílá. Zprávu vkládáš a&nbsp;odesíláš ty. Pozor jen na Snapchat a&nbsp;na mizející zprávy na Instagramu a&nbsp;v&nbsp;Messengeru: tyhle appky umí druhému ukázat, že vznikl snímek obrazovky.</p></details>
           <details><summary>Nemám akční tlačítko</summary><p>Má ho iPhone&nbsp;15 Pro a&nbsp;novější. Na starším stačí dvakrát ťuknout na záda telefonu, průvodce ti ukáže, jak to zapnout. Na Androidu a&nbsp;na počítači nahraješ screenshot.</p></details>
+          <details><summary>Umí i&nbsp;e‑maily?</summary><p>Ano. Otevři e‑mail a&nbsp;podrž tlačítko, nebo nahraj jeho screenshot. Dostaneš celou odpověď i&nbsp;s&nbsp;oslovením. Text e‑mailů neukládáme.</p></details>
           <details><summary>Co se děje s&nbsp;mým chatem?</summary><p>Snímek obrazovky neukládáme. Server ho pošle umělé inteligenci Claude (Anthropic), která napíše odpověď, a&nbsp;pak ho zahodí.</p><p data-billing hidden>Ukládáme text chatu, ze kterého se codepsat učí, bez jmen, telefonů, e‑mailů a&nbsp;odkazů. Chaty o&nbsp;zdraví, sexu nebo penězích vynecháváme.</p><p data-billing hidden>Učení vypneš v&nbsp;nastavení a&nbsp;tím se smaže i&nbsp;všechno uložené. Jinak se text smaže sám po roce.</p></details>
         </div>
       </section>

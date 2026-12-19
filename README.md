@@ -190,3 +190,10 @@ public/img/         obrázky vykreslené pro nás: Chromík (výrazy), iPhone z 
 public/sw.js        odhlásí service worker staré appky v prohlížečích, kde zůstal
 NAVOD.md            jak to nasadit a otestovat na iPhonu
 ```
+
+## Pozvánky, ukázky a verze zkratky
+
+- **Pozvánky** (`lib/invites.mjs`): odkaz `/p/KOD`, QR kód `/qr.svg?p=KOD`. Pozvaný má 5 odpovědí navíc, kdo pozval 10 (a předplatitel 50 % kredit ve Stripu), až má pozvaný 3 odpovědi. Potřebuje nové `supabase/schema.sql`; bez něj web o pozvánkách mlčí.
+- **Ukázky** na úvodu: texty scén jsou jen v `public/ukazky.js`.
+- **E-maily**: pozná je stejné čtení snímku (`kind: email`), text se neukládá.
+- **Nová verze zkratky**: zvedni `VERSION` v `tools/zkratka.py` a `LATEST` v `server.mjs`. Staré zkratky fungují dál a jednou denně připomenou výměnu. `OLDEST` je vypne úplně.

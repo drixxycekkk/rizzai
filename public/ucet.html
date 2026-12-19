@@ -61,6 +61,24 @@
   </div>
 
   <div class="in rest">
+  <!-- nová verze zkratky -->
+  <section class="set" id="newer" aria-labelledby="newer-h" hidden>
+    <div class="group"><div class="row"><span><b id="newer-h">Je nová verze zkratky</b><small>Výměna zabere minutu. Odpovědi, předplatné i&nbsp;nastavení ti zůstanou.</small></span><a class="btn mini" href="/navod?nova=1">Vyměnit</a></div></div>
+  </section>
+
+  <!-- pozvánka -->
+  <section class="set" id="invite" aria-labelledby="inv-h" hidden>
+    <div class="invite">
+      <img class="bg" src="img/nebe-m.webp" width="1170" height="1950" alt="">
+      <h2 id="inv-h"></h2>
+      <p id="inv-p"></p>
+      <img class="code" id="inv-qr" width="240" height="240" alt="QR kód s&nbsp;tvojí pozvánkou">
+      <button class="cta" id="inv-send" type="button">Poslat odkaz</button>
+      <button class="btn" id="inv-story" type="button">Obrázek do storky</button>
+    </div>
+    <p class="under" id="inv-state" role="status"></p>
+  </section>
+
   <!-- tón odpovědí -->
   <section class="set" id="tone" aria-labelledby="tone-h" hidden>
     <h2 id="tone-h">Jak mají odpovědi vyznít</h2>
