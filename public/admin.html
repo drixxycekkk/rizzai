@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Přehled · codepsat</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#F1F3F6">
+<link rel="icon" href="icons/favicon.png">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="admin.css">
+<script src="admin.js" type="module"></script>
+</head>
+<body class="admin">
+<header class="bar">
+  <a class="brand-link" href="/"><img src="img/klid.webp" width="320" height="320" alt=""><span class="word">codepsat</span></a>
+  <button class="plain" id="out" type="button" hidden>Odhlásit</button>
+</header>
+
+<main>
+  <!-- přihlášení -->
+  <form class="login" id="login" hidden>
+    <h1>Přehled</h1>
+    <label for="pass">Heslo</label>
+    <input id="pass" name="password" type="password" autocomplete="current-password" required>
+    <p class="bad" id="login-bad" role="alert" hidden></p>
+    <button class="cta" id="enter" type="submit">Přihlásit</button>
+  </form>
+
+  <!-- něco chybí -->
+  <section class="login" id="stop" hidden>
+    <h1 id="stop-h"></h1>
+    <p id="stop-p"></p>
+    <ol id="stop-steps"></ol>
+    <button class="cta" id="reload" type="button">Zkusit znovu</button>
+  </section>
+
+  <div id="board" hidden>
+    <div class="head">
+      <h1>Přehled</h1>
+      <div class="seg" id="range" role="group" aria-label="Období">
+        <button type="button" data-days="7">7 dní</button><button type="button" data-days="30">30 dní</button><button type="button" data-days="90">90 dní</button>
+      </div>
+    </div>
+    <p class="since" id="since" hidden></p>
+
+    <dl class="tiles" id="tiles"></dl>
+
+    <section class="box" aria-labelledby="chart-h">
+      <div class="box-head">
+        <h2 id="chart-h">Den po dni</h2>
+        <div class="seg" id="series" role="group" aria-label="Co ukázat">
+          <button type="button" data-key="odpovedi">Odpovědi</button><button type="button" data-key="nove">Noví lidé</button><button type="button" data-key="navstevy">Návštěvy webu</button>
+        </div>
+      </div>
+      <p class="read" id="read" aria-live="polite"></p>
+      <div class="chart" id="chart"></div>
+      <details class="table"><summary>Ukázat jako tabulku</summary><div class="scroll"><table><thead><tr><th scope="col">Den</th><th scope="col">Odpovědi</th><th scope="col">Noví lidé</th><th scope="col">Návštěvy webu</th></tr></thead><tbody id="rows"></tbody></table></div></details>
+    </section>
+
+    <div class="pair">
+      <section class="box" aria-labelledby="path-h">
+        <h2 id="path-h">Kde lidi odpadají</h2>
+        <ol class="bars" id="path"></ol>
+        <p class="note-s">Web, návod a&nbsp;přidání jsou návštěvy za den, stejný člověk se další den počítá znovu. Další kroky jsou lidé, kteří začali v&nbsp;tomhle období.</p>
+      </section>
+      <section class="box" aria-labelledby="whom-h">
+        <h2 id="whom-h">Komu odepisují</h2>
+        <ol class="bars" id="whom"></ol>
+        <p class="note-s">Určuje to umělá inteligence ze snímku. Ukládá se jen počet, ne kdo a&nbsp;co píše.</p>
+      </section>
+    </div>
+
+    <div class="pair">
+      <section class="box" aria-labelledby="fit-h">
+        <h2 id="fit-h">Jak návrhy sedí</h2>
+        <ol class="bars" id="fit"></ol>
+        <p class="note-s" id="fit-note"></p>
+      </section>
+      <section class="box" aria-labelledby="run-h">
+        <h2 id="run-h">Provoz</h2>
+        <dl class="facts" id="facts"></dl>
+        <details class="table" id="errors" hidden><summary>Poslední chyby</summary><ul id="errs"></ul></details>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

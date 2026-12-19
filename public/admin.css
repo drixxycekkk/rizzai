@@ -1,0 +1,82 @@
+/* Přehled pro majitele (/admin). Barvy a písmo bere ze site.css. */
+.admin { --page: #F1F3F6; --card: #FFFFFF; background: var(--page); min-height: 100vh; min-height: 100dvh; }
+.admin main, .bar { width: 100%; max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+.admin main { padding-bottom: 60px; }
+.bar { display: flex; align-items: center; justify-content: space-between; min-height: 76px; }
+.plain { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--fg); font: 600 16px/1 var(--font); cursor: pointer; }
+.plain:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.login { max-width: 400px; margin: 12vh auto 0; }
+.login h1 { font-size: 48px; }
+.login p, .login ol { margin: 16px 0 0; color: var(--fg-2); text-wrap: pretty; }
+.login ol { padding-left: 22px; }
+.login li + li { margin-top: 8px; }
+.login label { display: block; margin: 28px 0 8px; font-weight: 600; }
+.login input { width: 100%; height: 56px; padding: 0 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--fg); font: 500 17px/1 var(--font); }
+.login input:focus-visible { outline: 3px solid var(--blue); outline-offset: 1px; }
+.login .cta { width: 100%; margin-top: 18px; background: #0B0C0E; color: #fff; }
+.login .bad { margin-top: 10px; color: var(--danger); font-size: 15px; font-weight: 500; }
+
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; }
+.head h1 { font-size: 44px; }
+.since { margin: 10px 0 0; color: var(--fg-2); font-size: 15px; text-wrap: pretty; }
+.seg { display: inline-flex; padding: 4px; border-radius: 16px; background: #E1E4EA; }
+.seg button { min-height: 38px; padding: 0 15px; border: 0; border-radius: 12px; background: none; color: #43464D; font: 600 15px/1 var(--font); cursor: pointer; white-space: nowrap; }
+.seg button[aria-pressed='true'] { background: #fff; color: var(--fg); }
+
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 24px 0 0; }
+.tiles div { display: flex; flex-direction: column; min-height: 148px; padding: 18px; border-radius: var(--r); background: var(--card); }
+.tiles dt { font-size: 15px; font-weight: 600; }
+.tiles dd { margin: 0; }
+.tiles .big { margin-top: 8px; font: 600 clamp(32px, 10vw, 40px)/1.05 var(--font-d); letter-spacing: -0.035em; }
+.tiles .sub { margin-top: auto; padding-top: 10px; color: var(--fg-2); font-size: 14px; line-height: 1.35; text-wrap: pretty; }
+.tiles .main { background: var(--sky); color: #fff; }
+.tiles .main .sub { color: #fff; }
+
+.box { margin-top: 12px; padding: 24px 20px; border-radius: var(--r); background: var(--card); }
+.box h2 { font-size: 24px; letter-spacing: -0.025em; }
+.box-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.read { min-height: 24px; margin: 18px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.read span { color: var(--fg-2); font-weight: 500; }
+.chart { margin-top: 10px; }
+.chart svg { display: block; width: 100%; height: 220px; overflow: visible; touch-action: pan-y; }
+.chart .grid { stroke: var(--soft); stroke-width: 1; }
+.chart .col { fill: var(--blue); }
+.chart .on .col { fill: #0B2F7A; }
+.chart .hit { fill: transparent; }
+.chart text { fill: var(--fg-3); font: 500 12px/1 var(--font); font-variant-numeric: tabular-nums; }
+.empty { display: grid; place-items: center; height: 220px; margin: 0; color: var(--fg-2); text-align: center; }
+
+.bars { display: grid; gap: 16px; margin: 20px 0 0; padding: 0; list-style: none; }
+.bars li { display: grid; grid-template-columns: 1fr auto; gap: 7px 14px; font-size: 16px; line-height: 1.3; }
+.bars b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.bars b span { color: var(--fg-2); font-weight: 500; }
+.bars i { grid-column: 1 / -1; display: block; height: 10px; border-radius: 4px; background: var(--soft); overflow: hidden; }
+.bars i::before { content: ''; display: block; width: var(--w); height: 100%; border-radius: 4px; background: var(--blue); }
+.note-s { margin: 20px 0 0; color: var(--fg-2); font-size: 14px; line-height: 1.42; text-wrap: pretty; }
+.facts { margin: 12px 0 0; }
+.facts div { display: flex; justify-content: space-between; gap: 20px; padding: 13px 0; border-bottom: 1px solid var(--soft); }
+.facts div:last-child { border: 0; }
+.facts dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.table { margin-top: 16px; }
+.table summary { display: inline-block; padding: 8px 0; color: #14509F; font-size: 15px; font-weight: 600; cursor: pointer; }
+.table ul { margin: 6px 0 0; padding: 0; list-style: none; font-size: 15px; }
+.table li { display: flex; justify-content: space-between; gap: 20px; padding: 6px 0; }
+.scroll { max-height: 340px; overflow: auto; }
+.table table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.table th, .table td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--soft); text-align: right; font-weight: 500; }
+.table thead th { position: sticky; top: 0; background: #fff; color: var(--fg-2); font-size: 14px; }
+.table th:first-child, .table td:first-child { text-align: left; }
+#board.busy { opacity: 0.55; transition: opacity 0.2s; }
+
+@media (max-width: 480px) { .box .seg { width: 100%; } .box .seg button { flex: 1 1 auto; padding: 0 8px; font-size: 14px; } }
+@media (min-width: 920px) {
+  .admin main, .bar { padding-left: 40px; padding-right: 40px; }
+  .head h1 { font-size: 60px; }
+  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tiles div { min-height: 176px; padding: 22px 24px; }
+  .tiles .big { font-size: 52px; }
+  .box { padding: 30px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .chart svg, .empty { height: 280px; }
+}

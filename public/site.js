@@ -69,14 +69,29 @@ const face = chromik($('face'), { low: -0.16 });
   const clock = document.querySelector('.hw-action')?.getAnimations?.()[0];
   const spot = { button: '.hw-action', note: '.note-body', chat: '.compose' };
   const plan = [[0], [9, 'button'], [25, 'note', 'klid', 1], [30, 'note'], [43], [57, 'chat'], [74, 'chat', 'smich'], [93]];
+  // co je v telefonu na chatu: po každé smyčce přijde jiná konverzace
+  const STORIES = [
+    null, // Saša: je rovnou ve stránce
+    ['Kuba', 'čau, hrajem v pátek fotbal', 'jj pocitej se mnou', 'super! a neseženeš ještě někoho? chybí nám dva', 'zkusim brachu, dam vedet'],
+    ['Nový zákazník', 'Dobrý den, děláte i weby pro kavárny?', 'Dobrý den, ano, dělám.', 'Výborně. Šlo by to stihnout do měsíce?', 'Pošlete mi prosím podklady, termín Vám pak potvrdím.'],
+    ['Máma', 'Ahoj, jak se máš?', 'ahoj mami, dobry', 'To jsem ráda. Přijedeš v neděli na oběd?', 'jeste nevim, dam vedet. a co bude dobryho?'],
+  ];
+  const spots = [...document.querySelectorAll('[data-s]')];
+  const read = (k) => spots.find((x) => x.dataset.s === k).textContent;
+  STORIES[0] = [read('who'), read('a'), read('b'), read('c'), read('r')];
+  let story = 0;
+  let turned = false;
+  const tell = ([who, a, b, c, r]) => { const all = { who, a, b, c, r, letter: who[0] }; for (const x of spots) x.textContent = all[x.dataset.s]; };
   let part = -1;
   let guest = 0;
   let laugh = 0;
   const at = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   const tick = () => {
+    const pc = ((clock?.currentTime || 0) % 10000) / 100;
+    // vymění se ve chvíli, kdy je chat zakrytý (@keyframes veil)
+    if (pc < 90) turned = false; else if (pc >= 95.2 && pc < 97.4 && !turned) { turned = true; story = (story + 1) % STORIES.length; tell(STORIES[story]); }
     const now = performance.now();
     if (now < laugh || document.hidden) return;
-    const pc = ((clock?.currentTime || 0) % 10000) / 100;
     let i = plan.findLastIndex(([from]) => pc >= from);
     if (i === part) return;
     part = i;
@@ -132,7 +147,7 @@ const buddy = chromik($('try-face'));
 const talk = $('talk');
 const made = new Map(); // tón → slib odpovědi
 const TONE = { auto: 'Podle chatu', flirt: 'Víc flirtu', humor: 'Víc humoru', short: 'Stručně', warm: 'Mile' };
-let scene = 'rande';
+let scene = 'kamarad';
 let said = '';
 let turn = 0; // když člověk začne znovu, staré odpovědi se zahodí
 
@@ -252,14 +267,16 @@ function again() {
   only('write');
 }
 $('retry').addEventListener('click', () => { again(); if (!phone) $('try-text').focus(); });
-$('scenes').replaceChildren(...Object.entries(SCENES).map(([id, s]) => { const b = pill(s.label, { scene: id }); b.setAttribute('aria-pressed', String(id === scene)); return b; }));
+$('scenes').replaceChildren(...Object.entries(SCENES).map(([id, s]) => { const b = pill(s.pick, { scene: id }); b.className = 'who-btn'; b.setAttribute('aria-pressed', String(id === scene)); return b; }));
 $('scenes').addEventListener('click', (e) => {
-  const p = e.target.closest('.pill');
+  const p = e.target.closest('.who-btn');
   if (!p || p.dataset.scene === scene) return;
   scene = p.dataset.scene;
   for (const b of $('scenes').children) b.setAttribute('aria-pressed', String(b === p));
   again();
   buddy.blink();
+  const box = $('scenes'); // na mobilu se řada posune, ať je vybrané vidět celé
+  box.scrollTo({ left: p.offsetLeft - 20, behavior: calm ? 'auto' : 'smooth' });
 });
 again();
 {
@@ -314,6 +331,7 @@ async function invite(terms) {
   }
   if (plan?.manage) $('price-plus').textContent += ' Zrušíš kdykoli v\u00a0nastavení.';
   $('pricing').hidden = false;
+  $('menu-price').hidden = false;
 })();
 
 // Dřívější verze webu byla appka, která se ukládala do prohlížeče. Tady ji odhlásíme, ať neukazuje staré stránky.

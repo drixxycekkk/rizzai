@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>codepsat: nevíš, co odepsat? Podrž tlačítko.</title>
-<meta name="description" content="Podržíš akční tlačítko na iPhonu a codepsat napíše odpověď do chatu tak, jak píšeš ty. Hned ji máš zkopírovanou.">
+<meta name="description" content="Kamarád, rande, práce, obchodní nabídka nebo e-mail. Podržíš tlačítko na iPhonu a codepsat napíše odpověď přesně jako ty.">
 <meta property="og:title" content="codepsat: nevíš, co odepsat? Podrž tlačítko.">
-<meta property="og:description" content="Odpověď do chatu napsaná tvým stylem, rovnou ve schránce.">
+<meta property="og:description" content="Odepíše na cokoliv a přesně jako ty. Kamarádovi, na rande, do práce i na e-mail.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="%APP_URL%/">
 <meta property="og:image" content="%APP_URL%/icons/nahled.jpg">
@@ -31,13 +31,14 @@
     <div class="in">
       <header class="brand">
         <span class="brand-link"><img src="img/klid.webp" width="320" height="320" alt=""><span class="word">codepsat</span></span>
+        <nav class="menu" aria-label="Na stránce"><a href="#zkus">Vyzkoušet</a><a href="#jak">Jak na to</a><a href="#pricing" id="menu-price" hidden>Cena</a><a href="#otazky">Otázky</a></nav>
         <a class="top-link" href="/nastaveni">Nastavení</a>
       </header>
     </div>
     <div class="in first">
   <section class="hero">
     <h1>Nevíš, co odepsat?</h1>
-    <p class="lead">Podrž tlačítko. codepsat přečte chat a&nbsp;napíše odpověď tak, jak píšeš ty.</p>
+    <p class="lead">Podrž tlačítko a&nbsp;máš odpověď. Kamarádovi, na&nbsp;rande i&nbsp;do práce. A&nbsp;zní přesně jako&nbsp;ty.</p>
   </section>
 
   <section class="get">
@@ -69,20 +70,20 @@
           </div>
           <div class="chat-head" aria-hidden="true">
             <svg class="back" viewBox="0 0 10 18"><path d="M8.5 1.5 1.5 9l7 7.5"/></svg>
-            <span class="avatar">S</span>
-            <span>Saša</span>
+            <span class="avatar" data-s="letter">S</span>
+            <span data-s="who">Saša</span>
           </div>
           <div class="chat">
             <p class="day" aria-hidden="true">Dnes 21:12</p>
-            <p class="msg them">jak se dneska máš?</p>
-            <p class="msg me">dneska uz toho mam fakt dost xd</p>
-            <p class="msg them">to znám 😅 a co víkend, máš něco v plánu?</p>
-            <div class="reply-row"><div><p class="msg me">zatim nic, ale jestli mas tip tak se necham premluvit xd</p><span class="seen" aria-hidden="true">Doručeno</span></div></div>
+            <p class="msg them" data-s="a">jak se dneska máš?</p>
+            <p class="msg me" data-s="b">dneska uz toho mam fakt dost xd</p>
+            <p class="msg them" data-s="c">to znám 😅 a co víkend, máš něco v plánu?</p>
+            <div class="reply-row"><div><p class="msg me" data-s="r">zatim nic, ale jestli mas tip tak se necham premluvit xd</p><span class="seen" aria-hidden="true">Doručeno</span></div></div>
             <i class="veil" aria-hidden="true"></i>
           </div>
           <div class="compose" aria-hidden="true">
             <span class="plus"><svg viewBox="0 0 12 12"><path d="M6 1v10M1 6h10"/></svg></span>
-            <span class="field"><span class="ph">Zpráva</span><span class="typed">zatim nic, ale jestli mas tip tak se necham premluvit xd</span><span class="send"><svg viewBox="0 0 12 12"><path d="M6 10.5V2M2.4 5.6 6 2l3.6 3.6"/></svg></span></span>
+            <span class="field"><span class="ph">Zpráva</span><span class="typed" data-s="r">zatim nic, ale jestli mas tip tak se necham premluvit xd</span><span class="send"><svg viewBox="0 0 12 12"><path d="M6 10.5V2M2.4 5.6 6 2l3.6 3.6"/></svg></span></span>
           </div>
           <span class="paste" aria-hidden="true">Vložit</span>
           <div class="kb" aria-hidden="true">
@@ -91,14 +92,14 @@
           </div>
           <div class="note" role="img" aria-label="Oznámení: Zkopírováno, stačí vložit. zatim nic, ale jestli mas tip tak se necham premluvit xd">
             <span class="note-icon" aria-hidden="true"><i></i><i></i></span>
-            <span class="note-body" aria-hidden="true"><strong>Zkopírováno, stačí vložit</strong><span>zatim nic, ale jestli mas tip tak se necham premluvit xd</span></span>
+            <span class="note-body" aria-hidden="true"><strong>Zkopírováno, stačí vložit</strong><span data-s="r">zatim nic, ale jestli mas tip tak se necham premluvit xd</span></span>
             <img class="note-thumb" src="img/klid.webp" width="320" height="320" alt="">
           </div>
           <i class="tap" aria-hidden="true"></i>
           <i class="flash" aria-hidden="true"></i>
         </div>
       </div>
-    <figcaption class="sr-only" id="demo-cap">Ukázka: podržíš akční tlačítko, odpověď se zkopíruje a stačí ji vložit.</figcaption>
+    <figcaption class="sr-only" id="demo-cap">Ukázka: podržíš akční tlačítko, odpověď se zkopíruje a stačí ji vložit. Postupně je vidět chat z rande, s kamarádem, se zákazníkem a s mámou.</figcaption>
   </figure>
     </div>
   </div>
@@ -107,16 +108,16 @@
     <div class="in">
       <section class="split try" id="zkus" aria-labelledby="try-h">
         <div>
-          <h2 id="try-h">Zkus to hned tady</h2>
-          <p class="sec-lead">Odepiš <span id="try-to">Saše</span> po svém. Na další zprávu už odepíše codepsat.</p>
-          <div class="pills scenes" id="scenes" role="group" aria-label="S kým si píšeš"></div>
+          <h2 id="try-h">Odepíše na&nbsp;cokoliv</h2>
+          <p class="sec-lead">Vyber si a&nbsp;zkus to. Odepiš <span id="try-to">Kubovi</span> po svém, na další zprávu už odepíše codepsat.</p>
+          <div class="whom" id="scenes" role="group" aria-label="Komu píšeš"></div>
         </div>
         <div>
           <div class="scene" id="scene">
             <img src="img/nebe-m.webp" width="1170" height="1950" alt="" loading="lazy">
             <span class="chromik" id="try-face" aria-hidden="true"><img src="img/klid.webp" width="320" height="320" alt="" loading="lazy"></span>
-            <p class="with" id="with">Saša</p>
-            <div class="talk" id="talk" aria-live="polite"><p class="say them">jak se dneska máš?</p></div>
+            <p class="with" id="with">Kuba</p>
+            <div class="talk" id="talk" aria-live="polite"><p class="say them">čau, žiješ?</p></div>
             <div class="act">
               <form class="write" id="write">
                 <input id="try-text" type="text" maxlength="160" placeholder="Napiš to po svém" aria-label="Tvoje zpráva" enterkeyhint="send" autocomplete="off">
@@ -137,21 +138,30 @@
         <div>
           <h2 id="learn-h">Píše přesně jako&nbsp;ty</h2>
           <p class="sec-lead">Všímá si délky zpráv, háčků i&nbsp;emoji. A&nbsp;když jeho návrh přepíšeš, příště ví, co změnit.</p>
-        </div>
-        <div>
           <div class="quote">
             <img src="img/smich.webp" width="320" height="320" alt="" loading="lazy">
             <p id="know">„Píšeš krátce, malými písmeny a&nbsp;bez háčků. Tečku na konci nedáváš.“</p>
           </div>
           <p class="under" id="know-note">Ukázka. Co ví o&nbsp;tobě, uvidíš v&nbsp;nastavení. Učení tam i&nbsp;vypneš.</p>
         </div>
+        <figure class="same">
+          <p class="say them">přijdeš v sobotu?</p>
+          <p class="say me"><small>Kdo píše krátce</small>jj jasny, v kolik</p>
+          <p class="say me"><small>Kdo píše celou větou</small>Přijdu. Mám něco přinést?</p>
+          <p class="say me"><small>Kdo má rád emoji</small>no jasnýýý 🥳 už se těším</p>
+          <figcaption>Stejná zpráva, tři lidé. Pokaždé to zní jako od nich.</figcaption>
+        </figure>
       </section>
     </div>
   </div>
 
   <div class="band dark">
     <div class="in">
-      <section aria-labelledby="steps-h">
+      <section class="apps" aria-labelledby="apps-h">
+        <h2 id="apps-h">Instagram, WhatsApp, Messenger, iMessage, Tinder, LinkedIn, Marketplace i&nbsp;e‑mail. <span>Co máš na obrazovce, na to ti odepíše.</span></h2>
+      </section>
+
+      <section id="jak" aria-labelledby="steps-h">
         <h2 id="steps-h">Za minutu to máš</h2>
         <ol class="cards">
           <li>
@@ -182,20 +192,6 @@
         </div>
       </section>
 
-      <section class="split" id="pozvi" aria-labelledby="inv-h" hidden>
-        <div>
-          <h2 id="inv-h">Pozvi kamaráda</h2>
-          <p class="sec-lead" id="inv-p"></p>
-        </div>
-        <div><div class="invite">
-          <img class="bg" src="img/nebe-m.webp" width="1170" height="1950" alt="" loading="lazy">
-          <img class="code" id="inv-qr" width="240" height="240" alt="QR kód codepsat">
-          <button class="cta" id="inv-send" type="button">Poslat odkaz</button>
-          </div>
-          <p class="under" id="inv-state" role="status"></p>
-        </div>
-      </section>
-
       <section class="split" id="pricing" aria-labelledby="pricing-h" hidden>
         <div>
           <h2 id="pricing-h">Nejdřív zkus, pak plať</h2>
@@ -207,11 +203,23 @@
         </div>
       </section>
 
-      <section class="split top-align" aria-labelledby="faq-h">
+      <section class="invite wide" id="pozvi" aria-labelledby="inv-h" hidden>
+        <picture><source media="(min-width: 920px)" srcset="img/nebe-d.webp"><img class="bg" src="img/nebe-m.webp" width="1170" height="1950" alt="" loading="lazy"></picture>
+        <div>
+          <h2 id="inv-h">Pozvi kamaráda</h2>
+          <p id="inv-p"></p>
+          <button class="cta" id="inv-send" type="button">Poslat odkaz</button>
+          <p class="small" id="inv-state" role="status"></p>
+        </div>
+        <img class="code" id="inv-qr" width="240" height="240" alt="QR kód codepsat">
+      </section>
+
+      <section class="split top-align" id="otazky" aria-labelledby="faq-h">
         <h2 id="faq-h">Časté otázky</h2>
         <div class="faq">
+          <details><summary>Na co všechno umí odepsat?</summary><p>Na chat, e‑mail, SMS, poptávku, inzerát, komentář i&nbsp;recenzi. Pozná, komu píšeš: s&nbsp;kamarádem mluví uvolněně, zákazníkovi slušně. Cenu ani termín za tebe nikdy neslíbí.</p></details>
           <details><summary>Co když mi návrh nesedne?</summary><p>Podrž tlačítko znovu. Přijde jiný nápad, ne ta samá věta jinak.</p></details>
-          <details><summary>V&nbsp;jakých appkách to funguje?</summary><p>V&nbsp;každé, kde máš chat na obrazovce: Instagram, WhatsApp, Messenger, iMessage i&nbsp;Tinder. Nikam se přes codepsat nepřihlašuješ.</p></details>
+          <details><summary>V&nbsp;jakých appkách to funguje?</summary><p>V&nbsp;každé, kde zprávu vidíš na obrazovce. Nikam se přes codepsat nepřihlašuješ.</p></details>
           <details><summary>Pozná to druhá strana?</summary><p>codepsat jí nic neposílá. Zprávu vkládáš a&nbsp;odesíláš ty. Pozor jen na Snapchat a&nbsp;na mizející zprávy na Instagramu a&nbsp;v&nbsp;Messengeru: tyhle appky umí druhému ukázat, že vznikl snímek obrazovky.</p></details>
           <details><summary>Nemám akční tlačítko</summary><p>Má ho iPhone&nbsp;15 Pro a&nbsp;novější. Na starším stačí dvakrát ťuknout na záda telefonu, průvodce ti ukáže, jak to zapnout. Na Androidu a&nbsp;na počítači nahraješ screenshot.</p></details>
           <details><summary>Umí i&nbsp;jiné jazyky?</summary><p>Ano. Odpoví jazykem, kterým si v&nbsp;chatu píšeš, třeba anglicky, slovensky nebo německy.</p></details>

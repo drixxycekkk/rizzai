@@ -4,11 +4,14 @@ Podržíš akční tlačítko na iPhonu a zkratka **codepsat** vyfotí obrazovku
 
 Každá zkratka má 5 odpovědí zdarma. Pak ji tlačítko pošle na web, kde si jde koupit předplatné (Stripe). Kdo nemá iPhone, nahraje screenshot na webu.
 
-Web (`public/`) má čtyři stránky:
+Odepisuje na cokoliv: kamarádovi, na rande, do práce, na nabídku, inzerát i e‑mail. Komu se píše, pozná model ze snímku (pole `vztah` v `lib/prompt.mjs`) a podle toho volí tón.
+
+Web (`public/`) má pět stránek:
 
 - `/` úvod (odkaz do storky): živý Chromík, ukázka na telefonu, vyzkoušení bez instalace, cena a otázky
 - `/navod` průvodce přidáním zkratky: stáhnout, dát na tlačítko (podle displeje pozná akční tlačítko, u starších iPhonů klepnutí na záda) a vyzkoušet na chatu přímo na stránce. Na počítači ukáže QR kód.
 - `/napsat` verze pro Android a počítač: člověk vybere, přetáhne nebo vloží screenshot a odpověď si zkopíruje. Platí pro ni stejné odpovědi zdarma, předplatné i učení.
+- `/admin` přehled pro majitele: čísla z provozu za heslem (viz níže), nikde na něj nevede odkaz
 - `/ucet` (vede tam i `/nastaveni`): odpovědi zdarma, předplatné, tón odpovědí a učení
 
 Po každé odpovědi server chat ještě jednou v klidu přepíše do textu bez jmen a učí se z něj, jak člověk píše. Snímky se neukládají.
@@ -140,6 +143,7 @@ Další adresy:
 | `CODEPSAT_SECRET` | – | tajný klíč pro odkazy na nastavení; bez něj přestanou platit po restartu |
 | `APP_URL` | adresa z Railway, jinak z požadavku | veřejná adresa webu pro odkazy a návrat z platby; nastav s vlastní doménou |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | – | kde se ukládají počty odpovědí, předplatné, naučený styl a přepisy chatů (místo souborů v `data/`) |
+| `CODEPSAT_ADMIN_PASSWORD` | – | heslo do přehledu na `/admin`, aspoň 12 znaků; bez něj je přehled vypnutý |
 | `CODEPSAT_FREE` | `5` | odpovědí zdarma na zkratku (platí jen se zapnutým placením) |
 | `CODEPSAT_CHAT_DAYS` | `365` | po kolika dnech se přepisy chatů samy smažou (`0` = nikdy). Web slibuje rok, tak při změně uprav i texty. |
 | `CODEPSAT_PLUS_DAILY` | `300` | strop odpovědí za den na zkratku s předplatným |
@@ -190,6 +194,13 @@ public/img/         obrázky vykreslené pro nás: Chromík (výrazy), iPhone z 
 public/sw.js        odhlásí service worker staré appky v prohlížečích, kde zůstal
 NAVOD.md            jak to nasadit a otestovat na iPhonu
 ```
+
+## Přehled pro majitele (`/admin`)
+
+- **Zapnutí:** nastavit `CODEPSAT_ADMIN_PASSWORD` a spustit poslední `supabase/schema.sql`. Změna hesla všechny odhlásí.
+- **Přihlášení** (`lib/admin.mjs`): podepsaná cookie na týden, 8 špatných pokusů z jedné adresy za čtvrt hodiny.
+- **Čísla** (`lib/stats.mjs`): počítá se jen kolikrát se co za den stalo, do tabulky `codepsat_dny` se přičítá každých 20 sekund. Žádné texty ani IP adresy. Návštěvy a odpovědi po dnech jsou až od nasazení přehledu, lidé a předplatné z tabulky `codepsat_phones`.
+- Cena umělé inteligence je odhad z počtu tokenů a ceníku v `lib/stats.mjs`. Platný účet je v Claude Console.
 
 ## Pozvánky, ukázky a verze zkratky
 

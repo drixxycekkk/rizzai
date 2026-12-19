@@ -173,5 +173,69 @@ revoke execute on function public.codepsat_refund(text, boolean) from public, an
 grant execute on function public.codepsat_take(text, integer) to service_role;
 grant execute on function public.codepsat_refund(text, boolean) to service_role;
 
+-- Čísla pro přehled na /admin: kolikrát se co který den stalo. Nic o jednotlivých lidech.
+create table if not exists public.codepsat_dny (
+  day date not null,
+  key text not null,                      -- web, navod, stazeni, zkouska, odpoved, chyba, v_kamarad…
+  n bigint not null default 0,
+  primary key (day, key)
+);
+alter table public.codepsat_dny enable row level security;
+revoke all on table public.codepsat_dny from anon, authenticated;
+grant select, insert, update, delete on table public.codepsat_dny to service_role;
+
+create or replace function public.codepsat_count(p_day date, p_counts jsonb)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  insert into public.codepsat_dny (day, key, n)
+  select p_day, e.key, e.value::bigint from jsonb_each_text(p_counts) e
+  on conflict (day, key) do update set n = codepsat_dny.n + excluded.n;
+$$;
+
+-- Souhrn za posledních p_days dní. Dny jsou podle pražského času.
+create or replace function public.codepsat_souhrn(p_days integer, p_free integer)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with mez as (select (now() at time zone 'Europe/Prague')::date - (p_days - 1) as od),
+  lide as (
+    select p.*, (p.created_at at time zone 'Europe/Prague')::date as den,
+           coalesce(p.plus_until > now(), false) as platici
+      from public.codepsat_phones p
+  ),
+  nove as (select * from lide, mez where replies > 0 and den >= mez.od),
+  starsi as (select * from lide where replies > 0 and created_at < now() - interval '14 days' and created_at >= now() - interval '90 days')
+  select jsonb_build_object(
+    'od', (select min(day) from public.codepsat_dny),
+    'dny', (select coalesce(jsonb_agg(jsonb_build_object('d', day, 'k', key, 'n', n)), '[]') from public.codepsat_dny, mez where day >= mez.od),
+    'nove', (select coalesce(jsonb_agg(x), '[]') from (select den as d, count(*) as n from nove group by den) x),
+    'lide', (select jsonb_build_object(
+      'celkem', count(*) filter (where replies > 0),
+      'aktivni', count(*) filter (where replies > 0 and last_used_at > now() - interval '7 days'),
+      'plati', count(*) filter (where platici),
+      'dluh', count(*) filter (where platici and sub_status = 'past_due')) from lide),
+    'cesta', (select jsonb_build_object(
+      'prvni', count(*),
+      'dosly', count(*) filter (where free_used >= p_free),
+      'plati', count(*) filter (where platici)) from nove),
+    'vraci', (select jsonb_build_object('z', count(*), 'zpet', count(*) filter (where last_used_at >= created_at + interval '7 days')) from starsi),
+    'navrhy', (select jsonb_build_object(
+      'sent', count(*) filter (where outcome = 'sent'),
+      'edited', count(*) filter (where outcome = 'edited'),
+      'own', count(*) filter (where outcome = 'own')) from public.codepsat_chats, mez where (created_at at time zone 'Europe/Prague')::date >= mez.od),
+    'pozvanky', (select jsonb_build_object('prislo', count(*) filter (where invited_by is not null), 'odmeneno', count(*) filter (where invite_paid)) from lide)
+  );
+$$;
+revoke execute on function public.codepsat_count(date, jsonb) from public, anon, authenticated;
+revoke execute on function public.codepsat_souhrn(integer, integer) from public, anon, authenticated;
+grant execute on function public.codepsat_count(date, jsonb) to service_role;
+grant execute on function public.codepsat_souhrn(integer, integer) to service_role;
+
 -- ať nové sloupce a tabulku hned vidí i API, přes které sem server chodí
 notify pgrst, 'reload schema';

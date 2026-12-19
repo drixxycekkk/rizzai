@@ -15,6 +15,8 @@ loadEnv(path.join(here, '.env'));
 const { createAI, AIError } = await import('./lib/ai.mjs');
 const { imageFrom, imageType } = await import('./lib/image.mjs');
 const { newPhoneId, validPhoneId, phoneKey, createTokens } = await import('./lib/ids.mjs');
+const { createStats } = await import('./lib/stats.mjs');
+const { createAdmin } = await import('./lib/admin.mjs');
 const { createPhones } = await import('./lib/phones.mjs');
 const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
@@ -61,8 +63,11 @@ const reminded = new Map(); // otisk zkratky → den poslední připomínky
 // Po kolika dnech se přepisy chatů samy smažou (0 = nikdy).
 const CHAT_DAYS = num(process.env.CODEPSAT_CHAT_DAYS, 365);
 
-const ai = await createAI();
 const phones = await createPhones({ dataDir: clean(process.env.CODEPSAT_DATA_DIR) || path.join(here, 'data') });
+const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' });
+const stats = createStats({ phones, log, today }); // čísla pro /admin
+const admin = createAdmin({ password: clean(process.env.CODEPSAT_ADMIN_PASSWORD), secret: clean(process.env.CODEPSAT_SECRET) });
+const ai = await createAI({ onUsage: stats.tokens });
 const billing = await createBilling({ phones });
 const tokens = createTokens(clean(process.env.CODEPSAT_SECRET));
 const invites = createInvites({ phones, billing, log });
@@ -146,7 +151,6 @@ function log(msg) {
 }
 
 // ---------- Denní strop ----------
-const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' });
 const usage = { day: today(), total: 0, byIp: new Map(), byPhone: new Map(), tries: 0, triesByIp: new Map() };
 // kolik odpovědí se právě píše: pro jednu zkratku a z jedné IP adresy
 const busyPhone = new Map();
@@ -305,7 +309,7 @@ async function reply(req, res) {
       writing.catch(() => {}); // chyba se vyřeší níž, až se na odpověď čeká
     }
     let t;
-    try { t = await phones.take(phone, FREE); } catch (e) { controller.abort(); log(`úložiště: ${e.message}`); return fail('failed'); }
+    try { t = await phones.take(phone, FREE); } catch (e) { controller.abort(); stats.error('databaze'); log(`úložiště: ${e.message}`); return fail('failed'); }
     if (t && !t.ok) { // než pošleme člověka platit, zkusíme odměny za pozvané kamarády
       const won = await invites.refresh(phone, codeFrom(req));
       if (won?.claimed || won?.added) t = await phones.take(phone, FREE).catch(() => t);
@@ -352,6 +356,9 @@ async function reply(req, res) {
     const who = plan.plus ? ', předplatné' : plan.left !== null ? `, zdarma zbývá ${plan.left}` : '';
     const tone = plan.tone && toneOf(plan.tone) !== 'auto' ? `, tón ${toneOf(plan.tone)}` : '';
     const how = `${tone}${plan.style?.text ? ', zná styl' : ''}${before.length ? `, ${before.length + 1}. návrh` : ''}`;
+    stats.hit('odpoved');
+    stats.hit('ms', Date.now() - started);
+    stats.hit(`v_${r.email ? 'email' : r.whom || 'nejasne'}`);
     log(`odpověď ok ${Date.now() - started} ms, ${Math.round(image.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
     let title = okTitle(plan.left);
     if (old && reminded.get(phone) !== today()) { reminded.set(phone, today()); title = 'Zkopírováno · nová verze v nastavení'; }
@@ -365,6 +372,7 @@ async function reply(req, res) {
     await giveBack();
     const e = err instanceof AIError ? err : new AIError('internal', err?.message);
     if (res.destroyed) return; // zkratka to mezitím vzdala
+    if (e.code !== 'aborted' || timedOut) stats.error(timedOut ? 'timeout' : e.code);
     log(`odpověď chyba: ${timedOut ? 'timeout' : `${e.code} ${e.message}`}`);
     return fail(timedOut ? 'slow' : e.code === 'rate_limit' ? 'busy' : e.code === 'refusal' ? 'refusal' : 'failed');
   } finally {
@@ -393,6 +401,7 @@ async function tryOut(req, res) {
   try {
     const r = await ai.tryOut({ text, tone, scene }, { signal: AbortSignal.timeout(9000) });
     if (!r.reply) return ready();
+    stats.hit('zkouska');
     log(`zkouška ok ${Date.now() - started} ms`);
     return sendJSON(res, 200, { reply: r.reply, ready: false });
   } catch (e) {
@@ -566,8 +575,10 @@ async function api(req, res, url) {
         log(`Stripe (platba se zákazníkem): ${e.message}, zkouším bez něj`);
         url = await billing.checkout(phone, body.t, appUrl(req), null);
       }
+      stats.hit('platba');
       return sendJSON(res, 200, { url });
     } catch (e) {
+      stats.error('stripe');
       log(`Stripe (platba): ${e.message}`);
       return sendJSON(res, 502, { code: 'stripe' });
     }
@@ -585,6 +596,39 @@ async function api(req, res, url) {
       return sendJSON(res, 500, { code: 'internal' }); // Stripe to zkusí znovu
     }
   }
+  if (p.startsWith('/api/admin')) return adminApi(req, res, url);
+  return sendJSON(res, 404, { code: 'not_found' });
+}
+
+// ---------- Přehled pro majitele (/admin) ----------
+async function adminApi(req, res, url) {
+  const https = appUrl(req).startsWith('https://');
+  if (url.pathname === '/api/admin/login' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const r = admin.login(body?.password, clientIp(req), https);
+    if (!r.cookie) {
+      log(`přehled: přihlášení se nepovedlo (${r.code})`);
+      await new Promise((ok) => { setTimeout(ok, 400); });
+      return sendJSON(res, r.code === 'too_many' ? 429 : 401, { code: r.code });
+    }
+    res.setHeader('Set-Cookie', r.cookie);
+    return sendJSON(res, 200, { ok: true });
+  }
+  if (url.pathname === '/api/admin/logout' && req.method === 'POST') {
+    res.setHeader('Set-Cookie', admin.logout(https));
+    return sendJSON(res, 200, { ok: true });
+  }
+  if (url.pathname === '/api/admin' && req.method === 'GET') {
+    if (!admin.ready) return sendJSON(res, 503, { code: admin.reason });
+    if (!admin.signedIn(req)) return sendJSON(res, 401, { code: 'login' });
+    const days = [7, 30, 90].includes(Number(url.searchParams.get('days'))) ? Number(url.searchParams.get('days')) : 30;
+    try {
+      return sendJSON(res, 200, await stats.overview({ days, free: FREE, model: ai.model, billing }));
+    } catch (e) {
+      log(`přehled: ${e.message}`);
+      return sendJSON(res, 502, { code: /codepsat_souhrn/.test(e.message) ? 'schema' : 'storage' });
+    }
+  }
   return sendJSON(res, 404, { code: 'not_found' });
 }
 
@@ -592,6 +636,7 @@ async function api(req, res, url) {
 async function serveStatic(req, res, url) {
   // zkratka: odkaz z iCloudu, jinak soubor
   if (url.pathname === '/zkratka') {
+    stats.visit('stazeni', req, clientIp(req));
     const to = SHORTCUT_URL || (fs.existsSync(SHORTCUT_FILE) ? '/codepsat.shortcut' : '/');
     res.writeHead(302, { Location: to, 'Cache-Control': 'no-store' });
     return res.end();
@@ -622,6 +667,8 @@ async function serveStatic(req, res, url) {
     ...(path.extname(file) === '.shortcut' ? { 'Content-Disposition': 'attachment; filename="codepsat.shortcut"' } : {}),
   };
   const version = url.searchParams.get('v');
+  const page = { '/index.html': 'web', '/navod': 'navod', '/navod.html': 'navod', '/codepsat.shortcut': 'stazeni' }[rel];
+  if (page) stats.visit(page, req, clientIp(req));
   const missing = () => sendFile(req, res, path.join(PUBLIC, '404.html'), { status: 404, fill, headers });
   if (rel === '/404' || rel === '/404.html') return missing();
   if (await isFile(file)) return sendFile(req, res, file, { fill, headers, version });
@@ -661,6 +708,7 @@ server.listen(PORT, () => {
   console.log(`  placení:   ${billing.enabled ? `zapnuté, ${FREE} ${odpovedi(FREE)} zdarma, pak předplatné (Stripe)` : `vypnuté, všechno zdarma (${billing.reason})`}`);
   if (billing.enabled) console.log(`  úložiště:  ${store}`);
   if (billing.enabled) console.log(`  učení:     z přepisů chatů, ${CHAT_DAYS > 0 ? `po ${CHAT_DAYS} dnech se smažou` : 'bez omezení doby'}`);
+  console.log(`  přehled:   ${admin.ready ? '/admin' : `vypnutý (CODEPSAT_ADMIN_PASSWORD ${admin.reason === 'short' ? 'musí mít aspoň 12 znaků' : 'není nastavené'})`}`);
   console.log(`  strop:     zdarma ${PER_IP || 'bez limitu'} na IP a ${DAILY_CAP || 'bez limitu'} celkem za den, s předplatným ${PLUS_DAILY || 'bez limitu'} na zkratku`);
   const file = fs.existsSync(SHORTCUT_FILE);
   console.log(`  zkratka:   ${SHORTCUT_URL || (file ? 'stáhne se soubor codepsat.shortcut (odkaz z iCloudu chybí: SHORTCUT_ICLOUD_URL)' : 'chybí odkaz z iCloudu (SHORTCUT_ICLOUD_URL) i soubor public/codepsat.shortcut')}`);

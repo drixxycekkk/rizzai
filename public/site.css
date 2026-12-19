@@ -376,7 +376,6 @@ h2 { margin: 0; font: 600 40px/1.04 var(--font-d); letter-spacing: -0.03em; text
 .hold.down { transform: scale(0.975); }
 .hold.down::before { transform: none; transition: transform 0.45s linear; }
 .again-btn { display: block; width: 100%; height: 60px; border: 0; border-radius: 30px; background: rgba(255, 255, 255, 0.9); color: #0B0C0E; font: 600 17px/1 var(--font); cursor: pointer; }
-.scenes { margin-top: 22px; }
 .with { margin: 8px 0 0; color: #fff; font-size: 15px; font-weight: 600; text-align: center; }
 .talk.mail .say { max-width: 94%; }
 .say { white-space: pre-line; }
@@ -631,9 +630,10 @@ label.row { cursor: pointer; }
   .home h1 { font-size: 92px; line-height: 0.95; }
   .home h2 { font-size: 60px; line-height: 1; }
   .home .hero .lead { max-width: 480px; margin-top: 26px; font-size: 22px; }
-  .home .get, .home .inapp { max-width: 440px; }
+  .home .get { max-width: 560px; }
+  .home .inapp { max-width: 440px; }
   .home .get { margin-top: 32px; }
-  .home .demo { grid-column: 2; grid-row: 1 / 4; margin: 170px 0 0; height: 590px; }
+  .home .demo { grid-column: 2; grid-row: 1 / 4; margin: 188px 0 0; height: 590px; }
   .home .top .sky { height: 112%; bottom: -12%; }
   .home .top .sky::after { display: block; }
   .home .top .sky img { height: 100%; }
@@ -699,6 +699,71 @@ label.row { cursor: pointer; }
   .peek .chromik, .desk .chromik, .pay .chromik, .lost .chromik { view-transition-name: chromik; }
 }
 
-.split .invite { margin-top: 30px; }
-@media (min-width: 920px) { .split .invite { margin-top: 0; } }
 .alt { margin-right: 22px; }
+
+/* ---------- odepíše na cokoliv: komu píšeš, velkým písmem ---------- */
+.menu { display: none; }
+.whom { display: flex; gap: 22px; margin: 26px -20px 0; padding: 4px 20px; overflow-x: auto; scrollbar-width: none; }
+.whom::-webkit-scrollbar { display: none; }
+.who-btn { flex: none; min-height: 44px; padding: 0; border: 0; background: none; color: #8A8E97; font: 600 28px/1.15 var(--font-d); letter-spacing: -0.03em; text-align: left; cursor: pointer; transition: color 0.2s; }
+.who-btn[aria-pressed='true'] { color: var(--fg); }
+.whom + * { margin-top: 0; }
+#zkus .scene { margin-top: 20px; }
+
+/* stejná zpráva, tři lidé */
+.same { position: relative; display: flex; flex-direction: column; gap: 14px; margin: 30px 0 0; padding: 30px 20px 24px; border-radius: 34px; background: linear-gradient(#DCEBFF, #EFF5FF); }
+.same .say.them { margin-bottom: 8px; }
+.same .say.me { padding-top: 10px; }
+.same .say:nth-of-type(3) { background: var(--blue); }
+.same .say:nth-of-type(4) { background: #14509F; }
+.same small { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 500; opacity: 0.8; }
+.same figcaption { margin-top: 14px; color: #3B4A63; font-size: 15px; font-weight: 500; text-align: center; text-wrap: balance; }
+.home .quote { flex-direction: row; gap: 16px; padding: 18px 22px 18px 16px; border-radius: 28px; background: var(--card); text-align: left; }
+.home .quote img { width: 72px; height: 72px; }
+.home .quote p { font-size: 18px; line-height: 1.3; letter-spacing: -0.018em; text-wrap: pretty; }
+
+/* appky jako jedna velká věta */
+.apps h2 { text-wrap: pretty; }
+.apps span { color: var(--fg-2); }
+
+/* pozvánka přes celou šířku */
+.invite.wide { padding: 40px 22px 34px; }
+.invite.wide .small { max-width: 360px; margin-top: 14px; color: #0B2A66; font-size: 14px; font-weight: 500; }
+.invite.wide .cta { margin-top: 22px; }
+.invite.wide > div { display: contents; }
+.invite.wide .code { order: 1; }
+.invite.wide .cta { order: 2; margin-top: 0; }
+.invite.wide .small { order: 3; }
+
+@media (min-width: 920px) {
+  .menu { display: flex; gap: 30px; margin: 0 30px 0 auto; }
+  .menu a { padding: 12px 0; color: #fff; font-size: 16px; font-weight: 500; text-decoration: none; }
+  .menu a:hover { text-decoration: underline; text-underline-offset: 5px; }
+  .menu + .top-link { margin-left: 0; }
+  .split.try { gap: 60px; align-items: center; }
+  .whom { flex-direction: column; align-items: flex-start; gap: 0; margin: 34px 0 0; padding: 0; overflow: visible; }
+  .who-btn { min-height: 0; padding: 4px 0; font-size: 42px; }
+  .who-btn:hover { color: #55585F; }
+  .who-btn[aria-pressed='true']:hover { color: var(--fg); }
+  #zkus .scene { margin-top: 0; }
+  .same { gap: 18px; margin-top: 0; padding: 48px 44px 36px; }
+  .same figcaption { margin-top: 18px; font-size: 17px; }
+  .home .quote { margin-top: 40px; padding: 24px 30px 24px 22px; }
+  .home .quote img { width: 92px; height: 92px; }
+  .home .quote p { font-size: 22px; }
+  .home .apps h2 { font-size: 76px; line-height: 1.02; }
+  .invite.wide { flex-direction: row; justify-content: space-between; min-height: 480px; padding: 56px 72px; text-align: left; border-radius: 44px; }
+  .invite.wide .bg { object-position: 50% 60%; }
+  .invite.wide > div { display: block; max-width: 520px; }
+  .invite.wide p { font-size: 21px; text-wrap: pretty; }
+  .invite.wide .cta { width: auto; min-width: 220px; margin-top: 30px; }
+  .invite.wide .small { font-size: 15px; }
+  .invite.wide .code { width: 320px; height: 320px; margin: 0; padding: 10px; border-radius: 44px; }
+}
+/* karty při posouvání lehce dojedou na místo */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .scene, .same, .shot, .invite.wide, .cards li, .price-card { animation: settle linear backwards; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+  }
+}
+@keyframes settle { from { transform: translateY(56px) scale(0.97); } }
