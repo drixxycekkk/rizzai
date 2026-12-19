@@ -133,7 +133,7 @@ Další adresy:
 | Proměnná | Výchozí | K čemu |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | – | klíč ke Claude API (na hostingu povinný) |
-| `CODEPSAT_MODEL` | `claude-sonnet-5-5` | model, který píše odpovědi (`claude-haiku-5-5` je zhruba 20× levnější, ale slabší) |
+| `CODEPSAT_MODEL` | `claude-haiku-5-5` | model, který píše odpovědi (`claude-sonnet-5-5` je o něco lepší, ale zhruba 10× dražší) |
 | `CODEPSAT_READER` | `claude-haiku-5-5` | levný model na čtení: kdo psal poslední, přepis chatu, styl člověka, vyzkoušení na webu |
 | `CODEPSAT_EFFORT` | `low` | úsilí modelu; vyšší je pomalejší a dražší |
 | `CODEPSAT_THINK` | zapnuté | `0` = model odpovídá bez krátkého rozmyšlení (rychlejší, ale slabší odpovědi) |
@@ -182,6 +182,7 @@ lib/image.mjs       vytažení obrázku z požadavku a kontrola formátu
 lib/ids.mjs         číslo zkratky, jeho otisk a podepsané odkazy na nastavení
 lib/phones.mjs      počty odpovědí, nastavení, předplatné a přepisy (Supabase, nebo soubory)
 lib/tones.mjs       tóny odpovědí a pokyny pro model
+lib/mozek/          příručka od Opusu, podle které Haiku odpovídá (odpoved.md, a dalsi.md, když naposled psal uživatel)
 lib/billing.mjs     Stripe: cena, platba, portál, webhooky
 lib/try.mjs         vyzkoušení na úvodu: připravená odpověď, když AI zrovna nejde
 lib/assets.mjs      soubory webu: komprese, otisky v adresách (dlouhá cache), bezpečnostní hlavičky

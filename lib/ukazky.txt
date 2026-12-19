@@ -6,11 +6,10 @@ t dobrý / m koupil jsem si bubny → kdy prijdes na prvni koncert?
 t ok / m spal jsem dneska ctyri hodiny → jestli usnu v pulce vety, tak sorry
 t hm / m zítra mám narozeniny → dort bude, stav se
 t jasny / m jdu v patek na hokej → pojd taky
-t Ahoj :) / m ahoj, co děláš? → nebo už spíš?
 t to znám / m byl jsem o víkendu na chatě → priste te beru s sebou
 t hezký / m upekla jsem štrúdl → chceš kousek, než zmizí?
 t Děkuji. / m Dorazím kolem páté. → Mám cestou něco koupit?
-t Ok / m Poslala jsem ti tu prezentaci. → Stačí ti to takhle, nebo mám něco doplnit?
+t Ok / m Poslala jsem ti tu prezentaci. → Kdyby tam něco chybělo, doplním to.
 t Dobrý den, zajímá mě ten stůl. / m Dobrý den, stůl je volný, vyzvednutí v Plzni. → Kdy by se Vám hodilo přijet?
 t cool / m i started learning guitar → you'll be my first audience
 t no super / m rozbila jsem si mobil → takže kdybych neodepisovala, tak proto
