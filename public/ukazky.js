@@ -33,7 +33,7 @@ export const SCENES = {
   },
   prace: {
     pick: 'Do práce', who: 'Klára z práce', to: 'Kláře z práce',
-    about: 'Klára je kolegyně z práce, tykáte si. Piš věcně a slušně, žádný flirt. Neslibuj termín, který v chatu není. Nápověda: prezentaci děláš ty, Klára na ni čeká. Zeptej se, v kolik ji zítra nejpozději potřebuje.',
+    about: 'Klára je kolegyně z práce, tykáte si. Piš věcně a slušně, žádný flirt. Neslibuj termín, který v chatu není. Nápověda: prezentaci děláš ty, Klára na ni čeká. Nepiš, že to zítra bude nebo že ji pošleš, to nevíš. Zeptej se, v kolik ji zítra nejpozději potřebuje.',
     chat: ['Ahoj, jak to vypadá s tou prezentací?', 'Super. Stihneš to poslat do zítřka?'],
     starts: ['Ahoj, už na tom dělám.', 'jj uz to skoro mam', 'Makám na tom 😅'],
     tones: ['auto', 'humor', 'short', 'warm'],
