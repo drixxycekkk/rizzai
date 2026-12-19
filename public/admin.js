@@ -223,6 +223,7 @@ $('reload').addEventListener('click', load);
 let wide = 0;
 new ResizeObserver(() => { const w = $('chart').clientWidth; if (data && w && w !== wide) { wide = w; chart(); } }).observe($('chart'));
 
+$('peek').addEventListener('change', () => { $('pass').type = $('peek').checked ? 'text' : 'password'; });
 $('login').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('enter').disabled = true;
@@ -233,8 +234,8 @@ $('login').addEventListener('submit', async (e) => {
     code = r.ok ? null : (await r.json()).code;
   } catch { /* bez připojení */ }
   $('enter').disabled = false;
-  if (!code) { $('pass').value = ''; load(); return; }
-  $('login-bad').textContent = { bad_password: 'Tohle heslo nesedí.', too_many: 'Moc pokusů. Zkus to znovu za čtvrt hodiny.' }[code] || 'Nejde se připojit. Zkus to znovu.';
+  if (!code) { $('pass').value = ''; $('peek').checked = false; $('pass').type = 'password'; load(); return; }
+  $('login-bad').textContent = { bad_password: 'Tohle heslo nesedí. Dej Ukázat heslo a porovnej ho s CODEPSAT_ADMIN_PASSWORD v Railway.', too_many: 'Moc pokusů. Zkus to znovu za čtvrt hodiny.' }[code] || 'Nejde se připojit. Zkus to znovu.';
   $('login-bad').hidden = false;
   $('pass').select();
 });
