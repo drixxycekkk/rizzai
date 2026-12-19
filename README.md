@@ -137,6 +137,7 @@ Další adresy:
 | `CODEPSAT_READER` | `claude-haiku-5-5` | levný model na čtení: kdo psal poslední, přepis chatu, styl člověka, vyzkoušení na webu |
 | `CODEPSAT_EFFORT` | `low` | úsilí modelu; vyšší je pomalejší a dražší |
 | `CODEPSAT_THINK` | zapnuté | `0` = model odpovídá bez krátkého rozmyšlení (rychlejší, ale slabší odpovědi) |
+| `CODEPSAT_WAIT` | `4500` | kolik milisekund nejvýš čekat na odpověď s rozmyšlením, pak odejde ta rychlá |
 | `STRIPE_SECRET_KEY` | – | tajný klíč Stripe; bez něj, ceny a webhooku je placení vypnuté |
 | `STRIPE_PRICE` | – | ID ceny předplatného (`price_…`) |
 | `STRIPE_WEBHOOK_SECRET` | – | podpisový klíč webhooku (`whsec_…`) |

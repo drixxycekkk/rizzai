@@ -722,6 +722,9 @@ function lanAddress() {
 }
 
 if (billing.enabled) learning.cleanup();
+// Jedna nezachycená chyba (třeba zrušené volání modelu) nesmí shodit server všem ostatním.
+process.on('unhandledRejection', (e) => { log(`nezachycená chyba: ${e?.stack || e}`); stats.error('internal'); });
+
 server.listen(PORT, () => {
   const lan = lanAddress();
   const store = phones.kind === 'supabase' ? 'Supabase' : 'soubor data/phones.json (jen na zkoušku)';
