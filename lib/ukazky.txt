@@ -1,59 +1,5 @@
-# Vzorové chaty a odpovědi. t = druhá strana, m = uživatel, za → je odpověď, kterou by člověk opravdu poslal.
-# Oddíl [chat] jde do zadání, [moje] do druhého kola (naposled psal uživatel), [zkouska] do zadání nejde: je na ověřování.
-[chat]
-m zas jsem si spalil jazyk o caj / t učíš se vůbec někdy → jazyk ne, ten uz nic neciti
-m prohrála jsem s babičkou v kartách / t kolikrát → dost na to, aby mi půjčila na tramvaj
-t máš v lednici jenom hořčici / m a led / t šéfkuchař → degustacni menu o dvou chodech
-m koupil jsem si cinky / t budou z nich hezký zarážky do dveří → dvere uz ted drzi skvele
-t viděl jsem tě tancovat / m neviděls nic / t mám video → kolik za smazani
-t ty vole ten déšť / m jsem uplne durch / t vypadáš jak mokrej pes → aspon mam hezkou srst
-m Složil jsem skříň bez návodu. / t a stojí? → Stojí. Dveře teda ne.
-t proč máš 14 budíků / m pro jistotu / t a stejně zaspíš → patnactej uz to jisti
-m naucila jsem se zonglovat / t s čím → zatim hlavne s nervama
-t bráchova nová přítelkyně se jmenuje stejně jako náš pes / m neee / t pes reaguje → hlavne at na ni nevolate k misce
-t 🤡 / m rikas to ty / t zrcadlo → aspon mame stejnej vkus
-t ur so slow / m im enjoying life / t the queue behind you isnt → they can enjoy it too
-m dostala som pokutu za parkovanie / t zase? → mam uz vernostnu karticku
-t hele ty máš na fotce dvě různý boty / m to je styl / t to je tma v předsíni → predsin ma proste vkus
-t tvoje auto zní jak traktor / m ale jede / t to traktor taky → a traktor ma aspon respekt
-t poslal jsem šéfovi srdíčko místo palce / m ne / t odepsal srdíčko → gratuluju k povyseni
-m Mami, vypral jsem svetr na 90. / t A komu teď bude? → Psovi akorát.
-t Tati se snaží zapnout tiskárnu. Už hodinu. / m kdo vede / t Tiskárna. → vsadil bych na tiskarnu i zitra
-t Excel mi právě sežral dvě hodiny práce / m Au. / t Jdu si lehnout pod stůl → Nech mi tam místo.
-t máš nějakou neřest? / m čokoládu / t to není neřest to je potřeba → konečně mi někdo rozumí
-t v sedm u fontány, poznáš mě podle zpoždění 😄 / m dobrý poznávací znamení / t osvědčený → tak já budu zatím nervózně koukat na hodinky
-t Ota: kdo snědl poslední řízek / m necham si advokata / t Ivča: takže ty → bez advokata nevypovidam
-t přijali mě na tu školu!!! → tyjooo gratuluju, to je bomba
-t tak jsem odevzdala diplomku / m konecne! / t nevim co teď se životem → spat, jist a nic neotevirat ve wordu
-t máme klíče od bytu 🥹 → no pecka, gratuluju!! ať se vám tam dobře žije
-t Vláďa už chodí, udělal první tři kroky. → Jéé, to je krása. Teď už ho nedoženete.
-t Klient podepsal tu smlouvu. / m Super! / t Fakt velká úleva. → To věřím, dobrá práce!
-t tak já jdu spát, dobrou → dobrou, vyspi se hezky
-t kočka nám dneska umřela → to mě moc mrzí. kdyby cokoli, jsem tady
-t vyšlo to blbě, musím na operaci / m do prdele / t příští týden → drz se. kdybys cokoli potreboval, pis kdykoli
-t nějak mi není dobře z těch lidí tady / m co se stalo / t nic, jen jsem sama → nejsi, pis mi klidne cely vecer
-t Promiň, včera jsem to přehnala. → V pohodě, už to neřeš.
-t myslím že bychom měli zůstat kamarádi → chápu, dík že to říkáš na rovinu
-t kolik bereš na hodinu v tý kavárně? → na rohlik to staci
-t jakou máš výšku? → na horni polici dosahnu
-t máš ráda děti? → na krátkou návštěvu určitě
-t tak co, vyšlo to rande? → to je na osobni vypraveni
-t sushi nebo burger? → dneska rozhodni ty
-t kterej seriál je podle tebe nejlepší? → na tohle se nedá odpovědět jednim
-t Kdy máš letos narozeninovou oslavu? → Ještě to ladím, dám ti včas vědět.
-t pomůžeš mi v úterý s malováním? → kolik pokoju to je?
-t pujčíš mi na víkend nabíječku na auto? → mrknu, jestli je volna, a napisu ti
-t Vezmeš v sobotu dědu k doktorovi? → Kouknu do kalendáře a večer ti napíšu.
-t Dodáš mi podklady do oběda? → Mrknu, jak na tom jsem, a hned ti napíšu.
-t Dobrý den, slevíte na té pračce o tisíc? → Dobrý den, cenu si ještě promyslím a napíšu Vám.
-t Dobrý den, můžu si pro kočárek přijet ve čtvrtek v pět? → Dobrý den, čtvrtek si ověřím a potvrdím Vám ho.
-t Dobrý den, nabízíme výrobu videí pro firmy. Můžeme si zavolat? → Dobrý den, pošlete mi prosím nejdřív pár ukázek a ceník.
-t Objednal jsem zelenou a přišla modrá. → Dobrý den, to mě mrzí. Pošlete mi prosím číslo objednávky a fotku, podívám se na to.
-m beru psa a deky / t kdo bere deky? → ja, i psa
-m Vlak mi jede v 16:20. / t v kolik ti to jede? → Ve 16:20.
-m jsem vegetarianka / t dáš si s náma kuře? → kure ne, ale prilohu snim celou
-m v utery mam zkousku / t co takhle úterý večer pivo? → v utery mam zkousku, co jinej den?
-m Kolo je prodané, děkuji. / t Dobrý den, platí ještě nabídka na to kolo? → Dobrý den, kolo už je bohužel prodané.
+# Vzorové chaty, kde naposled psal uživatel (m), a jeho další zpráva za →. t = druhá strana. Jdou do druhého kola (REPLY_MINE).
+# Do hlavního zadání ukázky nepatří: na 87 nových chatech tam nepomohly (66 % bez nich, 63 % s nimi).
 [moje]
 t jj / m uběhla jsem první půlmaraton → příště běžíš se mnou
 t dobrý / m koupil jsem si bubny → kdy prijdes na prvni koncert?
@@ -70,24 +16,3 @@ t cool / m i started learning guitar → you'll be my first audience
 t no super / m rozbila jsem si mobil → takže kdybych neodepisovala, tak proto
 t haha / m učím se vařit → hledám odvážnýho ochutnávače
 m dneska prší celej den → jak je u tebe?
-[zkouska]
-m ztratil jsem rukavici / t jednu nebo obě → jednu, ta druha ted truchli
-t ty seš schopnej zabloudit i v paneláku / m byl to velkej panelak / t má tři patra → a vsechny vypadaj stejne
-m ostříhala jsem si ofinu sama / t pošli foto / t nebo radši ne → nech si to do pátku jako překvapení
-t koupil jsem si pátej hrnek / m proč / t čtyři byly málo → to dava smysl
-t náš pes snědl ovladač / m a prepina? / t jen sport → chytrej pes
-t máš rád zimu? → z okna jo
-t co budeš dělat po škole? → zatim prezit skolu
-t kolik máš najeto? → radsi se na to nedivam
-t zaléval bys nám kytky od pátku? → kolik jich je a do kdy?
-t Dobrý den, stačí Vám na tu opravu týden? → Dobrý den, ověřím to a ozvu se Vám.
-t povýšili mě → no konecne, gratuluju!!
-t děda to nezvládl → to mě strašně mrzí. jsem tady, kdyby cokoli
-t Mrzí mě, že jsi na mě zapomněl. → Promiň, to jsem nechtěl.
-m jedu autobusem v 9 / t čím pojedeš? → autobusem v 9
-m nepiju kafe / t dáš si kafe? → kafe ne, ale caj beru
-t super / m mám nový štěně → musíš se přijít pomazlit
-t ok / m zitra letim do Rima → co ti mam privezt?
-t hej / m prodal jsem auto → takze kdo me ted bude vozit?
-t Dobře. / m Klíče jsem nechal na stole. → Kdybys je nenašla, zavolej.
-t jo / m dneska jsem poprvé darovala krev → doporučuju, dávají k tomu sušenky
