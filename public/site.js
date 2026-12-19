@@ -136,6 +136,9 @@ let scene = 'rande';
 let said = '';
 let turn = 0; // když člověk začne znovu, staré odpovědi se zahodí
 
+// kouká za prstem i za myší
+for (const t of ['pointermove', 'pointerdown']) $('scene').addEventListener(t, (e) => buddy.lookAt(e.clientX, e.clientY, 1400), { passive: true });
+
 function bubble(from, text) {
   const p = document.createElement('p');
   p.className = `say ${from} pop`;
@@ -180,7 +183,7 @@ async function start(text) {
   if (my !== turn) return;
   dots.remove();
   bubble('them', SCENES[scene].chat[1]);
-  buddy.look(0, -0.5, 60000);
+  buddy.look(0, -0.5, 2500);
   only('hold');
 }
 
@@ -192,7 +195,7 @@ async function answer(tone) {
   mine?.remove();
   only(null);
   buddy.mood('premysli');
-  buddy.look(0.25, 0.3, 60000);
+  buddy.look(0.25, 0.3, 4000);
   mine = bubble('me', null);
   const [d] = await Promise.all([write(tone), wait(calm ? 0 : 480)]);
   if (my !== turn) return;
@@ -269,6 +272,28 @@ again();
   hold.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
+// ---------- pozvánka ----------
+/** Kdo už v tomhle prohlížeči otevřel nastavení, má tu rovnou svůj kód. Ostatním QR kód otevře web. */
+async function invite(terms) {
+  $('inv-p').textContent = `Ty dostaneš ${terms.me}\u00a0odpovědí zdarma, kamarád ${terms.friend}\u00a0navíc.${terms.off ? ` S\u00a0předplatným máš k\u00a0tomu ${terms.off}\u00a0% slevu na další platbu.` : ''}`;
+  let mine = null;
+  try {
+    const post = (url, o) => fetch(url, { method: 'POST', ...o }).then((r) => (r.ok ? r.json() : null));
+    let t = localStorage.getItem('codepsat_t');
+    const web = localStorage.getItem('codepsat_web');
+    if (!t && web) t = (await post('api/link', { headers: { 'X-Codepsat-Id': web } }))?.t;
+    if (t) mine = (await post('api/account', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t }) }))?.invite;
+  } catch { /* soukromé okno nebo bez připojení */ }
+  const link = mine?.url || `${location.origin}/`;
+  $('inv-qr').src = mine ? `/qr.svg?p=${mine.code}` : '/qr.svg?k=web';
+  $('inv-state').textContent = mine ? 'Tohle je tvoje pozvánka. Odměna přijde, až ji kamarád začne používat.' : 'Tenhle kód otevře web. Svoji pozvánku s odměnou najdeš v\u00a0nastavení: podrž tlačítko na ploše.';
+  $('inv-send').addEventListener('click', async () => {
+    if (navigator.share && phone) { try { await navigator.share({ text: 'Nevíš, co odepsat? codepsat to napíše tak, jak píšeš ty.', url: link }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(link); $('inv-send').textContent = 'Odkaz je zkopírovaný'; setTimeout(() => { $('inv-send').textContent = 'Poslat odkaz'; }, 2500); } catch { $('inv-state').textContent = link; }
+  });
+  $('pozvi').hidden = false;
+}
+
 // ---------- cena a učení ----------
 (async () => {
   const s = await json('api/status');
@@ -276,6 +301,7 @@ again();
   const gift = s?.invite && /(?:^|; )codepsat_p=/.test(document.cookie) ? s.invite.friend : 0; // přišel přes odkaz od kamaráda
   if (gift) $('cta-note').textContent = `Od kamaráda máš ${gift}\u00a0${odpovedi(gift)} navíc. Celkem ${free + gift} zdarma.`;
   else if (free) $('cta-note').textContent = `${free}\u00a0${odpovedi(free)} zdarma. Bez registrace.`;
+  if (s?.invite) invite(s.invite);
   if (!s?.billing) return;
   for (const el of document.querySelectorAll('[data-billing]')) el.hidden = false;
   const plan = await json('api/plan');

@@ -1,4 +1,4 @@
-// Ukázkové konverzace pro vyzkoušení na úvodní stránce. Čte je stránka (site.js) i server (lib/prompt.mjs, lib/try.mjs),
+// Ukázkové konverzace pro vyzkoušení na úvodní stránce. Čte je stránka site.js i server (lib/prompt.mjs, lib/try.mjs),
 // takže se texty mění jen tady.
 // who = s kým si člověk píše, about = co o tom má vědět AI, chat = dvě zprávy od druhé strany,
 // starts = co může člověk poslat jedním klepnutím, tones = nabízené tóny, ready = připravená odpověď, když AI zrovna nejde

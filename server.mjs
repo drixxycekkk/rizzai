@@ -606,7 +606,7 @@ async function serveStatic(req, res, url) {
   // QR kód: s ?p= pozvánka od kamaráda, s &k=navod rovnou průvodce, bez nich průvodce bez pozvánky
   if (url.pathname === '/qr.svg') {
     res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
-    const to = !code ? '/navod' : url.searchParams.get('k') === 'navod' ? `/navod?p=${code}` : `/p/${code}`;
+    const to = !code ? (url.searchParams.get('k') === 'web' ? '/' : '/navod') : url.searchParams.get('k') === 'navod' ? `/navod?p=${code}` : `/p/${code}`;
     return res.end(qrSvg(`${appUrl(req)}${to}`, { logo: QR_LOGO }));
   }
   let rel;

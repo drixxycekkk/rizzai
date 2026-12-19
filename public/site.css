@@ -698,3 +698,7 @@ label.row { cursor: pointer; }
   @view-transition { navigation: auto; }
   .peek .chromik, .desk .chromik, .pay .chromik, .lost .chromik { view-transition-name: chromik; }
 }
+
+.split .invite { margin-top: 30px; }
+@media (min-width: 920px) { .split .invite { margin-top: 0; } }
+.alt { margin-right: 22px; }

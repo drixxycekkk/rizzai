@@ -267,12 +267,40 @@ export function chromik(box, { idle = true, start = 'klid', night = false, low =
     draw();
     box.append(canvas);
     box.classList.add('live');
-    // prohlížeč může grafiku kdykoli odebrat (hodně otevřených stránek): vrátí se obrázek
-    canvas.addEventListener('webglcontextlost', () => { gl = null; box.classList.remove('live'); canvas.remove(); });
-    new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) { before = performance.now(); wake(); } }).observe(box);
-    new ResizeObserver(() => { if (gl) draw(); }).observe(box);
+    // Prohlížeč může grafiku kdykoli odebrat (iPhone třeba po přepnutí do jiné appky): vrátí se obrázek a hned se zkusí nová.
+    const mine = canvas;
+    mine.addEventListener('webglcontextlost', () => {
+      if (canvas !== mine) return;
+      gl = null;
+      box.classList.remove('live');
+      mine.remove();
+      setTimeout(revive, 300);
+    });
     wake();
   }
-  setUp().catch(() => { /* zůstane obrázek */ });
+  let building = false;
+  let tries = 0;
+  async function build() {
+    if (building || gl || tries >= 6) return;
+    building = true;
+    tries += 1;
+    try { await setUp(); } catch { /* zůstane obrázek */ }
+    building = false;
+  }
+  /** Znovu rozhýbe Chromíka: po návratu na stránku, po ztrátě grafiky, nebo když se snímek zasekl. */
+  function revive() {
+    if (document.hidden) return;
+    if (!gl) { build(); return; }
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    before = performance.now();
+    wake();
+  }
+  // když se stránka rychle posouvá, přijde víc hlášení najednou: platí poslední
+  new IntersectionObserver((list) => { seen = list.at(-1).isIntersecting; if (seen) revive(); }).observe(box);
+  new ResizeObserver(() => { if (gl) draw(); }).observe(box);
+  document.addEventListener('visibilitychange', () => { tries = 0; revive(); });
+  addEventListener('pageshow', revive);
+  build();
   return api;
 }
