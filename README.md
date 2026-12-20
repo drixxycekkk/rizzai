@@ -154,7 +154,7 @@ Další adresy:
 | `CODEPSAT_DAILY_CAP` | `5000` | strop odpovědí zdarma celkem za den |
 | `CODEPSAT_BUSY_IP` | `8` | kolik odpovědí najednou smí běžet z jedné IP adresy |
 | `CODEPSAT_TRY_PER_IP` | `60` | vyzkoušení na úvodu: kolik odpovědí od AI denně z jedné IP adresy, pak připravená ukázka |
-| `CODEPSAT_TRY_DAILY` | `5000` | vyzkoušení na úvodu: kolik odpovědí od AI denně celkem |
+| `CODEPSAT_TRY_DAILY` | `1500` | vyzkoušení na úvodu: kolik odpovědí od AI denně celkem |
 | `SHORTCUT_ICLOUD_URL` | – | odkaz iCloudu na zkratku; dokud chybí, tlačítko na webu stáhne soubor `public/codepsat.shortcut` |
 | `TRUST_PROXY` | na Railway samo | `1` za jinou proxy, aby server viděl skutečnou IP adresu |
 | `CODEPSAT_DATA_DIR` | `data` | složka pro `phones.json` a `chats.json`, když není Supabase |

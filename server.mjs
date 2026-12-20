@@ -47,7 +47,7 @@ const PLUS_DAILY = num(process.env.CODEPSAT_PLUS_DAILY, 100); // běžný člov�
 const BUSY_IP = num(process.env.CODEPSAT_BUSY_IP, 8);
 // Strop pro vyzkoušení na úvodní stránce: na jednu IP adresu a celkem za den. Nad ním přijde připravená ukázka.
 const TRY_PER_IP = num(process.env.CODEPSAT_TRY_PER_IP, 60);
-const TRY_DAILY = num(process.env.CODEPSAT_TRY_DAILY, 5000);
+const TRY_DAILY = num(process.env.CODEPSAT_TRY_DAILY, 1500); // vyzkoušení píše Sonnet, strop hlídá cenu
 // Kolik odpovědí má každá zkratka zdarma, než ji tlačítko pošle na předplatné. Platí jen se zapnutým placením.
 const FREE = num(process.env.CODEPSAT_FREE, 5);
 // Jak dlouho platí odkaz na nastavení, který otevře zkratka (dny).
@@ -366,6 +366,8 @@ async function reply(req, res) {
     if (r.spent) setTimeout(() => log(`cena odpovědi: ${(stats.replyCost(r.spent) * 100).toFixed(2)} centu`), 2000).unref();
     log(`odpověď ok ${Date.now() - started} ms, ${Math.round(image.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
     let title = okTitle(plan.left);
+    // úplně první odpověď: ať každý ví, že jiný návrh je jen o podržení dál
+    if (FREE >= 4 && plan.left === FREE - 1 && !before.length) title = 'Zkopírováno · nesedí? Podrž znovu';
     if (old && reminded.get(phone) !== today()) { reminded.set(phone, today()); title = 'Zkopírováno · nová verze v nastavení'; }
     // ptali se na něco, co ví jen on, a v nastavení o sobě nic nemá: jednou denně mu poradíme, že to jde napsat
     else if (r.personal && !plan.about && billing.enabled && aboutTip.get(phone) !== today()) { aboutTip.set(phone, today()); title = 'Zkopírováno · tip: v nastavení si napiš pár věcí o sobě'; }
