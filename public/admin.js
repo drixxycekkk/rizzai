@@ -158,13 +158,15 @@ function draw() {
   $('fit').replaceChildren(...[['Poslali beze změny', fit.sent], ['Upravili si ho', fit.edited], ['Napsali něco jiného', fit.own]].map(([l, n]) => bar(l, `${pct(n, known)} %`, `· ${num(n)}`, known ? n / known : 0)));
   $('fit-note').textContent = known ? `Víme to u ${num(known)} návrhů. Pozná se to, jen když člověk podrží tlačítko ve stejném chatu znovu a má zapnuté učení.` : 'Zatím to nevíme u žádného návrhu. Pozná se to, až někdo podrží tlačítko ve stejném chatu znovu.';
 
+  const KURZ = 22; // přibližně korun za dolar, jen aby šla cena číst v korunách
+  const kc = (usd) => { const k = usd * KURZ; return k < 1 ? `${(k * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} hal` : `${k.toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} Kč`; };
   const facts = [
     ['Vrátili se po týdnu', back.z ? `${pct(back.zpet, back.z)} % z ${num(back.z)}` : 'zatím nevíme'],
     ['Průměrná rychlost odpovědi', data.speed === null ? '–' : `${(data.speed / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} s`],
     ['Chyby', data.failed ? `${num(data.failed)}${data.replies ? ` · ${((100 * data.failed) / (data.failed + data.replies)).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} %` : ''}` : 'žádné'],
-    ['Cena umělé inteligence (odhad)', cost.usd === null ? `${num(cost.tokens)} tokenů` : money(cost.usd, 'USD', 2)],
-    ['…na jednu odpověď (průměr za období)', cost.perReply === null ? '–' : money(cost.perReply, 'USD', 4)],
-    ['Posledních pár odpovědí', cost.recent?.length ? cost.recent.slice(0, 5).map((x) => `${(x.usd * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} ¢${x.models.some((m) => m.includes('sonnet')) ? ' (Sonnet)' : ''}`).join(', ') : 'zatím žádné od restartu'],
+    ['Cena umělé inteligence (odhad)', cost.usd === null ? `${num(cost.tokens)} tokenů` : `${kc(cost.usd)} (${money(cost.usd, 'USD', 2)})`],
+    ['…na jednu odpověď (průměr za období)', cost.perReply === null ? '–' : kc(cost.perReply)],
+    ['Posledních pár odpovědí', cost.recent?.length ? cost.recent.slice(0, 5).map((x) => `${kc(x.usd)}${x.models.some((m) => m.includes('sonnet')) ? ' (Sonnet)' : ''}`).join(', ') : 'zatím žádné od restartu'],
     ['Otevřeli platbu', num(data.checkouts)],
     ['Přišli na pozvánku', `${num(invites.prislo)}${invites.prislo ? `, odměněno ${num(invites.odmeneno)}` : ''}`],
   ];

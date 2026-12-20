@@ -149,7 +149,7 @@ Další adresy:
 | `CODEPSAT_ADMIN_PASSWORD` | – | heslo do přehledu na `/admin`, aspoň 12 znaků; bez něj je přehled vypnutý |
 | `CODEPSAT_FREE` | `5` | odpovědí zdarma na zkratku (platí jen se zapnutým placením) |
 | `CODEPSAT_CHAT_DAYS` | `365` | po kolika dnech se přepisy chatů samy smažou (`0` = nikdy). Web slibuje rok, tak při změně uprav i texty. |
-| `CODEPSAT_PLUS_DAILY` | `300` | strop odpovědí za den na zkratku s předplatným |
+| `CODEPSAT_PLUS_DAILY` | `100` | strop odpovědí za den na zkratku s předplatným |
 | `CODEPSAT_PER_IP` | `200` | strop odpovědí zdarma z jedné IP adresy za den |
 | `CODEPSAT_DAILY_CAP` | `5000` | strop odpovědí zdarma celkem za den |
 | `CODEPSAT_BUSY_IP` | `8` | kolik odpovědí najednou smí běžet z jedné IP adresy |

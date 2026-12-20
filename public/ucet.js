@@ -72,7 +72,7 @@ function forget() {
 
 async function showLogin(h = 'Nastavení', lead = 'Otevřeš ho z iPhonu, kde máš zkratku:', mood = 'klid') {
   head(h, lead, mood);
-  for (const id of ['state', 'plan', 'tone', 'learn', 'invite', 'newer', 'again', 'to-shot']) $(id).hidden = true;
+  for (const id of ['state', 'plan', 'tone', 'about', 'learn', 'invite', 'newer', 'again', 'to-shot']) $(id).hidden = true;
   $('login').hidden = false;
   try {
     const plan = await (await fetch('api/plan', { cache: 'no-store' })).json();
@@ -148,6 +148,7 @@ function render(a) {
   $('newer').hidden = viaWeb || !query.has('nova');
   if (a.invite !== undefined) renderInvite(a.invite, over);
   renderTones(a);
+  renderAbout(a);
   renderLearn(a.learn);
 }
 
@@ -204,6 +205,27 @@ function renderTones(a) {
   }
   $('tone').hidden = !(a.tones || []).length;
 }
+
+/** Pár věcí o mně: AI to použije, když se někdo zeptá na něco, co ví jen uživatel. */
+function renderAbout(a) {
+  $('about').hidden = typeof a.about !== 'string'; // starší server pole nemá
+  if (!$('about').hidden && document.activeElement !== $('about-text')) $('about-text').value = a.about;
+}
+$('about-save').addEventListener('click', async () => {
+  const btn = $('about-save');
+  const state = $('about-state');
+  btn.disabled = true;
+  state.textContent = 'Ukládám…';
+  const r = await post('api/about', { about: $('about-text').value });
+  btn.disabled = false;
+  if (r.ok) {
+    account.about = r.data.about;
+    $('about-text').value = r.data.about;
+    state.textContent = nbsp(r.data.about ? 'Uloženo. Platí od další odpovědi.' : 'Smazáno. AI teď o tobě nic dalšího neví.');
+    return;
+  }
+  state.textContent = why(r, 'Teď se to nedá uložit. Zkus to za chvíli.');
+});
 
 /** Učení. l = null, když ho server ještě neumí (starší databáze). */
 const LEARN_ON = 'Ukládá se text chatu bez jmen, telefonů a odkazů, snímky nikdy. Chaty o zdraví, sexu nebo penězích se vynechávají. Texty čteme i my, abychom codepsat zlepšovali. Uložený text se po roce smaže sám.';
@@ -309,7 +331,7 @@ if (!token) {
   // webhook ze Stripu může přijít o pár vteřin později než návrat z platby
   if (done && a && !a.plus) {
     head('Ještě chvilku', 'Platba prošla, předplatné se zapíná…', 'premysli');
-    for (const id of ['state', 'plan', 'tone', 'learn', 'invite', 'newer', 'again', 'to-shot']) $(id).hidden = true; // ať nikdo neplatí podruhé
+    for (const id of ['state', 'plan', 'tone', 'about', 'learn', 'invite', 'newer', 'again', 'to-shot']) $(id).hidden = true; // ať nikdo neplatí podruhé
     let on = false;
     for (let i = 0; i < 15 && !on; i++) {
       await new Promise((r) => setTimeout(r, 2000));

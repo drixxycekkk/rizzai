@@ -42,7 +42,7 @@ const num = (v, d) => (v !== undefined && v !== '' && Number.isFinite(Number(v))
 // Strop proti zneužití. Odpovědi zdarma: na jednu IP adresu a celkem za den. S předplatným: na jednu zkratku za den.
 const PER_IP = num(process.env.CODEPSAT_PER_IP, 200);
 const DAILY_CAP = num(process.env.CODEPSAT_DAILY_CAP, 5000);
-const PLUS_DAILY = num(process.env.CODEPSAT_PLUS_DAILY, 300);
+const PLUS_DAILY = num(process.env.CODEPSAT_PLUS_DAILY, 100); // běžný člověk jich za den pošle pár, tohle chrání proti zneužití
 // Kolik odpovědí se smí psát najednou z jedné IP adresy (za jednou adresou mobilního operátora bývá víc lidí).
 const BUSY_IP = num(process.env.CODEPSAT_BUSY_IP, 8);
 // Strop pro vyzkoušení na úvodní stránce: na jednu IP adresu a celkem za den. Nad ním přijde připravená ukázka.
@@ -61,6 +61,7 @@ const LEARN_SINCE = 3;
 const LATEST = num(process.env.CODEPSAT_SHORTCUT_LATEST, 3);
 const OLDEST = num(process.env.CODEPSAT_SHORTCUT_OLDEST, 0);
 const reminded = new Map(); // otisk zkratky → den poslední připomínky
+const aboutTip = new Map(); // otisk zkratky → den, kdy dostal tip na „Pár věcí o mně“
 // Po kolika dnech se přepisy chatů samy smažou (0 = nikdy).
 const CHAT_DAYS = num(process.env.CODEPSAT_CHAT_DAYS, 365);
 
@@ -218,7 +219,7 @@ phones.set = (phone, fields) => {
   if (k) for (const f of ['tone', 'style', 'learn']) if (f in fields) k[f] = fields[f];
   return saveSettings(phone, fields);
 };
-const settingsOf = (t) => ({ tone: t.tone ?? null, style: (t.learn === true && t.style) || null });
+const settingsOf = (t) => ({ tone: t.tone ?? null, style: (t.learn === true && t.style) || null, about: typeof t.about === 'string' && t.about.trim() ? t.about.trim().slice(0, 400) : null });
 
 // ---------- Odpověď pro zkratku ----------
 // Vždy 200 a JSON. Zkratka ukáže oznámení s nadpisem "title".
@@ -344,7 +345,7 @@ async function reply(req, res) {
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, TIMEOUT);
   res.on('close', () => { if (!res.writableEnded) controller.abort(); });
   try {
-    const { r, before } = await (writing || write({ tone: plan.tone, style: plan.style }));
+    const { r, before } = await (writing || write({ tone: plan.tone, style: plan.style, about: plan.about }));
     if (!r.readable || !r.reply) {
       await giveBack();
       countReply(ip, phone, plan.plus); // odpověď zdarma se vrátí, ale do stropu proti zneužití se volání počítá
@@ -366,6 +367,8 @@ async function reply(req, res) {
     log(`odpověď ok ${Date.now() - started} ms, ${Math.round(image.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
     let title = okTitle(plan.left);
     if (old && reminded.get(phone) !== today()) { reminded.set(phone, today()); title = 'Zkopírováno · nová verze v nastavení'; }
+    // ptali se na něco, co ví jen on, a v nastavení o sobě nic nemá: jednou denně mu poradíme, že to jde napsat
+    else if (r.personal && !plan.about && billing.enabled && aboutTip.get(phone) !== today()) { aboutTip.set(phone, today()); title = 'Zkopírováno · tip: v nastavení si napiš pár věcí o sobě'; }
     sendJSON(res, 200, { ...extra, title, reply: r.reply, left: plan.left });
     shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now() });
     // přepis do textu a učení až teď, ať na ně nikdo nečeká
@@ -457,6 +460,7 @@ async function accountView(row) {
     portalUrl: billing.portalUrl || null,
     price,
     tone: toneOf(row?.tone),
+    about: row?.about || '', // pár věcí o sobě
     tones: toneList(),
     learn,
   };
@@ -512,6 +516,23 @@ async function api(req, res, url) {
     const won = row && await invites.refresh(phone, codeFrom(req), row);
     if (won?.claimed || won?.added) row = await phones.get(phone).catch(() => row);
     return sendJSON(res, 200, { ...await accountView(row), invite: won ? invites.view(phone, appUrl(req), won) : null });
+  }
+
+  // pár věcí o mně: AI je použije, když se někdo zeptá na něco, co ví jen uživatel (má auto, kde studuje…)
+  if (p === '/api/about' && req.method === 'POST') {
+    if (!billing.enabled) return sendJSON(res, 503, { code: 'billing_off' });
+    const { body, phone } = await phoneFromBody(req);
+    if (!phone) return sendJSON(res, 400, { code: 'bad_token' });
+    if (typeof body.about !== 'string' || body.about.length > 2000) return sendJSON(res, 400, { code: 'bad_value' });
+    const about = body.about.replace(/\s+/g, ' ').trim().slice(0, 400);
+    try {
+      await phones.set(phone, { about: about || null });
+    } catch (e) {
+      log(`úložiště (o mně): ${e.message}${/about/.test(e.message) ? ' → v Supabase spusť znovu supabase/schema.sql' : ''}`);
+      return sendJSON(res, 502, { code: 'storage' });
+    }
+    known.delete(phone); // další odpověď už s novým textem
+    return sendJSON(res, 200, { about });
   }
 
   // tón odpovědí

@@ -21,6 +21,7 @@ alter table public.codepsat_phones add column if not exists tone text;
 alter table public.codepsat_phones add column if not exists learn boolean;
 alter table public.codepsat_phones add column if not exists learn_at timestamptz;
 alter table public.codepsat_phones add column if not exists style jsonb;
+alter table public.codepsat_phones add column if not exists about text; -- pár věcí o sobě z nastavení (auto, škola, co má rád); AI je použije v odpovědích
 -- pozvánky: kdo koho pozval a jestli už za to dostal odměnu
 alter table public.codepsat_phones add column if not exists invited_by text references public.codepsat_phones (id) on delete set null;
 alter table public.codepsat_phones add column if not exists invite_paid boolean not null default false;
@@ -86,7 +87,7 @@ declare
 begin
   insert into public.codepsat_phones (id) values (p_id) on conflict (id) do nothing;
   select * into r from public.codepsat_phones where id = p_id for update;
-  settings := jsonb_build_object('tone', r.tone, 'learn', r.learn, 'style', r.style);
+  settings := jsonb_build_object('tone', r.tone, 'learn', r.learn, 'style', r.style, 'about', r.about);
   if r.plus_until is not null and r.plus_until > now() then
     update public.codepsat_phones set replies = replies + 1, last_used_at = now() where id = p_id;
     return settings || jsonb_build_object('ok', true, 'plus', true, 'left', null);
