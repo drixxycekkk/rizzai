@@ -135,6 +135,7 @@ Další adresy:
 | `ANTHROPIC_API_KEY` | – | klíč ke Claude API (na hostingu povinný) |
 | `CODEPSAT_MODEL` | `claude-haiku-5-5` | model, který píše odpovědi (`claude-sonnet-5-5` je o něco lepší, ale zhruba 10× dražší) |
 | `CODEPSAT_READER` | `claude-haiku-5-5` | levný model na čtení: kdo psal poslední, přepis chatu, styl člověka, vyzkoušení na webu |
+| `CODEPSAT_SMART` | `claude-sonnet-5-5` | kdo píše vtipy, flirt a pokec: Haiku přečte snímek a tenhle model napíše odpověď jen z textu (asi 7 haléřů místo 3); `0` = všechno píše `CODEPSAT_MODEL` |
 | `CODEPSAT_EFFORT` | `low` | úsilí modelu; vyšší je pomalejší a dražší |
 | `CODEPSAT_THINK` | vypnuté | `1` = vedle rychlé odpovědi poběží i ta s rozmyšlením předem (lepší, ale s příručkou trvá přes 10 s) |
 | `CODEPSAT_WAIT` | `4500` | kolik milisekund nejvýš čekat na odpověď s rozmyšlením, pak odejde ta rychlá |
