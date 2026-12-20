@@ -163,7 +163,8 @@ function draw() {
     ['Průměrná rychlost odpovědi', data.speed === null ? '–' : `${(data.speed / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} s`],
     ['Chyby', data.failed ? `${num(data.failed)}${data.replies ? ` · ${((100 * data.failed) / (data.failed + data.replies)).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} %` : ''}` : 'žádné'],
     ['Cena umělé inteligence (odhad)', cost.usd === null ? `${num(cost.tokens)} tokenů` : money(cost.usd, 'USD', 2)],
-    ['…na jednu odpověď', cost.perReply === null ? '–' : money(cost.perReply, 'USD', 4)],
+    ['…na jednu odpověď (průměr za období)', cost.perReply === null ? '–' : money(cost.perReply, 'USD', 4)],
+    ['Posledních pár odpovědí', cost.recent?.length ? cost.recent.slice(0, 5).map((x) => `${(x.usd * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} ¢${x.models.some((m) => m.includes('sonnet')) ? ' (Sonnet)' : ''}`).join(', ') : 'zatím žádné od restartu'],
     ['Otevřeli platbu', num(data.checkouts)],
     ['Přišli na pozvánku', `${num(invites.prislo)}${invites.prislo ? `, odměněno ${num(invites.odmeneno)}` : ''}`],
   ];

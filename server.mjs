@@ -361,6 +361,8 @@ async function reply(req, res) {
     stats.hit('odpoved');
     stats.hit('ms', Date.now() - started);
     stats.hit(`v_${r.email ? 'email' : r.whom || 'nejasne'}`);
+    // cena až po chvilce: zastavená volání se dopočítají, až doběhnou
+    if (r.spent) setTimeout(() => log(`cena odpovědi: ${(stats.replyCost(r.spent) * 100).toFixed(2)} centu`), 2000).unref();
     log(`odpověď ok ${Date.now() - started} ms, ${Math.round(image.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
     let title = okTitle(plan.left);
     if (old && reminded.get(phone) !== today()) { reminded.set(phone, today()); title = 'Zkopírováno · nová verze v nastavení'; }
