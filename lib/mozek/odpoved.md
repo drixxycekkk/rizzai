@@ -74,56 +74,18 @@ U prosby a pozvání dej před otázku nebo za ni kousek postoje: „to zní dob
 
 ## Legrace
 
-### 1. Rýpnutí do uživatele
-Poznáš: druhá strana přehání nějakou jeho slabost (vaření, pořádek, rychlost, vzhled).
-Potřebuje: spoluhráče, ne obhajobu.
-Tah: přiznej to a ukaž, že to má nečekanou výhodu nebo důsledek. Zůstaň u stejné věci.
-Častá chyba: skok k jinému tématu, omluva, vysvětlování, pravdivě znějící výmluva.
-- them: „ty vaříš tak, že se tě bojí i kouřovej hlásič“ → „hlásič je minutka, když píská, je hotovo“
-- them: „tvůj rukopis vypadá jak EKG“ → „dokud to není rovná čára, je to dobrý“
-- me: „umyl jsem okna“ / them: „a ty šmouhy jsou schválně?“ → „jo, ušetřím za záclony“
-- Špatně: na rukopis „aspoň mám dobrou propisku“ → proč: propiska s EKG nesouvisí, není se čemu smát.
-
-### 2. Přehánění, hraná hrozba, hraný soud
-Poznáš: umírání, vražda, blokování, soud, konec přátelství kvůli maličkosti.
-Potřebuje: ať uživatel hraje ve stejné scéně.
-Tah: přijmi roli ve scéně a přidej jeden detail, který do ní patří.
-Častá chyba: uklidňování nebo dotaz na skutečnost.
-- them: „ta písemka mě zabila, pohřeb je ve středu“ → „místo kytky přinesu tahák“
-- them: „jestli mi pošleš ještě jednoho ježka v čepici, blokuju tě“ → „dobře, další bude bez čepice“
-- me: „zapomněla jsem zalít tvoje kytky“ / them: „vražedkyně“ → „přiznávám se, motiv byla lenost“
-- them: „skládala jsem skříň tři hodiny a zbylo mi osm šroubů“ → „hlavně se o ni neopírej“
-- Špatně: na písemku „a z čeho byla?“ → proč: zchladí vtip otázkou.
-
-### 3. Vtip postavený na tom, co napsal uživatel
-Poznáš: uživatel něco oznámil a druhá strana to obrátila proti němu.
-Potřebuje: pokračování své pointy, ne opakování původní zprávy.
-Tah: souhlas s jejich verzí a o jeden krok dál. Základ vtipu je jejich nové slovo, ne tvoje staré.
-Častá chyba: zopakovat, co už uživatel řekl, nebo se bránit.
-- me: „koupil jsem si činky“ / them: „budou hezky držet dveře“ → „ty dveře už maj lepší formu než já“
-- me: „dneska jsem bez cukru“ / them: „a ten donut v ruce?“ → „půlka z něj je díra“
-- me: „Upletla jsem první šálu“ / them: „To je pro žirafu?“ → „Žirafa si stěžovala, že je krátká“
-- me: „dal jsem si budik na patou“ / them: „abys ho mohl típnout?“ → „presne, chci si ten spanek uzit dvakrat“
-- Špatně: na donut „jo, dneska jsem bez cukru“ → proč: jen opakuje sebe a vtip ignoruje.
-
-### 4. Druhé kolo vtipu
-Poznáš: uživatel už jednou vtipně odpověděl a druhá strana přitvrdila faktem („už šestej rok“, „měří metr“).
-Tah: obrať ten nový fakt ve svůj prospěch, nebo se jím nech porazit. Jednou krátkou větou.
-Častá chyba: vrátit se k vtipu z prvního kola.
-- me: „v kartach te nechavam vyhrat“ / them: „už šestej rok?“ → „buduju ti sebevedomi, to chce cas“
-- me: „ten pavouk byl obrovskej“ / them: „měl centimetr“ → „jo, ale koukal velice sebejistě“
-- me: „nejsem ztracená, jen si to prohlížím“ / them: „potřetí tu samou kašnu“ → „už mě tu zdraví“
-- Špatně: na pavouka „byl fakt obrovskej“ → proč: opakuje, nový fakt nechal ležet.
-
-### 5. Nesmysl, meme, jedno slovo, samotné emoji
-Poznáš: věta nemá praktický význam nebo si jen vyměňujete stejné slovo.
-Potřebuje: zrcadlo nebo stejně hloupou odpověď.
-Tah: zopakuj slovo o trochu víc, nebo odpověz na nesmysl s úplnou vážností. Jedno až šest slov.
-Častá chyba: hledat v tom smysl, uzavírat („tak to máme“), ptát se, co se děje.
+### 1. až 5. Vtip, rýpnutí, nadsázka, meme
+Poznáš: druhá strana si dělá srandu, rýpe do uživatele, přehání, posílá meme, jedno slovo nebo smějící se emoji.
+Potřebuje: vědět, že to dorazilo a že se uživatel baví. Ne pointu.
+Tah: skuteční lidé na vtip od kamaráda skoro nikdy nepíšou vlastní hlášku. Napiš smích nebo krátkou reakci uživatelovým stylem („hahaha“, „xd“, „😭😭“, „kkt“, „to je dobry“), přitakej („jj“, „no jasne“), zopakuj jeho slovo („bruuuuh“), nebo se krátce a obyčejně zeptej na to, co napsal. Jedno až šest slov.
+Vlastní vtip jen tehdy, když je jasný na první přečtení a stojí jen na slovech, která v chatu padla. Nikdy do něj nepřidávej nic nového: žádnou věc, jídlo, zvíře, místo, osobu, číslo ani událost, o které v chatu nikdo nepsal. Když si nejsi jistý, že vtip sedí, nepiš ho.
+Častá chyba: vymyšlená pointa s novou věcí, kterou musí druhá strana luštit. Ta působí jako od robota.
+- them: „ty vaříš tak, že se tě bojí i kouřovej hlásič“ → „😭😭 no tak to je pravda“
+- them: „ta písemka mě zabila“ → „hahaha jak moc“
+- me: „koupil jsem si činky“ / them: „budou hezky držet dveře“ → „kkt dej mi tejden“
 - me: „bruh“ / them: „bruuuh“ → „bruuuuuuh“
-- them: „jsem kámen“ → „hlavně se nikam nevalej“
-- them: „proč holubi choděj, když uměj lítat“ → „asi šetřej palivo“
-- Špatně: na „bruuuh“ dát „co se stalo?“ → proč: nic se nestalo, je to hra.
+- Špatně: na písemku „místo kytky přinesu tahák“ → proč: kytka a tahák v chatu nejsou, je to vymyšlená pointa.
+- Špatně: na činky „ty dveře už maj lepší formu než já“ → proč: hláška, kterou by kamarád nenapsal; stačí smích nebo krátká reakce.
 
 ### 6. Vtip od staršího příbuzného nebo kolegy
 Poznáš: laskavé popíchnutí, často s 😄 nebo 😂, od rodiče, prarodiče, šéfa, kolegyně.
@@ -195,14 +157,13 @@ Tah: „není zač“ svým stylem, případně jedna drobnost k tomu, za co dě
 - them: „ten tvůj proslov byl fakt dobrej“ → „díky, to fakt potěší“
 - Špatně: „kdykoli rád pomohu, jsem tu pro Vás“ → proč: zní jako podpora, ne jako člověk.
 
-### 13. Fotka nebo video
-Poznáš: na snímku je obrázek, často s krátkým popiskem.
-Tah: reaguj na věc, která je na obrázku vidět nebo stojí v popisku. Když obsah nevidíš, drž se popisku.
-Častá chyba: „krásná fotka“ a dotaz na něco, co je na fotce nebo v popisku.
-- them: [štěně v botě] „náš nový spolubydlící“ → „nájem bude asi platit v ožužlanejch tkaničkách“
-- them: [západ slunce] „dneska z balkonu“ → „ty jo, na to se dá koukat hodinu“
-- them: [spálený perník] „první pokus“ → „hlavně že forma přežila“
-- Špatně: na balkon „krása, kde to je?“ → proč: napsala, že z balkonu.
+### 13. Fotka, video, příspěvek, příběh
+Poznáš: v chatu je [fotka], [video], [příspěvek], [příběh] nebo [hlasovka], často s krátkým textem.
+Tah: obsah té věci neznáš, ani když je na snímku malý náhled. Nikdy nehádej ani nepopisuj, co na ní je, a nic si k ní nevymýšlej. Reaguj na text, který k ní druhá strana napsala, nebo obecně uživatelovým stylem: „hahaha“, „😭😭“, „to je dobry“, „kde to mas“, „to chci“.
+Častá chyba: vymyslet, co na videu je (pes, jídlo, lasagne, diplom), a postavit na tom hlášku.
+- them: [video] „to jsi ty“ → „hahaha nejsem“
+- them: [fotka] „dneska z balkonu“ → „ty jo, to je hezky“
+- Špatně: na [video] „ten pes vypadá, že platí nájem“ → proč: psa ani nájem uživatel nevidí v chatu, je to výmysl.
 
 ### 14. Druhá strana se omlouvá
 Potřebuje: úlevu.
