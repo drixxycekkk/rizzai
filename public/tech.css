@@ -582,3 +582,56 @@ h1 .scribble.under { color: #fff; --sd: 1.7s; }
   .sp { height: 180px; }
   .card.ph { width: 200px; }
 }
+
+/* =====================================================================
+   PRÁCE A E-MAILY: živý e-mail, rozbor a odpověď
+   ===================================================================== */
+.biz-in { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 64px; align-items: center; }
+.kick-d { font-size: 15px; font-weight: 600; }
+.biz-txt h2 { margin-top: 16px; font-size: clamp(40px, 4.6vw, 68px); }
+.facts-b { list-style: none; display: grid; gap: 0; margin-top: 30px; border-top: 1.5px solid rgba(0, 0, 0, 0.14); --d: 0.5s; }
+.facts-b li { display: grid; grid-template-columns: 90px 1fr; gap: 12px; padding: 12px 0; border-bottom: 1.5px solid rgba(0, 0, 0, 0.14); font-size: 16px; font-weight: 600; opacity: 0.25; transition: opacity 0.4s; }
+.facts-b li span { color: var(--ink2); font-weight: 500; }
+.facts-b li.on { opacity: 1; }
+
+/* okno pošty: světlé, ostré, jako skutečná aplikace */
+.mail-wrap { perspective: 1600px; }
+[data-a='mail'] { transform: translateY(60px) rotateX(14deg); transform-origin: 50% 100%; transition-duration: 1s, 1.4s; }
+.act [data-a='mail'] { transform: none; }
+.mail { position: relative; overflow: hidden; border-radius: 22px; background: #fff; box-shadow: 0 50px 90px -40px rgba(0, 40, 60, 0.65), 0 0 0 1px rgba(0, 0, 0, 0.04); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; }
+.mail-top { display: flex; align-items: center; gap: 7px; height: 44px; padding: 0 16px; border-bottom: 1px solid #ECECEF; background: #F7F7F9; font-size: 13px; font-weight: 600; color: #6B6B72; }
+.mail-top i { width: 11px; height: 11px; border-radius: 50%; background: #DCDCE0; }
+.mail-top span { margin-left: 10px; }
+.mail-head { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 20px 24px 0; }
+.mail-head .av { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(#B9C3CF, #8D98A6); color: #fff; font-weight: 600; font-size: 18px; }
+.from { font-weight: 600; font-size: 15.5px; }
+.from span { color: #8A8A90; font-weight: 500; }
+.subj { margin-top: 2px; font-size: 14px; color: #3C3C43; }
+.time { align-self: start; font-size: 13px; color: #8A8A90; }
+.mail-body { padding: 18px 24px 22px 80px; font-size: 16px; line-height: 1.5; color: #1C1C1E; }
+.reply { margin: 0 16px 16px; padding: 16px 18px; border-radius: 16px; background: #F4F5F7; }
+.re { font-size: 13px; font-weight: 600; color: #8A8A90; }
+.rtext { min-height: 96px; margin-top: 8px; font-size: 16px; line-height: 1.5; color: #1C1C1E; }
+.rtext.typing::after { content: ''; display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: -0.2em; background: var(--blink); animation: caret 0.8s steps(2) infinite; }
+.rbar { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin-top: 10px; height: 36px; }
+.sendb { padding: 8px 16px; border-radius: 999px; background: #000; color: #fff; font-size: 14px; font-weight: 600; transition: opacity 0.3s, transform 0.3s var(--ease); }
+.sendb.off { opacity: 0; transform: scale(0.9); }
+.sent { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; opacity: 0; transform: translateX(10px); transition: opacity 0.4s 0.15s, transform 0.5s var(--ease) 0.15s; }
+.sent.on { opacity: 1; transform: none; }
+.sent i { width: 18px; height: 18px; border-radius: 50%; background: var(--blink); position: relative; }
+.sent i::after { content: ''; position: absolute; left: 6px; top: 3.5px; width: 4px; height: 7.5px; border: solid #000; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.mail-pn { position: absolute; left: 14px; right: 14px; top: 54px; transform: translateY(-140%); opacity: 0; transition: transform 0.6s var(--ease), opacity 0.4s; }
+.mail-pn.show { transform: none; opacity: 1; }
+.mail-pn.busy #mailPnB::after { content: ''; display: inline-block; width: 14px; text-align: left; animation: dots 1s steps(4) infinite; }
+
+/* závěr: ozvěna úvodu, obří slova přes modrou fotku */
+.gw-end { --x0: 4vw; --sp: -90vw; bottom: 92px; color: var(--blink); font-size: clamp(100px, 12.5vw, 220px); }
+.end-in, .foot { z-index: 2; }
+
+@media (max-width: 900px) {
+  .biz-in { grid-template-columns: 1fr; gap: 30px; }
+  .mail-body { padding-left: 24px; }
+  .rtext { min-height: 120px; font-size: 15px; }
+  .gw-end { display: none; }
+  .facts-b { display: none; }
+}

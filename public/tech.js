@@ -187,13 +187,13 @@ document.querySelectorAll('.belt').forEach((b) => {
 
 // text se „dešifruje“ zleva doprava, jako když ho AI právě čte
 const GLYPHS = 'abcdeghijklmnoprstuvyzáčéěířšůž';
-async function decode(node, my) {
+async function decode(node, alive) {
   if (!node || node.nodeType !== 3) return;
   const full = node.__t || (node.__t = node.textContent);
   if (calm) { node.textContent = full; return; }
   const n = full.length, steps = 16;
   for (let f = 0; f <= steps; f++) {
-    if (my !== flowRun) { node.textContent = full; return; }
+    if (!alive()) { node.textContent = full; return; }
     const done = Math.floor((f / steps) * n);
     let out = full.slice(0, done);
     for (let c = done; c < n; c++) out += full[c] === ' ' ? ' ' : GLYPHS[(Math.random() * GLYPHS.length) | 0];
@@ -203,26 +203,28 @@ async function decode(node, my) {
   node.textContent = full;
 }
 
-// tok přečte → pochopí → napíše (spustí se znovu při každém vstupu)
-const flow = $('flow');
-let flowRun = 0;
-async function runFlow() {
-  const my = ++flowRun;
-  const nodes = flow.querySelectorAll('.node'), wires = flow.querySelectorAll('.wire'), lis = nodes[1].querySelectorAll('li');
-  nodes.forEach((n) => n.classList.remove('lit')); wires.forEach((w) => w.classList.remove('run')); lis.forEach((l) => l.classList.remove('on'));
-  const step = async (ms) => { await wait(calm ? 0 : ms); return my === flowRun; };
-  if (!(await step(600))) return; nodes[0].classList.add('lit');
-  if (!(await step(500))) return; wires[0].classList.add('run');
-  if (!(await step(550))) return; nodes[1].classList.add('lit');
-  for (const li of lis) { if (!(await step(260))) return; li.classList.add('on'); decode(li.lastChild, my); }
-  if (!(await step(400))) return; wires[1].classList.add('run');
-  if (!(await step(550))) return; nodes[2].classList.add('lit');
-  const big = nodes[2].querySelector('.big');
-  const full = big.dataset.t || (big.dataset.t = big.textContent);
-  if (calm) { big.textContent = full; return; }
-  big.textContent = ''; big.classList.add('typing');
-  for (let k = 1; k <= full.length; k++) { if (my !== flowRun) return; big.textContent = full.slice(0, k); await wait(22 + Math.random() * 30); }
-  big.classList.remove('typing');
+// e-mail: blynkr ho přečte, rozebere a napíše odpověď (spustí se při každém příjezdu)
+const REPLY = 'Hi Sarah, of course. I’ll send the updated proposal by Thursday morning. A call works for me on Wednesday after 2 pm, does that suit you? Best,';
+let mailRun = 0;
+async function runMail() {
+  const my = ++mailRun, alive = () => my === mailRun;
+  const w = (ms) => wait(calm ? 0 : ms).then(alive);
+  const rtext = $('rtext'), pn = $('mailPn'), pnT = $('mailPnT'), pnB = $('mailPnB'), sent = $('sent'), sendb = $('sendb');
+  const lis = document.querySelectorAll('.facts-b li');
+  rtext.textContent = ''; rtext.classList.remove('typing'); sent.classList.remove('on'); sendb.classList.remove('off');
+  pn.classList.remove('show'); lis.forEach((l) => l.classList.remove('on'));
+  if (!(await w(1100))) return;
+  pnT.textContent = 'blynkr'; pnB.textContent = 'Čtu e-mail'; pn.classList.add('show', 'busy');
+  for (const li of lis) { if (!(await w(280))) return; li.classList.add('on'); decode(li.lastChild, alive); }
+  if (!(await w(500))) return;
+  pnB.textContent = 'Píšu odpověď';
+  if (!(await w(700))) return;
+  pn.classList.remove('show', 'busy');
+  rtext.classList.add('typing');
+  for (let k = 1; k <= REPLY.length; k++) { if (!(await w(calm ? 0 : 14 + Math.random() * 22))) return; rtext.textContent = REPLY.slice(0, k); }
+  rtext.classList.remove('typing');
+  if (!(await w(600))) return;
+  sendb.classList.add('off'); sent.classList.add('on');
 }
 
 // ukazatel scén a aktivace
@@ -248,7 +250,7 @@ const so = new IntersectionObserver((es) => es.forEach((en) => {
   if (en.intersectionRatio >= need) {
     if (!sc.classList.contains('act') && !(introBusy && sc.classList.contains('hero'))) {
       sc.classList.add('act');
-      if (sc.classList.contains('pipe')) runFlow();
+      if (sc.classList.contains('biz')) runMail();
     }
     setCurrent(sc);
   } else if (!en.isIntersecting) {
@@ -400,7 +402,7 @@ addEventListener('scroll', seqScroll, { passive: true });
 seqScroll();
 
 // ---------- obří slova a vějíř: řídí je poloha scény na obrazovce ----------
-const driven = [...document.querySelectorAll('.photo, .deck-s, .who-s, .vs, .steps')];
+const driven = [...document.querySelectorAll('.photo, .deck-s, .who-s, .vs, .steps, .end')];
 let tick2 = false;
 function drive() {
   tick2 = false;

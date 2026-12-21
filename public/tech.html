@@ -81,7 +81,7 @@
       <li data-s="1">Podržíš</li><li data-s="2">Přečte</li><li data-s="3">Napíše</li><li data-s="4">Vložíš</li>
     </ol>
    </div>
-   <i class="snap-pt" data-s="1"></i><i class="snap-pt" data-s="2"></i><i class="snap-pt" data-s="3"></i><i class="snap-pt" data-s="4"></i>
+   <i class="snap-pt" data-s="1" id="jak"></i><i class="snap-pt" data-s="2"></i><i class="snap-pt" data-s="3"></i><i class="snap-pt" data-s="4"></i>
   </section>
 
   <!-- 2. fotka přes celou plochu: příběh v oznámeních -->
@@ -103,36 +103,36 @@
     </div>
   </section>
 
-  <!-- 3. přečte, pochopí, napíše -->
-  <section class="scene pipe" id="jak">
-    <div class="wrap">
-      <h2 class="split">Přečte. Pochopí. Napíše.</h2>
-      <p class="sub" data-a>Jedno podržení a&nbsp;blynkr udělá to, nad čím jinak strávíš pět minut.</p>
-      <div class="flow" id="flow">
-        <article class="node">
-          <p class="nl"><b>01</b>Screenshot chatu</p>
-          <div class="mini">
-            <p class="m them">jak se dneska máš?</p>
-            <p class="m me">dneska uz toho mam fakt dost xd</p>
-            <p class="m them">a co víkend, máš něco v&nbsp;plánu?</p>
+  <!-- 3. práce a e-maily: nejcennější použití -->
+  <section class="scene biz" id="prace">
+    <div class="wrap biz-in">
+      <div class="biz-txt">
+        <p class="kick-d" data-a>Práce a&nbsp;e-maily</p>
+        <h2 class="split">Kamarádovi i&nbsp;klientovi. Pokaždé jako ty.</h2>
+        <p class="sub" data-a>Pracovní e-maily, klienti, LinkedIn. blynkr pozná, že jde o&nbsp;práci, a&nbsp;odpoví věcně a&nbsp;slušně. Klidně anglicky.</p>
+        <ul class="facts-b" data-a>
+          <li><span>Píše</span>klientka</li>
+          <li><span>Tón</span>formální, přátelský</li>
+          <li><span>Jazyk</span>angličtina</li>
+          <li><span>Chce</span>termín a&nbsp;hovor</li>
+        </ul>
+      </div>
+      <div class="mail-wrap" data-a="mail">
+        <div class="mail">
+          <div class="mail-top"><i></i><i></i><i></i><span>Doručená pošta</span></div>
+          <div class="mail-head">
+            <p class="av">S</p>
+            <div><p class="from">Sarah Collins <span>· Northwind Studio</span></p><p class="subj">Updated proposal</p></div>
+            <p class="time">9:41</p>
           </div>
-        </article>
-        <i class="wire" aria-hidden="true"><b></b></i>
-        <article class="node">
-          <p class="nl"><b>02</b>Co blynkr vidí</p>
-          <ul class="facts">
-            <li><span>Píše</span>Saša, kamarád</li>
-            <li><span>Ptá se</span>na plány o&nbsp;víkendu</li>
-            <li><span>Tón</span>v&nbsp;pohodě, vtipkuje</li>
-            <li><span>Tvůj styl</span>malá písmena, bez háčků, „xd“</li>
-          </ul>
-        </article>
-        <i class="wire" aria-hidden="true"><b></b></i>
-        <article class="node">
-          <p class="nl"><b>03</b>Odpověď ve schránce</p>
-          <p class="m me big">zatim nic, ale jestli mas tip tak se necham premluvit xd</p>
-          <p class="copied"><i></i>Zkopírováno</p>
-        </article>
+          <p class="mail-body">Hi, could you send me the updated proposal by Thursday? Also, do you have time for a&nbsp;quick call this week?</p>
+          <div class="reply">
+            <p class="re">Re: Updated proposal</p>
+            <p class="rtext" id="rtext"></p>
+            <div class="rbar"><span class="sent" id="sent"><i></i>Odesláno</span><span class="sendb" id="sendb">Odeslat</span></div>
+          </div>
+          <div class="pn mail-pn" id="mailPn"><img src="img/logo.webp" width="320" height="320" alt=""><span><b id="mailPnT">blynkr</b><span id="mailPnB">Čtu e-mail</span></span></div>
+        </div>
       </div>
     </div>
   </section>
@@ -218,6 +218,7 @@
   <section class="scene end" data-theme="dark">
     <img class="bg" src="img/foto/f5.webp" width="900" height="1200" alt="" loading="lazy">
     <div class="tint" aria-hidden="true"></div>
+    <p class="gw gw-end" aria-hidden="true">Podrž. Hotovo.</p>
     <div class="end-in">
       <h2 class="split">Už nikdy „co mám <span class="mark">napsat?“<svg class="scribble under" viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M 4 16 C 60 9, 150 7, 296 11 M 26 25 C 100 19, 190 18, 272 21"/></svg></span></h2>
       <p data-a>5 odpovědí zdarma. Bez registrace.</p>
