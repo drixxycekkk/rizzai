@@ -383,9 +383,13 @@ function seqScroll() {
   const vh = innerHeight;
   const total = hero.offsetHeight - vh;
   const p = Math.max(0, Math.min(1, -hero.getBoundingClientRect().top / total));
-  const n = Math.round(p * 4);
+  const q = p * 4;
+  // plynulé hodnoty pro obří slova a přesun telefonu
+  hero.style.setProperty('--q', q.toFixed(4));
+  hero.style.setProperty('--t', Math.min(1, q * 1.15).toFixed(4));
+  if (!hero.classList.contains('moved') && q > 0.001) { measure(); hero.classList.add('moved'); }
+  const n = Math.round(q);
   if (n === seqStep) return;
-  if (seqStep === 0 && n > 0) measure();
   seqStep = n;
   hero.dataset.step = String(n);
   hero.classList.toggle('seq-on', n > 0);
