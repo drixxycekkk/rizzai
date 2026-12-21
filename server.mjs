@@ -13,7 +13,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 loadEnv(path.join(here, '.env'));
 
 const { createAI, AIError } = await import('./lib/ai.mjs');
-const { imageFrom, imageType } = await import('./lib/image.mjs');
+const { imageFrom, imageType, shrink } = await import('./lib/image.mjs');
 const { newPhoneId, validPhoneId, phoneKey, createTokens } = await import('./lib/ids.mjs');
 const { createStats, usdOf } = await import('./lib/stats.mjs');
 const { createAdmin } = await import('./lib/admin.mjs');
@@ -317,9 +317,10 @@ async function reply(req, res) {
   // Odpovědi zdarma a předplatné (jen se zapnutým placením). Odpověď se odečte hned a vrátí se, když se nepovede.
   let plan = { plus: false, left: null, taken: false, tone: null, style: null, learn: false };
   const controller = new AbortController();
-  const picture = { type, data: image.toString('base64') };
+  const small = await shrink(image, type); // menší snímek = rychlejší a levnější odpověď
+  const picture = { type: small.type, data: small.data.toString('base64') };
   const wide = req.headers['x-codepsat-siroky'] === '1'; // snímek z počítače, posílá to stránka /napsat
-  const fp = wide ? null : fingerprint(image, type); // otisk obrazovky, podle něj se pozná další podržení ve stejném chatu
+  const fp = wide ? null : fingerprint(small.data, small.type); // otisk obrazovky, podle něj se pozná další podržení ve stejném chatu
   const smartOkFor = (settings) => !billing.enabled || SMART_FREE || Boolean(settings.plus);
   const write = (settings) => writeFor(phone, (texts, stop) => ai.reply(
     { image: picture, ...settings, shown: texts, wide, smartOk: smartOkFor(settings) },
@@ -387,7 +388,7 @@ async function reply(req, res) {
     if (r.trimmed) stats.hit('orez_prekladu');
     // cena až po chvilce: zastavená volání se dopočítají, až doběhnou
     if (r.spent) setTimeout(() => log(`cena odpovědi: ${(stats.replyCost(r.spent) * 100).toFixed(2)} centu`), 2000).unref();
-    log(`odpověď ok ${Date.now() - started} ms, cesta ${r.route}${r.trimmed ? ', překlad oříznut' : ''}, ${Math.round(image.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
+    log(`odpověď ok ${Date.now() - started} ms, cesta ${r.route}${r.trimmed ? ', překlad oříznut' : ''}, ${Math.round(image.length / 1024)} kB → ${Math.round(small.data.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
     let title = okTitle(plan.left);
     // úplně první odpověď: ať každý ví, že jiný návrh je jen o podržení dál
     if (FREE >= 4 && plan.left === FREE - 1 && !before.length) title = 'Zkopírováno · nesedí? Podrž znovu';
