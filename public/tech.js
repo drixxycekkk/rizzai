@@ -32,6 +32,21 @@ const ntf = $('ntf'), ntfT = $('ntfT'), ntfB = $('ntfB');
 const scan = $('scan'), flash = $('flash'), paste = $('paste');
 let idx = 0, busy = false, auto;
 
+// screenshot jako v iOS: po záblesku se obrazovka zmenší do rohu a odjede
+const screen = $('screen');
+function shot() {
+  if (calm) return;
+  const t = document.createElement('div');
+  t.className = 'shot';
+  ['.st', '.who', '.thr', '.bar'].forEach((sel) => {
+    const k = screen.querySelector(sel).cloneNode(true);
+    k.removeAttribute('id'); k.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+    t.append(k);
+  });
+  screen.insertBefore(t, flash);
+  setTimeout(() => t.remove(), 1800);
+}
+
 function bubble(who, text, isNew) {
   const p = document.createElement('p');
   p.className = `m ${who}${isNew ? ' new' : ''}`;
@@ -68,6 +83,7 @@ async function run() {
     await wait(140);
     phone.classList.remove('press');
     flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+    shot();
     await wait(260);
     stage.classList.remove('press');
     stage.classList.add('on');
@@ -237,12 +253,19 @@ function setCurrent(sc) {
   const k = scenes.indexOf(sc);
   document.body.classList.toggle('dark', sc.dataset.theme === 'dark');
   document.body.classList.toggle('last', k === scenes.length - 1);
+  markNav(sc);
   if (k === curK) return;
   const dir = k > curK ? 1 : -1;
   curK = k;
   pgN.textContent = String(k + 1).padStart(2, '0');
   pgN.style.setProperty('--dir', String(dir));
   pgN.classList.remove('roll'); void pgN.offsetWidth; pgN.classList.add('roll');
+}
+// menu: podtržení u sekce, kde právě jsi (u úvodu až od prvního kroku)
+const navLinks = [...document.querySelectorAll('.links a')];
+function markNav(sc) {
+  const key = sc.classList.contains('hero') ? (sc.dataset.step && sc.dataset.step !== '0' ? 'jak' : '') : (sc.dataset.nav || '');
+  navLinks.forEach((a) => a.classList.toggle('on', !!key && a.getAttribute('href') === `#${key}`));
 }
 const so = new IntersectionObserver((es) => es.forEach((en) => {
   const sc = en.target;
@@ -346,6 +369,7 @@ async function playStep(n) {
     if (!(await w(160))) return;
     phone.classList.remove('press');
     flash.classList.add('go');
+    shot();
     return;
   }
   if (n === 2) {
@@ -395,6 +419,7 @@ function seqScroll() {
   seqStep = n;
   hero.dataset.step = String(n);
   hero.classList.toggle('seq-on', n > 0);
+  if (curK === 0) markNav(hero);
   playStep(n);
 }
 hero.dataset.step = '0';
@@ -468,3 +493,28 @@ if (!calm) addEventListener('scroll', () => {
   lastScroll = performance.now();
   if (!skewRaf) { lastT = performance.now(); skewRaf = requestAnimationFrame(skewLoop); }
 }, { passive: true });
+
+// ---------- světlo a dotek ----------
+// studiové světlo na modrých scénách jde pomalu za myší
+const lit = [...document.querySelectorAll('.hero .pin, .biz, .deck-s, .tone, .steps')];
+if (!calm && matchMedia('(pointer: fine)').matches) {
+  let tx = 50, lx = 50, lraf = 0;
+  const step = () => {
+    lx += (tx - lx) * 0.07;
+    lit.forEach((el) => el.style.setProperty('--lx', `${lx.toFixed(2)}%`));
+    lraf = Math.abs(tx - lx) > 0.05 ? requestAnimationFrame(step) : 0;
+  };
+  addEventListener('pointermove', (e) => { tx = 25 + (e.clientX / innerWidth) * 50; if (!lraf) lraf = requestAnimationFrame(step); }, { passive: true });
+}
+
+// karty v pásech se rozsvítí pod myší
+const beltsEl = document.querySelector('.belts');
+if (beltsEl && matchMedia('(pointer: fine)').matches) {
+  beltsEl.addEventListener('pointermove', (e) => {
+    const c = e.target.closest('.card');
+    if (!c) return;
+    const r = c.getBoundingClientRect();
+    c.style.setProperty('--cx', `${((e.clientX - r.left) / r.width) * c.offsetWidth}px`);
+    c.style.setProperty('--cy', `${((e.clientY - r.top) / r.height) * c.offsetHeight}px`);
+  }, { passive: true });
+}

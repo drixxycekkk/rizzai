@@ -793,3 +793,74 @@ h2 .dim { display: block; color: #fff; }
   .t-out { justify-self: stretch; text-align: left; }
   .t-reply { font-size: 26px; border-radius: 26px 26px 26px 8px; }
 }
+
+/* =====================================================================
+   O LEVEL VÝŠ: materiál, světlo a ruční detaily
+   ===================================================================== */
+
+/* studiové světlo shora jde pomalu za myší (--lx nastavuje tech.js); jen na prvku, který ho používá */
+@property --lx { syntax: '<percentage>'; inherits: false; initial-value: 50%; }
+
+/* modrá jako tištěný plakát: jemné zrno přes světlo a stín */
+.hero .pin, .biz, .deck-s, .tone, .steps {
+  background:
+    url(img/grain.png) 0 0 / 160px 160px,
+    radial-gradient(70% 60% at var(--lx) -10%, rgba(255, 255, 255, 0.4), transparent 62%),
+    radial-gradient(130% 70% at 50% 118%, rgba(0, 62, 96, 0.34), transparent 60%),
+    radial-gradient(140% 120% at 50% 45%, transparent 58%, rgba(0, 70, 105, 0.24) 100%),
+    var(--blink);
+}
+.who-s { background: url(img/grain.png) 0 0 / 160px 160px, radial-gradient(90% 60% at 50% -10%, rgba(0, 194, 245, 0.12), transparent 60%), var(--black); }
+
+/* tlačítka: při najetí se zvednou, stín se prodlouží */
+.btn:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 18px 30px -14px rgba(0, 38, 58, 0.8); }
+.btn:active { transform: translateY(0) scale(0.98); }
+
+/* menu: podtržení ukazuje, kde právě jsi */
+.links a { position: relative; transition: color 0.3s; }
+.links a::after { content: ''; position: absolute; left: 0; right: 0; bottom: -7px; height: 1.5px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform 0.45s var(--ease); }
+.links a.on { color: #000; }
+body.dark .links a.on { color: #fff; }
+.links a.on::after { transform: scaleX(1); transform-origin: left; }
+
+/* screenshot jako v iOS: po záblesku se obrazovka zmenší do rohu a odjede */
+.shot { position: absolute; z-index: 6; inset: 0; overflow: hidden; border-radius: 46px; background: #000; pointer-events: none; transform-origin: 9% 90%; animation: shot 1.7s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.shot .thr { height: 400px; }
+@keyframes shot {
+  0% { transform: none; box-shadow: 0 0 0 0 #fff; }
+  30% { transform: scale(0.3); box-shadow: 0 0 0 9px #fff, 0 30px 60px rgba(0, 0, 0, 0.6); }
+  78% { transform: scale(0.3); opacity: 1; box-shadow: 0 0 0 9px #fff, 0 30px 60px rgba(0, 0, 0, 0.6); }
+  100% { transform: translateX(-130%) scale(0.3); opacity: 0; box-shadow: 0 0 0 9px #fff, 0 30px 60px rgba(0, 0, 0, 0.6); }
+}
+
+/* komukoliv: pás ukázek jako šikmá stuha v prostoru, okraje se ztrácí do tmy */
+.who-s h2 .dim { color: var(--blink); }
+.who-s .belts {
+  margin-inline: -6vw; padding: 12px 0;
+  transform: perspective(1600px) rotateX(14deg) rotateZ(-4deg) skewX(var(--skew, 0deg));
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+/* karta se rozsvítí tam, kde je myš */
+.card:not(.ph) { background: radial-gradient(240px circle at var(--cx, -400px) var(--cy, -400px), rgba(0, 194, 245, 0.18), transparent 70%), #101317; }
+.card:not(.ph):hover { border-color: rgba(0, 194, 245, 0.45); }
+
+/* tři kroky jako schody: každý o stupeň výš */
+@media (min-width: 901px) {
+  .sl2 { align-items: start; }
+  .sl2 .sp { height: clamp(260px, 40vh, 470px); }
+  .sl2 li:nth-child(1) { margin-top: 104px; }
+  .sl2 li:nth-child(2) { margin-top: 52px; }
+  .sl2 li:nth-child(1) .sp { box-shadow: 0 40px 60px -34px rgba(0, 38, 58, 0.55); }
+  .sl2 li:nth-child(3) .sp { box-shadow: 0 60px 80px -36px rgba(0, 38, 58, 0.85), 0 14px 26px -16px rgba(0, 38, 58, 0.4); }
+}
+
+/* závěr: obří slova s odstupem od patičky */
+.gw-end { bottom: 118px; font-size: clamp(90px, 11.5vw, 200px); }
+
+@media (max-width: 900px) {
+  .who-s .belts { margin-inline: -14vw; transform: perspective(900px) rotateX(10deg) rotateZ(-3deg) skewX(var(--skew, 0deg)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shot { display: none; }
+}
