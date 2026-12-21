@@ -398,3 +398,21 @@ function seqScroll() {
 hero.dataset.step = '0';
 addEventListener('scroll', seqScroll, { passive: true });
 seqScroll();
+
+// ---------- obří slova a vějíř: řídí je poloha scény na obrazovce ----------
+const driven = [...document.querySelectorAll('.photo, .deck-s, .who-s')];
+let tick2 = false;
+function drive() {
+  tick2 = false;
+  const vh = innerHeight;
+  driven.forEach((sc) => {
+    const top = sc.getBoundingClientRect().top;
+    if (top > vh * 1.1 || top < -vh * 1.6) return;
+    const r = Math.max(-1.2, Math.min(1.4, -top / vh)); // −1 přijíždí, 0 sedí, + odjíždí
+    sc.style.setProperty('--r', r.toFixed(4));
+    if (sc.classList.contains('deck-s')) sc.style.setProperty('--f', calm ? '1' : Math.max(0, Math.min(1, 1 + r * 1.35)).toFixed(4));
+  });
+}
+addEventListener('scroll', () => { if (!tick2) { tick2 = true; requestAnimationFrame(drive); } }, { passive: true });
+addEventListener('resize', drive);
+drive();

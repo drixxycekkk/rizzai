@@ -266,14 +266,10 @@ body.dark .nav .btn { background: var(--blink); color: #000; }
 .deck-head { text-align: center; }
 .deck-head .sub { margin-inline: auto; }
 .deck { position: relative; flex: 1; min-height: 470px; margin-top: 40px; }
-.dc { position: absolute; left: 50%; top: 10px; width: 320px; height: 430px; margin: 0 0 0 -160px; border-radius: 30px; overflow: hidden; background: #000; box-shadow: 0 40px 80px rgba(0, 55, 80, 0.45); opacity: 0; transform: translateY(120px) scale(0.8); transition: transform 1.3s cubic-bezier(0.2, 1, 0.3, 1), opacity 0.7s, scale 0.5s var(--ease); }
+.dc { position: absolute; left: 50%; top: 10px; width: 320px; height: 430px; margin: 0 0 0 -160px; border-radius: 30px; overflow: hidden; background: #000; box-shadow: 0 40px 80px rgba(0, 55, 80, 0.45); opacity: calc(var(--f, 0) * 3); transform: translateY(calc((1 - var(--f, 0)) * 160px)) scale(calc(0.8 + var(--f, 0) * 0.2)); transition: transform 0.18s linear, opacity 0.18s linear, scale 0.5s var(--ease); }
 .dc > img { width: 100%; height: 100%; object-fit: cover; }
 .dc.c > img { object-position: 50% 30%; }
 .dc .pn { position: absolute; left: 10px; right: 10px; top: 10px; opacity: 0; transform: translateY(-20px); transition: opacity 0.6s, transform 0.7s var(--ease); }
-.act .dc { opacity: 1; }
-.act .dc.c { transform: none; transition-delay: 0.15s; z-index: 2; }
-.act .dc.l { transform: translateX(-92%) translateY(34px) rotate(-8deg); transition-delay: 0.35s; }
-.act .dc.r { transform: translateX(92%) translateY(34px) rotate(8deg); transition-delay: 0.45s; }
 .act .dc .pn { opacity: 1; transform: none; transition-delay: 1.2s; }
 .act .dc.l .pn { transition-delay: 1.45s; }
 .act .dc.r .pn { transition-delay: 1.7s; }
@@ -328,8 +324,6 @@ body.dark .nav .btn { background: var(--blink); color: #000; }
   .dc { width: 220px; height: 300px; margin-left: -110px; border-radius: 24px; }
   .dc .pn { font-size: 11.5px; padding: 8px 10px; border-radius: 16px; }
   .dc .pn > img { width: 28px; height: 28px; }
-  .act .dc.l { transform: translateX(-58%) translateY(40px) rotate(-9deg); }
-  .act .dc.r { transform: translateX(58%) translateY(40px) rotate(9deg); }
   .end-in { padding-top: 40px; }
   .foot { justify-content: center; text-align: center; }
 }
@@ -523,3 +517,26 @@ h1 .scribble.under { color: #fff; --sd: 1.7s; }
 @media (prefers-reduced-motion: reduce) {
   .scribble path { stroke-dashoffset: 0; }
 }
+
+/* =====================================================================
+   OBŘÍ SLOVA I DÁL (jen fotka z benzínky a vějíř) + vějíř řízený scrollem
+   ===================================================================== */
+.gw { position: absolute; z-index: 1; left: 0; bottom: -0.17em; margin: 0; white-space: nowrap; color: #fff; font-size: clamp(140px, 22vw, 380px); font-weight: 700; letter-spacing: -0.065em; line-height: 0.8; pointer-events: none; transform: translateX(calc(var(--x0, 3vw) + var(--r, 0) * var(--sp, -70vw))); will-change: transform; }
+.gw-photo { color: var(--blink); --x0: 3vw; --sp: -80vw; }
+.gw-deck { --x0: -4vw; --sp: 60vw; }
+.photo-in, .deck-head, .deck { z-index: 2; }
+.deck-head { position: relative; }
+
+/* vějíř: rozevře se postupně, jak do scény scrolluješ */
+.dc.c { z-index: 2; }
+.dc.l { transform: translateX(calc(var(--spread, -92%) * var(--f, 0))) translateY(calc(var(--f, 0) * 34px + (1 - var(--f, 0)) * 160px)) rotate(calc(var(--f, 0) * -8deg)) scale(calc(0.8 + var(--f, 0) * 0.2)); }
+.dc.r { transform: translateX(calc(var(--spread, -92%) * var(--f, 0) * -1)) translateY(calc(var(--f, 0) * 34px + (1 - var(--f, 0)) * 160px)) rotate(calc(var(--f, 0) * 8deg)) scale(calc(0.8 + var(--f, 0) * 0.2)); }
+
+@media (max-width: 900px) {
+  .gw { font-size: 30vw; }
+  .deck-s { --spread: -58%; }
+}
+
+/* pásy s ukázkami: při scrollu se rozjedou proti sobě (k jejich vlastnímu pohybu) */
+.belt { translate: calc(var(--r, 0) * -30vw) 0; transition: translate 0.2s linear; }
+.belt[data-dir='r'] { translate: calc(var(--r, 0) * 30vw) 0; }
