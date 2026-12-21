@@ -74,7 +74,7 @@ const claude = http.createServer(async (req, res) => {
   return send(200, msg({ kind: data.kind || 'chat', plan: 'navazat', vztah: data.vztah || 'nejasne', last: data.last || messages.slice(-5), turn: data.turn || 'them', reply: (data.other && /jiným nápadem/.test(parts.find((p) => p.type === "text")?.text) ? data.other : data.reply) || 'jj v pohode, a co ty?', problem: '' }));
 }).listen(CLAUDE);
 // rychlé čtení (bez rozmýšlení, jen pozná, kdo psal poslední) běží vedle každé odpovědi a do odpovědí se nepočítá
-const isQuick = (x) => x.task === 'reply' && x.thinking?.type === 'disabled' && /Do pole turn/.test(x.system);
+const isQuick = (x) => x.task === 'reply' && x.thinking?.type === 'disabled' && /turn: od koho je poslední bublina/.test(x.system);
 const replies = () => claudeSeen.filter((x) => x.task === 'reply' && !isQuick(x));
 
 // ---------- napodobenina Stripe ----------
@@ -257,7 +257,7 @@ ok('…a odpověď zdarma se té zkratce vrátila', rows[sha(capped?.id || '')]?
 ok('v datech jsou jen otisky, žádná čísla zkratek', Object.keys(rows).every((k) => /^[0-9a-f]{64}$/.test(k)) && !JSON.stringify(rows).includes(id1), Object.keys(rows));
 
 const s0 = claudeSeen[0];
-ok('požadavek na Claude: model, úsilí, schéma, bez temperature', s0.path === '/v1/messages' && s0.model === 'claude-haiku-5-5' && s0.fallbacks === undefined && s0.effort === 'low' && s0.fmt === 'json_schema' && !s0.temp && s0.system.includes('kdo co napsal') && s0.maxTokens === 1500, s0);
+ok('požadavek na Claude: model, úsilí, schéma, bez temperature', s0.path === '/v1/messages' && s0.model === 'claude-haiku-5-5' && s0.fallbacks === undefined && s0.effort === 'low' && s0.fmt === 'json_schema' && !s0.temp && s0.system.includes('Kdo co napsal') && s0.maxTokens === 1500, s0);
 
 // ---- web ----
 res = await fetch(`http://127.0.0.1:${A}/`);
@@ -682,7 +682,7 @@ ok('po vyčerpání se už nic nepíše a přijde platba', r.error === 'paywall'
 {
   const nM = claudeSeen.length; const o = await ptej(null, 'ok', { turn: 'me', messages: [{ from: 'me', text: 'bezela jsem deset km' }], reply: 'a priste jdes se mnou' });
   const seenM = claudeSeen.slice(nM).filter((x) => x.task === 'reply');
-  const two = [seenM.find(isQuick), seenM.find((x) => !/Do pole turn/.test(x.system))].filter(Boolean);
+  const two = [seenM.find(isQuick), seenM.find((x) => !/turn: od koho je poslední bublina/.test(x.system))].filter(Boolean);
   ok('poslední zprávu psal uživatel → podruhé jako rozhovor, ve kterém je model uživatelem', o.reply === 'a priste jdes se mnou' && two.length === 2 && two[0].thinking?.type === 'disabled' && two[1].model === 'claude-sonnet-5-5' && two[1].thinking?.type === 'between_tools' && two[1].roles[1] === 'assistant: bezela jsem deset km' && /^user: \(Ten druhý/.test(two[1].roles[2]), two.map((x) => [x.thinking, x.roles]));
 }
 {
@@ -950,7 +950,7 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   const srvW = await start('W', 4222, { CODEPSAT_WARM: '1', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-w`) });
   await new Promise((r) => setTimeout(r, 3800));
   const w = claudeSeen.slice(n).filter((x) => x.task === 'reply' && x.maxTokens === 1);
-  ok('zahřívání: po startu jedno krátké volání s hlavním zadáním a pamětí', w.length === 1 && w[0].cached === '5m' && w[0].system.includes('kdo co napsal'), claudeSeen.slice(n).map((x) => [x.task, x.maxTokens, x.cached]));
+  ok('zahřívání: po startu jedno krátké volání s hlavním zadáním a pamětí', w.length === 1 && w[0].cached === '5m' && w[0].system.includes('Kdo co napsal'), claudeSeen.slice(n).map((x) => [x.task, x.maxTokens, x.cached]));
   ok('…v logu jen jednou a označené', (logs.W.match(/zahřívání/g) || []).length <= 1, logs.W.slice(-300));
   srvW.kill();
 }
