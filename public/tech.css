@@ -1,0 +1,483 @@
+/* blynkr – technologický směr: Blink Blue jako hlavní plocha, černá pro karty a telefon, bílá pro důraz */
+@property --ga { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
+
+:root {
+  --blink: #00C2F5;
+  --blink2: #8EE6FF;
+  --ink: #000;
+  --ink2: rgba(0, 0, 0, 0.64);
+  --line: rgba(0, 0, 0, 0.12);
+  --black: #050608;
+  --card: #07090B;
+  --wl: rgba(255, 255, 255, 0.1);
+  --wm: rgba(255, 255, 255, 0.56);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 24px 48px -24px rgba(0, 40, 60, 0.55);
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; background: var(--blink); }
+body { background: var(--blink); color: var(--ink); font-family: var(--font); font-size: 17px; line-height: 1.5; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+a { color: inherit; text-decoration: none; }
+img { display: block; max-width: 100%; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid #000; outline-offset: 3px; border-radius: 6px; }
+
+.wrap { width: min(1200px, 100% - 48px); margin-inline: auto; }
+h1, h2, h3 { font-weight: 600; letter-spacing: -0.04em; line-height: 1; text-wrap: balance; }
+h2 { font-size: clamp(40px, 5.4vw, 76px); }
+.sub { max-width: 560px; margin-top: 20px; color: var(--ink2); font-size: 19px; text-wrap: pretty; }
+
+/* tlačítka */
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 52px; padding: 0 26px; border-radius: 999px; background: #000; color: #fff; font-weight: 600; font-size: 16px; transition: transform 0.25s var(--ease), box-shadow 0.3s; }
+.btn:hover { background: #1A1D21; }
+.btn:active { transform: scale(0.98); }
+.btn-sm { height: 38px; padding: 0 16px; font-size: 14px; }
+.tlink { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; }
+.tlink span { transition: transform 0.25s var(--ease); }
+.tlink:hover span { transform: translateX(4px); }
+.ctas { display: flex; flex-wrap: wrap; gap: 26px; align-items: center; margin-top: 36px; }
+
+/* horní lišta */
+.nav { position: fixed; z-index: 20; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 max(24px, (100% - 1200px) / 2); border-bottom: 1px solid transparent; transition: background 0.3s, border-color 0.3s; }
+.nav.solid { background: rgba(0, 194, 245, 0.78); backdrop-filter: saturate(160%) blur(18px); -webkit-backdrop-filter: saturate(160%) blur(18px); border-color: var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; letter-spacing: -0.02em; }
+.brand img { width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 2px #000; }
+.links { display: flex; gap: 32px; color: var(--ink2); font-size: 15px; font-weight: 500; }
+.links a:hover { color: #000; }
+
+/* ---------- úvod ---------- */
+.hero { position: relative; min-height: 100dvh; display: flex; align-items: center; padding: 110px 0 70px; overflow: hidden; }
+.hero-in { position: relative; width: min(1200px, 100% - 48px); margin-inline: auto; display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 40px; align-items: center; }
+.kicker { display: flex; align-items: center; gap: 10px; color: var(--ink2); font-size: 15px; font-weight: 500; }
+h1 { margin-top: 26px; font-size: clamp(52px, 5.9vw, 86px); letter-spacing: -0.05em; line-height: 0.96; }
+h1 span { display: block; }
+h1 .dim { color: #fff; }
+.lead { max-width: 470px; margin-top: 28px; color: var(--ink2); font-size: 20px; line-height: 1.45; text-wrap: pretty; }
+
+.stage { position: relative; display: flex; justify-content: center; align-items: center; height: 660px; }
+/* telefon */
+.phone { position: relative; width: 300px; height: 610px; padding: 11px; transition: transform 0.12s; }
+.phone::before { content: ''; position: absolute; inset: -8px; background: url(img/iphone.webp) center / 100% 100% no-repeat; filter: drop-shadow(0 50px 70px rgba(0, 50, 75, 0.55)); }
+.phone.press { transform: translateX(-1px) scale(0.995); }
+.abtn { position: absolute; z-index: 3; left: -10px; top: 128px; width: 4px; height: 30px; border-radius: 2px; background: #3A4150; transition: background 0.2s, box-shadow 0.2s; }
+.stage.press .abtn, .stage.on .abtn { background: #fff; box-shadow: 0 0 12px #fff, 0 0 28px rgba(255, 255, 255, 0.8); }
+.screen { position: relative; z-index: 1; height: 100%; overflow: hidden; border-radius: 46px; background: #000; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; color: #fff; }
+.st { display: flex; justify-content: space-between; align-items: center; height: 48px; padding: 0 28px 0 32px; font-size: 14px; font-weight: 600; }
+.st i:first-of-type { width: 86px; height: 25px; border-radius: 13px; background: #000; box-shadow: 0 0 0 1px #111; }
+.bat { width: 24px; height: 11px; border: 1.5px solid rgba(255, 255, 255, 0.9); border-radius: 3px; position: relative; }
+.bat::after { content: ''; position: absolute; inset: 1.5px 5px 1.5px 1.5px; border-radius: 1px; background: #fff; }
+.who { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 2px 0 10px; border-bottom: 0.5px solid #222; font-size: 11px; color: #ddd; }
+.who i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(#6B7280, #474D57); color: #fff; font-style: normal; font-size: 17px; font-weight: 500; }
+.thr { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 5px; height: 400px; padding: 14px 12px 10px; transition: transform 0.3s var(--ease); }
+.screen:has(.field.full) .thr { transform: translateY(-22px); }
+.m { max-width: 80%; padding: 8px 12px; border-radius: 18px; font-size: 14.5px; line-height: 1.28; text-align: left; }
+.m.them { align-self: flex-start; background: #26262A; color: #fff; }
+.m.me { align-self: flex-end; background: var(--blink); color: #000; }
+.thr .m { transition: box-shadow 0.3s, transform 0.5s var(--ease), opacity 0.5s; }
+.thr .m.read { box-shadow: 0 0 0 1.5px var(--blink); }
+.thr .m.new { opacity: 0; transform: translateY(14px) scale(0.96); }
+.dlv { align-self: flex-end; margin-top: -1px; padding-right: 4px; color: #8E8E93; font-size: 10.5px; }
+.bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; align-items: flex-end; padding: 8px 12px 26px; background: #000; }
+.field { flex: 1; min-height: 34px; padding: 7px 14px; border: 1px solid #333; border-radius: 18px; font-size: 14.5px; line-height: 1.28; }
+.field .ph { color: #6A6A70; }
+.field.full { border-color: #444; }
+.send { flex: none; width: 30px; height: 30px; margin-bottom: 2px; border-radius: 50%; background: #2A2A2E; position: relative; transition: background 0.2s; }
+.send::after { content: ''; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; border-left: 2px solid #fff; border-top: 2px solid #fff; transform: translate(-50%, -25%) rotate(45deg); }
+.send.ready { background: var(--blink); }
+.send.ready::after { border-color: #000; }
+.paste { position: absolute; left: 26px; bottom: 82px; padding: 8px 14px; border-radius: 9px; background: #3A3A3E; font-size: 14px; opacity: 0; transform: translateY(6px) scale(0.9); transition: opacity 0.2s, transform 0.25s var(--ease); }
+.paste::after { content: ''; position: absolute; left: 22px; bottom: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #3A3A3E; }
+.paste.show { opacity: 1; transform: none; }
+
+.ntf { position: absolute; z-index: 4; left: 9px; right: 9px; top: 9px; display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 22px; background: rgba(40, 40, 44, 0.82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); transform: translateY(-130%); transition: transform 0.6s var(--ease); }
+.ntf.show { transform: none; }
+.ntf img { flex: none; width: 34px; height: 34px; border-radius: 9px; }
+.ntf div { display: flex; flex-direction: column; min-width: 0; font-size: 13px; line-height: 1.3; }
+.ntf b { font-weight: 600; }
+.ntf span { color: #D6D6DA; }
+.ntf.busy span::after { content: ''; display: inline-block; width: 14px; text-align: left; animation: dots 1s steps(4) infinite; }
+@keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+
+.flash { position: absolute; z-index: 6; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.flash.go { animation: flash 0.35s ease-out; }
+@keyframes flash { 0% { opacity: 0.85; } 100% { opacity: 0; } }
+.scan { position: absolute; z-index: 5; left: 0; right: 0; top: 0; height: 140px; background: linear-gradient(to bottom, transparent, rgba(0, 194, 245, 0.08) 60%, rgba(0, 194, 245, 0.4) 96%, rgba(190, 245, 255, 0.95) 100%); opacity: 0; transform: translateY(-140px); pointer-events: none; }
+.scan.go { animation: scan 1.15s cubic-bezier(0.45, 0, 0.3, 1) forwards; }
+@keyframes scan { 0% { opacity: 1; transform: translateY(-140px); } 92% { opacity: 1; } 100% { opacity: 0; transform: translateY(600px); } }
+
+/* modré světlo po okraji (telefon a závěrečný panel) */
+.glow { position: absolute; z-index: 7; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.6s var(--ease); animation: spin 3.2s linear infinite; }
+.stage.on .glow, .glow.on { opacity: 1; }
+.glow .ring, .glow .halo i { position: absolute; inset: 0; border-radius: inherit; background: conic-gradient(from var(--ga), var(--blink), var(--blink2), #E6FAFF, var(--blink), #0098C2, var(--blink)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; }
+.glow .ring { padding: 2.5px; }
+.glow .halo { position: absolute; inset: 0; border-radius: inherit; filter: blur(10px); opacity: 0.7; }
+.glow .halo i { padding: 8px; }
+@keyframes spin { to { --ga: 360deg; } }
+
+
+/* ---------- přečte, pochopí, napíše ---------- */
+.pipe { padding: 130px 0; }
+.flow { display: grid; grid-template-columns: 1fr 64px 1fr 64px 1fr; align-items: center; margin-top: 70px; }
+.node { min-height: 290px; padding: 24px; border-radius: 24px; background: var(--card); color: #fff; box-shadow: var(--shadow); opacity: 0.55; transform: translateY(10px); transition: opacity 0.6s var(--ease), transform 0.6s var(--ease), box-shadow 0.6s; }
+.node.lit { opacity: 1; transform: none; }
+.nl { display: flex; gap: 12px; align-items: baseline; margin-bottom: 22px; color: var(--wm); font-size: 14px; }
+.nl b { color: var(--blink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.mini { display: flex; flex-direction: column; gap: 5px; }
+.mini .m, .node .m { font-size: 14px; }
+.node .big { max-width: 100%; font-size: 16px; padding: 12px 16px; border-radius: 20px; }
+.facts { list-style: none; display: grid; gap: 10px; }
+.facts li { display: grid; grid-template-columns: 82px 1fr; gap: 10px; font-size: 15px; opacity: 0; transform: translateX(-6px); transition: opacity 0.4s, transform 0.4s var(--ease); }
+.facts li span { color: var(--wm); }
+.facts li.on { opacity: 1; transform: none; }
+.copied { display: flex; gap: 8px; align-items: center; margin-top: 16px; color: var(--blink); font-size: 14px; font-weight: 500; opacity: 0; transition: opacity 0.4s; }
+.copied i { width: 16px; height: 16px; border-radius: 50%; background: var(--blink); position: relative; }
+.copied i::after { content: ''; position: absolute; left: 5px; top: 3px; width: 4px; height: 7px; border: solid #000; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.node.lit .copied { opacity: 1; transition-delay: 0.4s; }
+.wire { position: relative; height: 2px; margin: 0 6px; background: rgba(0, 0, 0, 0.18); overflow: hidden; }
+.wire b { position: absolute; inset: 0; background: #000; transform: scaleX(0); transform-origin: left; }
+.wire.run b { transform: scaleX(1); transition: transform 0.6s var(--ease); }
+@keyframes wire { to { left: 100%; } }
+
+/* ---------- komukoliv ---------- */
+.who-s { padding: 130px 0 140px; background: var(--black); color: #fff; overflow: hidden; }
+.who-s .sub { color: var(--wm); }
+.belt { display: flex; gap: 16px; width: max-content; margin-top: 16px; animation: belt 60s linear infinite; }
+.belts { margin-top: 64px; }
+.belt[data-dir='r'] { animation-direction: reverse; }
+.belt:hover { animation-play-state: paused; }
+@keyframes belt { to { transform: translateX(-50%); } }
+.card { flex: none; width: 330px; padding: 20px; border: 1px solid var(--wl); border-radius: 20px; background: #101317; transition: border-color 0.3s; }
+.card:hover { border-color: var(--blink); }
+.tag { margin-bottom: 16px; color: var(--wm); font-size: 13px; }
+.in, .out { width: fit-content; max-width: 88%; padding: 8px 12px; border-radius: 18px; font-size: 14.5px; line-height: 1.3; }
+.in { background: #26262A; }
+.out { margin: 6px 0 0 auto; background: var(--blink); color: #000; }
+
+/* ---------- jako ty ---------- */
+.vs { padding: 130px 0; }
+.q { margin-top: 48px; font-size: 22px; font-weight: 500; }
+.q span { color: var(--ink2); }
+.vs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 28px; }
+.vs-col { display: flex; flex-direction: column; gap: 22px; min-height: 220px; padding: 28px; border-radius: 24px; }
+.vl { font-size: 14px; font-weight: 600; }
+.bad { background: rgba(255, 255, 255, 0.35); }
+.bad .vl { color: var(--ink2); }
+.good { background: var(--card); color: #fff; box-shadow: var(--shadow); }
+.good .vl { color: var(--blink); }
+.vs .m { max-width: 92%; font-size: 17px; padding: 12px 16px; border-radius: 20px; }
+.m.gen { align-self: flex-start; background: rgba(255, 255, 255, 0.6); color: rgba(0, 0, 0, 0.6); }
+.good .m { align-self: flex-start; font-size: 20px; }
+
+/* ---------- kroky ---------- */
+.steps { padding: 130px 0; }
+.track { position: relative; height: 3px; margin-top: 70px; border-radius: 2px; background: rgba(0, 0, 0, 0.14); }
+.track b { position: absolute; left: 0; top: 0; height: 100%; width: 100%; border-radius: 2px; transform-origin: left; transform: scaleX(0); background: #000; }
+.sl { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin-top: 32px; }
+.sl b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sl h3 { margin-top: 14px; font-size: 26px; letter-spacing: -0.03em; }
+.sl p { margin-top: 12px; color: var(--ink2); }
+
+/* ---------- mobil ---------- */
+@media (max-width: 900px) {
+  .links { display: none; }
+  .hero { padding: 96px 0 40px; min-height: 0; }
+  .hero-in { grid-template-columns: 1fr; gap: 10px; }
+  h1 { font-size: clamp(44px, 12.5vw, 68px); }
+  .lead { font-size: 18px; }
+  .ctas { margin-top: 28px; }
+  .stage { height: 540px; margin-top: 10px; }
+  .phone { transform: scale(0.82); }
+  .phone.press { transform: scale(0.815) translateX(-1px); }
+      .pipe, .who-s, .vs, .steps { padding: 96px 0; }
+  .flow { grid-template-columns: 1fr; gap: 0; margin-top: 44px; }
+  .node { min-height: 0; }
+  .wire { width: 2px; height: 36px; margin: 6px auto; }
+  .wire b { transform: scaleY(0); transform-origin: top; }
+  .wire.run b { transform: scaleY(1); }
+  @keyframes wireV { to { top: 100%; } }
+  .card { width: 280px; }
+  .vs-grid, .sl { grid-template-columns: 1fr; }
+  .sl { gap: 34px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  [data-a], .node, .facts li, .split .w > span, .dc { opacity: 1 !important; transform: none !important; }
+}
+
+/* =====================================================================
+   SCÉNY: celoobrazovkové sekce se snap scrollem a animacemi při vstupu
+   ===================================================================== */
+html { scroll-behavior: auto; scroll-snap-type: y proximity; }
+@media (min-width: 901px) and (min-height: 680px) { html { scroll-snap-type: y mandatory; } }
+.scene { position: relative; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 96px 0 56px; scroll-snap-align: start; overflow: hidden; }
+.hero { min-height: 100svh; padding: 96px 0 56px; }
+
+/* nadpisy vyjíždějí po slovech zpoza masky */
+.split .w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.1em; margin-bottom: -0.1em; }
+.split .w > span { display: inline-block; transform: translateY(105%); transition: transform 1s var(--ease); transition-delay: calc(var(--i) * 55ms + 80ms); }
+.act .split .w > span { transform: none; }
+
+/* ostatní prvky: klidně vyjedou zdola */
+[data-a] { opacity: 0; transform: translateY(24px); transition: opacity 0.9s var(--ease), transform 1.1s var(--ease); transition-delay: var(--d, 0s); }
+.act [data-a] { opacity: 1; transform: none; }
+[data-a='phone'] { transform: translateY(70px); transition-duration: 1.2s, 1.6s; }
+
+/* svislý ukazatel scén vpravo */
+
+/* lišta nad tmavou scénou */
+body.dark .nav.solid { background: rgba(5, 6, 8, 0.55); border-color: rgba(255, 255, 255, 0.08); }
+body.dark .nav { color: #fff; }
+body.dark .links { color: rgba(255, 255, 255, 0.66); }
+body.dark .links a:hover { color: #fff; }
+body.dark .nav .btn { background: var(--blink); color: #000; }
+.nav, .nav .btn, .links { transition: background 0.4s, color 0.4s, border-color 0.4s; }
+
+
+/* ---------- fotka přes celou plochu ---------- */
+.photo { background: #000; color: #fff; }
+.photo .bg, .end .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.22); transition: transform 3.2s cubic-bezier(0.16, 1, 0.3, 1); }
+.photo.act .bg, .end.act .bg { transform: scale(1.04); }
+.photo .bg { object-position: 50% 62%; }
+.shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 0, 0, 0.86) 0%, rgba(0, 0, 0, 0.5) 48%, rgba(0, 0, 0, 0.12) 100%); }
+.photo-in { position: relative; display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 40px; align-items: center; }
+.kick { color: var(--blink); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.photo h2 { margin-top: 18px; font-size: clamp(44px, 5.6vw, 84px); }
+.photo .sub { color: rgba(255, 255, 255, 0.7); }
+.stack { display: flex; flex-direction: column; gap: 10px; max-width: 380px; justify-self: end; width: 100%; }
+
+/* iOS oznámení (fotky, vějíř) */
+.pn { display: flex; gap: 10px; align-items: center; padding: 11px 13px; border-radius: 22px; background: rgba(36, 36, 40, 0.62); backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35); color: #fff; font-size: 13.5px; line-height: 1.32; }
+.pn > img, .pn .av { flex: none; width: 36px; height: 36px; border-radius: 9px; }
+.pn .av { display: grid; place-items: center; border-radius: 50%; background: linear-gradient(#8B919C, #5D636D); font-style: normal; font-weight: 600; }
+.pn span { flex: 1; display: flex; flex-direction: column; min-width: 0; color: #E2E2E6; }
+.pn b { color: #fff; font-weight: 600; }
+.pn em { align-self: flex-start; color: rgba(255, 255, 255, 0.5); font-size: 12px; font-style: normal; }
+.stack .pn { --d: 0.5s; }
+.stack .pn:nth-child(2) { --d: 1.5s; }
+.stack .pn.sent { --d: 2.4s; align-self: flex-end; gap: 8px; padding: 7px 12px; border-radius: 14px; font-size: 12.5px; }
+.pn.sent i { width: 14px; height: 14px; border-radius: 50%; background: var(--blink); position: relative; }
+.pn.sent i::after { content: ''; position: absolute; left: 4.5px; top: 2.5px; width: 3.5px; height: 6.5px; border: solid #000; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+/* ---------- vějíř fotek ---------- */
+.deck-s { justify-content: flex-start; padding-top: 120px; }
+.deck-head { text-align: center; }
+.deck-head .sub { margin-inline: auto; }
+.deck { position: relative; flex: 1; min-height: 470px; margin-top: 40px; }
+.dc { position: absolute; left: 50%; top: 10px; width: 320px; height: 430px; margin: 0 0 0 -160px; border-radius: 30px; overflow: hidden; background: #000; box-shadow: 0 40px 80px rgba(0, 55, 80, 0.45); opacity: 0; transform: translateY(120px) scale(0.8); transition: transform 1.3s cubic-bezier(0.2, 1, 0.3, 1), opacity 0.7s, scale 0.5s var(--ease); }
+.dc > img { width: 100%; height: 100%; object-fit: cover; }
+.dc.c > img { object-position: 50% 30%; }
+.dc .pn { position: absolute; left: 10px; right: 10px; top: 10px; opacity: 0; transform: translateY(-20px); transition: opacity 0.6s, transform 0.7s var(--ease); }
+.act .dc { opacity: 1; }
+.act .dc.c { transform: none; transition-delay: 0.15s; z-index: 2; }
+.act .dc.l { transform: translateX(-92%) translateY(34px) rotate(-8deg); transition-delay: 0.35s; }
+.act .dc.r { transform: translateX(92%) translateY(34px) rotate(8deg); transition-delay: 0.45s; }
+.act .dc .pn { opacity: 1; transform: none; transition-delay: 1.2s; }
+.act .dc.l .pn { transition-delay: 1.45s; }
+.act .dc.r .pn { transition-delay: 1.7s; }
+.dc:hover { scale: 1.04; z-index: 3; }
+
+/* ---------- komukoliv ---------- */
+.who-s { padding-top: 110px; }
+.belts { --d: 0.4s; }
+
+/* ---------- zní jako ty ---------- */
+.vs .q { --d: 0.3s; }
+.vs .bad { --d: 0.5s; }
+.vs .good { --d: 0.8s; }
+.vs .pop { transform: scale(0.6); opacity: 0; transform-origin: 0 100%; transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 1.5s, opacity 0.3s 1.5s; }
+.vs.act .pop { transform: none; opacity: 1; }
+.vs .gen { transition: opacity 0.8s 2.2s; }
+.vs.act .gen { opacity: 0.55; }
+
+/* ---------- kroky ---------- */
+.track b { transition: transform 1.8s var(--ease) 0.4s; }
+.steps.act .track b { transform: scaleX(1); }
+.sl li:nth-child(1) { --d: 0.5s; }
+.sl li:nth-child(2) { --d: 0.9s; }
+.sl li:nth-child(3) { --d: 1.3s; }
+
+/* ---------- závěr ---------- */
+.end { justify-content: center; align-items: center; padding-bottom: 0; background: #000; color: #fff; text-align: center; }
+.end .bg { object-position: 50% 55%; }
+.tint { position: absolute; inset: 0; background: var(--blink); mix-blend-mode: color; opacity: 0.92; }
+.end .bg { filter: brightness(0.85) contrast(1.1); }
+.tint::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.3), transparent 30%, transparent 60%, rgba(0, 0, 0, 0.85)); }
+.end-in { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 24px; }
+.end h2 { font-size: clamp(44px, 6.4vw, 96px); max-width: 1000px; }
+.end-in p { margin-top: 20px; color: rgba(255, 255, 255, 0.78); font-size: 21px; --d: 0.4s; }
+.end .ctas { justify-content: center; --d: 0.6s; }
+.end .btn { background: var(--blink); color: #000; }
+.end .btn:hover { background: #fff; }
+.foot { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; width: min(1200px, 100% - 48px); margin: 0 auto; padding: 26px 0 30px; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.foot .brand img { box-shadow: none; }
+.foot nav { display: flex; gap: 26px; color: rgba(255, 255, 255, 0.6); font-size: 15px; }
+.foot nav a:hover { color: #fff; }
+
+@media (max-width: 900px) {
+        .scene { padding: 84px 0 48px; }
+    .photo { justify-content: flex-end; }
+  .photo-in { grid-template-columns: 1fr; gap: 28px; }
+  .photo .bg { object-position: 50% 50%; }
+  .shade { background: linear-gradient(180deg, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0.55) 40%, rgba(0, 0, 0, 0.92) 100%); }
+  .stack { justify-self: stretch; max-width: none; }
+  .deck-s { padding-top: 96px; }
+  .deck { min-height: 380px; margin-top: 28px; }
+  .dc { width: 220px; height: 300px; margin-left: -110px; border-radius: 24px; }
+  .dc .pn { font-size: 11.5px; padding: 8px 10px; border-radius: 16px; }
+  .dc .pn > img { width: 28px; height: 28px; }
+  .act .dc.l { transform: translateX(-58%) translateY(40px) rotate(-9deg); }
+  .act .dc.r { transform: translateX(58%) translateY(40px) rotate(9deg); }
+  .end-in { padding-top: 40px; }
+  .foot { justify-content: center; text-align: center; }
+}
+
+/* =====================================================================
+   Úvodní mrknutí a filmové přechody mezi scénami
+   ===================================================================== */
+
+/* úvodní mrknutí: víčka se rozevřou a odhalí web */
+.intro { position: fixed; z-index: 100; inset: 0; pointer-events: none; }
+.intro .lid { position: absolute; left: 0; right: 0; height: 50.5%; background: #000; transition: transform 1s cubic-bezier(0.76, 0, 0.24, 1); }
+.intro .lid.t { top: 0; }
+.intro .lid.b { bottom: 0; }
+.intro .seam { position: absolute; left: 50%; top: 50%; width: 0; height: 2px; margin-top: -1px; background: var(--blink); box-shadow: 0 0 18px var(--blink), 0 0 50px rgba(0, 194, 245, 0.8); transform: translateX(-50%); transition: width 0.55s cubic-bezier(0.65, 0, 0.35, 1), opacity 0.4s 0.5s; }
+.intro-logo { position: absolute; left: 50%; top: 50%; display: flex; align-items: center; gap: 14px; color: #fff; font-size: 34px; font-weight: 700; letter-spacing: -0.03em; transform: translate(-50%, -50%) scale(0.9); opacity: 0; transition: opacity 0.5s, transform 0.8s var(--ease); }
+.intro-logo img { width: 54px; height: 54px; border-radius: 50%; }
+.intro.s1 .intro-logo { opacity: 1; transform: translate(-50%, -50%); }
+.intro.s2 .intro-logo img { animation: wink 0.32s ease-in-out; }
+@keyframes wink { 50% { transform: scaleY(0.12); } }
+.intro.s3 .intro-logo { opacity: 0; transform: translate(-50%, -50%) scale(1.15); transition-duration: 0.35s; }
+.intro.s3 .seam { width: 100vw; opacity: 0; }
+.intro.s4 .lid.t { transform: translateY(-101%); }
+.intro.s4 .lid.b { transform: translateY(101%); }
+.intro.done { display: none; }
+
+/* filmový přechod: odjíždějící scéna se zpomalí, zmenší a ztmaví pod další */
+.sc-in { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; width: 100%; transform-origin: 50% 100%; will-change: transform; }
+.scene::after { content: ''; position: absolute; z-index: 5; inset: 0; background: #000; opacity: var(--dim, 0); pointer-events: none; }
+
+/* psaní odpovědi v panelu 03 */
+.node .big.typing::after { content: ''; display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -0.15em; background: #000; animation: caret 0.8s steps(2) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+
+
+@media (prefers-reduced-motion: reduce) {
+  .intro { display: none; }
+}
+
+/* =====================================================================
+   ČISTĚ: ruční detaily místo efektů z šablony
+   ===================================================================== */
+
+/* podržení pro ukázku: obyčejné tlačítko pod telefonem, které se zleva plní */
+.stage { flex-direction: column; gap: 26px; }
+.hold { position: relative; z-index: 8; display: inline-flex; align-items: center; height: 44px; padding: 0 20px; overflow: hidden; border: 1.5px solid #000; border-radius: 999px; font-size: 14px; font-weight: 600; touch-action: none; user-select: none; -webkit-user-select: none; transition: color 0.2s, scale 0.2s var(--ease); }
+.hold .fill { position: absolute; inset: 0; background: #000; transform: scaleX(var(--k, 0)); transform-origin: left; }
+.hold span { position: relative; }
+.hold.down { color: #fff; scale: 0.97; }
+.hold:hover { background: rgba(0, 0, 0, 0.06); }
+.stage { height: auto; }
+
+/* počítadlo scén vpravo dole: číslo přetočí jako na odpočítávadle */
+.pager { position: fixed; z-index: 19; right: max(24px, (100% - 1200px) / 2); bottom: 24px; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; transition: color 0.4s; }
+.pager i { width: 28px; height: 1.5px; background: currentColor; opacity: 0.35; }
+.pager #pgT { opacity: 0.45; }
+.pg-n { display: inline-block; height: 1.25em; overflow: hidden; }
+.pg-n span { display: inline-block; }
+.pg-n span.roll { animation: roll 0.55s var(--ease); }
+@keyframes roll { 0% { transform: translateY(calc(var(--dir, 1) * 100%)); } 100% { transform: none; } }
+body.dark .pager { color: #fff; }
+body.last .pager { opacity: 0; }
+.pager { transition: color 0.4s, opacity 0.4s; }
+
+/* mrknutí jako podpis: fotky se otevírají od středové linky jako oko */
+.photo .bg, .end .bg { clip-path: inset(50% 0 50% 0); transition: transform 3.2s cubic-bezier(0.16, 1, 0.3, 1), clip-path 1.2s cubic-bezier(0.76, 0, 0.24, 1) 0.35s; }
+.photo.act .bg, .end.act .bg { clip-path: inset(0 0 0 0); }
+.photo::before, .end::before { content: ''; position: absolute; z-index: 6; left: 0; right: 0; top: 50%; height: 1.5px; background: var(--blink); transform: scaleX(0); pointer-events: none; }
+.photo.act::before, .end.act::before { animation: seam 1.3s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+@keyframes seam { 0% { transform: scaleX(0); opacity: 1; } 40% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+.dc > img { clip-path: inset(50% 0 50% 0); transition: clip-path 1s cubic-bezier(0.76, 0, 0.24, 1); }
+.act .dc > img { clip-path: inset(0 0 0 0); }
+.act .dc.c > img { transition-delay: 0.55s; }
+.act .dc.l > img { transition-delay: 0.8s; }
+.act .dc.r > img { transition-delay: 0.9s; }
+
+/* oznámení: věrně jako iOS, bez záře */
+.pn { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28); }
+.stack .pn { transform: translateY(-18px) scale(0.96); transition: opacity 0.5s var(--ease), transform 0.7s cubic-bezier(0.34, 1.4, 0.64, 1); transition-delay: var(--d, 0s); }
+.act .stack .pn { transform: none; }
+
+/* klidnější stíny a hrany */
+.dc { box-shadow: 0 30px 60px -30px rgba(0, 40, 60, 0.7); }
+.card { border-color: rgba(255, 255, 255, 0.07); }
+.card:hover { border-color: rgba(255, 255, 255, 0.25); }
+.copied, .nl b, .good .vl { color: var(--blink); }
+.kicker { color: var(--ink2); letter-spacing: 0; }
+
+@media (max-width: 900px) {
+  .pager { display: none; }
+  .stage { gap: 0; margin-top: 0; }
+  .phone { transform: scale(0.82); margin: -50px 0 -40px; }
+  .hold { height: 40px; }
+}
+
+/* =====================================================================
+   SEKVENCE V ÚVODU: úvod se přišpendlí a scroll provede telefonem
+   ve čtyřech krocích (podržíš → přečte → napíše → vložíš)
+   ===================================================================== */
+.scene.hero { display: block; height: 500svh; min-height: 0; padding: 0; overflow: clip; }
+.pin { position: sticky; top: 0; height: 100svh; display: flex; align-items: center; padding: 96px 0 56px; overflow: hidden; transform-origin: 50% 100%; }
+.snap-pt { position: absolute; left: 0; width: 1px; height: 1px; scroll-snap-align: start; pointer-events: none; }
+.snap-pt[data-s='1'] { top: 100svh; }
+.snap-pt[data-s='2'] { top: 200svh; }
+.snap-pt[data-s='3'] { top: 300svh; }
+.snap-pt[data-s='4'] { top: 400svh; }
+
+/* úvodní text odjede, telefon se přesune doprostřed a zvětší */
+.hero-copy { transition: opacity 0.6s var(--ease), transform 0.9s var(--ease); }
+.hero.seq-on .hero-copy { opacity: 0; transform: translateX(-80px); pointer-events: none; }
+.hero .stage { transition: opacity 0.9s var(--ease), transform 1.1s cubic-bezier(0.65, 0, 0.35, 1); }
+.hero.act.seq-on .stage { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--zs, 1.1)); }
+.hero.seq-on .hold { opacity: 0; pointer-events: none; }
+.hold { transition: color 0.2s, scale 0.2s var(--ease), opacity 0.4s; }
+.hero .phone { transition: transform 1.1s cubic-bezier(0.65, 0, 0.35, 1); transform-origin: 0% 22%; }
+.hero[data-step='1'] .phone { transform: scale(1.22); }
+
+/* popisek akčního tlačítka */
+.callout { position: absolute; z-index: 4; right: calc(100% + 14px); top: 128px; display: flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 13px; font-weight: 600; opacity: 0; transform: translateX(10px); transition: opacity 0.4s, transform 0.6s var(--ease); pointer-events: none; }
+.callout i { width: 46px; height: 1.5px; background: #000; transform: scaleX(0); transform-origin: right; transition: transform 0.6s var(--ease) 0.2s; }
+.hero[data-step='1'] .callout { opacity: 1; transform: none; transition-delay: 0.7s; }
+.hero[data-step='1'] .callout i { transform: scaleX(1); transition-delay: 0.9s; }
+
+/* texty kroků vlevo */
+.seq { position: absolute; left: max(24px, (100% - 1200px) / 2); top: 50%; width: min(430px, 34vw); height: 320px; margin-top: -160px; pointer-events: none; }
+.cap { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; }
+.cap > * { opacity: 0; transform: translateY(26px); transition: opacity 0.5s var(--ease), transform 0.8s var(--ease); }
+.cap-n { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cap h2 { margin-top: 14px; font-size: clamp(38px, 4.2vw, 62px); }
+.cap p:last-child { margin-top: 18px; color: var(--ink2); font-size: 19px; text-wrap: pretty; }
+.hero[data-step='1'] .cap[data-s='1'] > *, .hero[data-step='2'] .cap[data-s='2'] > *, .hero[data-step='3'] .cap[data-s='3'] > *, .hero[data-step='4'] .cap[data-s='4'] > * { opacity: 1; transform: none; }
+.cap > h2 { transition-delay: 0.08s; }
+.cap > p:last-child { transition-delay: 0.16s; }
+
+/* seznam kroků vpravo: aktivní je černě, ostatní tlumeně */
+.seq-list { position: absolute; right: max(24px, (100% - 1200px) / 2); top: 50%; list-style: none; display: grid; gap: 14px; transform: translateY(-50%); font-size: 15px; font-weight: 600; opacity: 0; transition: opacity 0.6s; }
+.hero.seq-on .seq-list { opacity: 1; transition-delay: 0.3s; }
+.seq-list li { display: flex; align-items: center; gap: 12px; color: rgba(0, 0, 0, 0.35); transition: color 0.4s; }
+.seq-list li::before { content: ''; width: 22px; height: 1.5px; background: currentColor; transform-origin: left; transform: scaleX(0.45); transition: transform 0.5s var(--ease); }
+.hero[data-step='1'] .seq-list li[data-s='1'], .hero[data-step='2'] .seq-list li[data-s='2'], .hero[data-step='3'] .seq-list li[data-s='3'], .hero[data-step='4'] .seq-list li[data-s='4'] { color: #000; }
+.hero[data-step='1'] .seq-list li[data-s='1']::before, .hero[data-step='2'] .seq-list li[data-s='2']::before, .hero[data-step='3'] .seq-list li[data-s='3']::before, .hero[data-step='4'] .seq-list li[data-s='4']::before { transform: scaleX(1); }
+
+@media (max-width: 900px) {
+  .pin { padding: 84px 0 40px; align-items: flex-start; }
+  .seq { left: 24px; right: 24px; top: 84px; width: auto; height: 190px; margin-top: 0; }
+  .cap { justify-content: flex-start; }
+  .cap h2 { font-size: 34px; margin-top: 8px; }
+  .cap p:last-child { margin-top: 10px; font-size: 16px; }
+  .seq-list { display: none; }
+  .hero[data-step='1'] .phone { transform: scale(1.12); }
+  .callout { display: none; }
+}
