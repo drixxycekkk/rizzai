@@ -71,15 +71,18 @@ const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/P
 const stats = createStats({ phones, log, today }); // čísla pro /admin
 const admin = createAdmin({ password: clean(process.env.CODEPSAT_ADMIN_PASSWORD), secret: clean(process.env.CODEPSAT_SECRET) });
 const data = createData({ phones, secret: clean(process.env.CODEPSAT_SECRET) }); // konverzace pro /admin
+let warmLogged = 0; // zahřívání paměti se do logu vypíše jen jednou za hodinu
 // Každé volání Claude API do logu: úkol, model, tokeny (vstup, výstup, zápis a čtení paměti) a cena v centech.
 // Silnější model i u zkušebních odpovědí zdarma: CODEPSAT_SMART_FREE=0 ho tam vypne (nouzová brzda nákladů), předplatitelé ho mají vždycky.
 const SMART_FREE = process.env.CODEPSAT_SMART_FREE !== '0';
 const ai = await createAI({
-  onUsage: (u, model, task) => {
+  onUsage: (u, model, task, time = {}) => {
     stats.tokens(u, model);
     if (!u) return;
     const usd = usdOf(u, model);
-    log(`API ${task} · ${model} · vstup ${u.input_tokens || 0}, výstup ${u.output_tokens || 0}, zápis paměti ${u.cache_creation_input_tokens || 0}, čtení paměti ${u.cache_read_input_tokens || 0} · ${usd == null ? '?' : (usd * 100).toFixed(3)} centu`);
+    const line = `API ${task} · ${model} · vstup ${u.input_tokens || 0}, výstup ${u.output_tokens || 0}, zápis paměti ${u.cache_creation_input_tokens || 0}, čtení paměti ${u.cache_read_input_tokens || 0} · ${usd == null ? '?' : (usd * 100).toFixed(3)} centu · první text ${time.first || '?'} ms, celkem ${time.ms || '?'} ms`;
+    if (task === 'zahrati') { if (!warmLogged || Date.now() - warmLogged > 3600 * 1000) { warmLogged = Date.now(); log(`${line} (zahřívání, další hodinu se nevypisuje)`); } return; }
+    log(line);
   },
 });
 const billing = await createBilling({ phones });

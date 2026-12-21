@@ -70,7 +70,7 @@ const claude = http.createServer(async (req, res) => {
   if (data.replyDelay) await new Promise((r) => setTimeout(r, data.replyDelay));
   if (mineRound && data.emptyOnce) { data.emptyOnce = false; return send(200, msg({ kdo: 'ja', reply: '' })); }
   if (kase === 'busy') return send(429, { type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } });
-  if (data.tah) return send(200, msg({ kind: 'chat', last: data.last || messages.slice(-5), lang: 'cs', rozepsano: data.rozepsano || '', podvod: data.podvod || 'ne', pauza: data.pauza || 'ne', vztah: data.vztah || 'nejasne', turn: data.turn || 'them', situace: 's', uz_rekl: '', odkud: data.odkud || 'nic_nechce', tah: data.tah, hacky: 'ne', navrhy: [data.reply || 'x'], proc: 'p', za_uzivatele: 'nic', v_chatu: 'nic_netvrdi', reply: data.reply || 'haiku odpoved', problem: '' }));
+  if (data.tah) return send(200, msg({ kind: 'chat', last: data.last || messages.slice(-5), lang: 'cs', rozepsano: data.rozepsano || '', podvod: data.podvod || 'ne', pauza: data.pauza || 'ne', vztah: data.vztah || 'nejasne', turn: data.turn || 'them', situace: 's', uz_rekl: '', odkud: data.odkud || 'nic_nechce', tah: data.tah, hacky: 'ne', navrhy: [data.reply || 'x'], za_uzivatele: 'nic', v_chatu: 'nic_netvrdi', reply: data.reply || 'haiku odpoved', problem: '' }));
   return send(200, msg({ kind: data.kind || 'chat', plan: 'navazat', vztah: data.vztah || 'nejasne', last: data.last || messages.slice(-5), turn: data.turn || 'them', reply: (data.other && /jiným nápadem/.test(parts.find((p) => p.type === "text")?.text) ? data.other : data.reply) || 'jj v pohode, a co ty?', problem: '' }));
 }).listen(CLAUDE);
 // rychlé čtení (bez rozmýšlení, jen pozná, kdo psal poslední) běží vedle každé odpovědi a do odpovědí se nepočítá
@@ -109,7 +109,7 @@ const sqlRow = async (q, v = []) => (await db.query(q, v)).rows[0];
 // ---------- spuštění serveru ----------
 const logs = {};
 async function start(name, port, env) {
-  const srv = spawn('node', ['server.mjs'], { cwd: APP, env: { ...process.env, PORT: String(port), ANTHROPIC_API_KEY: 'sk-test-nic', ANTHROPIC_BASE_URL: `http://127.0.0.1:${CLAUDE}`, CODEPSAT_THINK: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn('node', ['server.mjs'], { cwd: APP, env: { ...process.env, PORT: String(port), ANTHROPIC_API_KEY: 'sk-test-nic', ANTHROPIC_BASE_URL: `http://127.0.0.1:${CLAUDE}`, CODEPSAT_WARM: '0', CODEPSAT_THINK: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   logs[name] = '';
   srv.stdout.on('data', (c) => (logs[name] += c)); srv.stderr.on('data', (c) => (logs[name] += c));
   for (let i = 0; i < 50; i++) { try { await fetch(`http://127.0.0.1:${port}/api/status`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
@@ -942,6 +942,17 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   const b1 = await send(a1.id, chatJpeg([[20, 140, 120], [160, 210, 120], [20, 280, 240], [60, 350, 200]], 'ok', { last: lastB, vztah: 'kamarad', tah: 'odpovez', reply: 'jasne posilam' }));
   ok('jiný chat do 3 minut: snímek se přečte znovu a odpověď je k novému chatu', b1.reply === 'jasne posilam' && claudeSeen.slice(n).some((x) => x.task === 'reply' && x.media === 'image/jpeg'), [b1, claudeSeen.slice(n).map((x) => x.task)]);
   srv.kill();
+}
+
+// ---------- zahřívání paměti: hlavní zadání se pošle s pamětí hned po startu ----------
+{
+  const n = claudeSeen.length;
+  const srvW = await start('W', 4222, { CODEPSAT_WARM: '1', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-w`) });
+  await new Promise((r) => setTimeout(r, 3800));
+  const w = claudeSeen.slice(n).filter((x) => x.task === 'reply' && x.maxTokens === 1);
+  ok('zahřívání: po startu jedno krátké volání s hlavním zadáním a pamětí', w.length === 1 && w[0].cached === '5m' && w[0].system.includes('kdo co napsal'), claudeSeen.slice(n).map((x) => [x.task, x.maxTokens, x.cached]));
+  ok('…v logu jen jednou a označené', (logs.W.match(/zahřívání/g) || []).length <= 1, logs.W.slice(-300));
+  srvW.kill();
 }
 
 for (const [k, v] of Object.entries(logs)) console.log(`\n--- log serveru ${k} ---\n` + v.trim());
