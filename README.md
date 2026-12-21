@@ -55,7 +55,7 @@ Bez Stripu je placení vypnuté a všechno je zdarma (jen se stropy). Se Stripem
 5. Napoprvé server pošle nové číslo zkratky a ta si ho uloží do `codepsat.txt`. Server si z čísla ukládá jen otisk SHA-256.
 6. Teprve po odeslání odpovědi začne na pozadí přepis a učení, takže na ně nikdo nečeká.
 
-Když člověk podrží tlačítko do 3 minut znovu a v chatu nic nepřibylo, dostane jiný nápad. Server proto krátce po návrhu píše dvě odpovědi naráz, běžnou a s jiným nápadem, a vybere podle toho, jestli je na snímku pořád stejný chat. Takové podržení stojí dvě volání, ale netrvá déle. Poslední chat a 3 návrhy jsou jen v paměti.
+Když člověk podrží tlačítko do 3 minut znovu, server nejdřív bez AI porovná obrazovku s minulou (`lib/screen.mjs`: mřížka jasu ze středu snímku, bez stavové lišty, oznámení a pole pro psaní). Když je stejná, snímek se znovu nečte: jiný nápad se napíše jen z textu, který se přečetl minule, takže se nemůže splést s vloženou odpovědí v poli ani s oznámením a je levný. Když se obrazovka liší (jiný chat, nová zpráva, posun), čte se snímek normálně a krátce po návrhu se píšou dvě odpovědi naráz, běžná a s jiným nápadem; vybere se podle toho, jestli je na snímku pořád stejný chat. Poslední chat, jeho rozbor a 3 návrhy jsou jen v paměti.
 
 Aby odpověď přišla co nejdřív: vedle odpovědi s krátkým rozmyšlením běží rychlé čtení bez něj, které jen pozná, kdo psal poslední (když poslední zprávu napsal sám uživatel, druhé krátké volání s `REPLY_MINE` dostane chat jako rozhovor, ve kterém je model uživatelem, jinak si strany plete), server odpověď odešle hned, jak je celá (nečeká na zbytek JSON), zadání si API hodinu pamatuje a u zkratky použité v poslední půlhodině se píše zároveň s odečtením odpovědi v databázi. Když je na snímku jiný chat než minule, na druhou odpověď se nečeká.
 
@@ -66,6 +66,14 @@ Odpověď, která se nepovede (na snímku není chat, chyba AI, strop), se nepo�
 Pravidla jsou v `lib/prompt.mjs` (`WHO`) a používá je odpověď i přepis: rozhoduje strana bubliny, ne barva. Potvrzuje se to podle fotky u cizích zpráv a podle „Přečteno“ nebo fajfek u vlastních. Zvlášť jsou popsané appky, které mají všechno vlevo (Snapchat, Discord), citované zprávy, rozepsaný text v poli a oznámení přes obrazovku. Jak často rychlé čtení sedí s pečlivým přepisem, ukazuje sloupec `sides_ok` a pohled `codepsat_prehled`.
 
 Jak zkratku vyrobit, je v [zkratka-iphone.md](zkratka-iphone.md).
+
+## Testy
+
+```bash
+npm test
+```
+
+Spustí všechny testy (`tests/`): server se spustí naostro proti napodobeninám Claude API, Stripu a Supabase (Supabase jako skutečný Postgres přes PGlite se skutečným `schema.sql`), porovnání obrazovek, úpravy odpovědí (`lib/fit.mjs`) a ukázky. Nic se neplatí a nic nejde ven.
 
 ## Učení z chatů
 

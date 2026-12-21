@@ -22,6 +22,7 @@ const { createPhones } = await import('./lib/phones.mjs');
 const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
 const { createLearning, newSince } = await import('./lib/learning.mjs');
+const { fingerprint, sameScreen } = await import('./lib/screen.mjs');
 const { SCENES, sceneOf } = await import('./public/ukazky.js');
 const { tryText, readyReply } = await import('./lib/try.mjs');
 const { createAssets } = await import('./lib/assets.mjs');
@@ -204,9 +205,14 @@ setInterval(() => { for (const [phone, s] of shown) if (Date.now() - s.at > SHOW
  * Krátce po předchozím návrhu se proto píšou dvě odpovědi naráz: běžná a „jiný nápad“. Druhá se použije, jen když
  * v chatu nic nepřibylo. Starý návrh se tak nikdy nedostane do odpovědi v jiném chatu.
  */
-async function writeFor(phone, write) {
+async function writeFor(phone, write, fp, again) {
   const prev = shown.get(phone);
   if (!prev || Date.now() - prev.at > SHOWN_FOR) return { r: await write([]), before: [] };
+  // Obrazovka je stejná jako minule (porovnání obrázků bez AI): jiný návrh rovnou z minulého přepisu, snímek se znovu nečte.
+  if (again && prev.info && sameScreen(prev.fp, fp)) {
+    const r = await again(prev.texts, prev.info).catch((e) => (e?.code === 'aborted' ? Promise.reject(e) : null)); // když to nevyjde, normální cesta
+    if (r?.reply) return { r: { ...r, same: true }, before: prev.texts };
+  }
   const stop = new AbortController();
   const second = write(prev.texts, stop.signal).catch(() => null);
   let plain;
@@ -310,10 +316,12 @@ async function reply(req, res) {
   const controller = new AbortController();
   const picture = { type, data: image.toString('base64') };
   const wide = req.headers['x-codepsat-siroky'] === '1'; // snímek z počítače, posílá to stránka /napsat
+  const fp = wide ? null : fingerprint(image, type); // otisk obrazovky, podle něj se pozná další podržení ve stejném chatu
+  const smartOkFor = (settings) => !billing.enabled || SMART_FREE || Boolean(settings.plus);
   const write = (settings) => writeFor(phone, (texts, stop) => ai.reply(
-    { image: picture, ...settings, shown: texts, wide, smartOk: !billing.enabled || SMART_FREE || Boolean(settings.plus) },
+    { image: picture, ...settings, shown: texts, wide, smartOk: smartOkFor(settings) },
     { signal: stop ? AbortSignal.any([controller.signal, stop]) : controller.signal },
-  ));
+  ), fp, (texts, info) => ai.again({ info, ...settings, shown: texts, smartOk: smartOkFor(settings) }, { signal: controller.signal }));
   let writing = null; // odpověď rozepsaná dřív, než se ozvala databáze
   if (billing.enabled) {
     const k = known.get(phone);
@@ -385,10 +393,10 @@ async function reply(req, res) {
     // ptali se na něco, co ví jen on, a v nastavení o sobě nic nemá: jednou denně mu poradíme, že to jde napsat
     else if (r.personal && !plan.about && billing.enabled && aboutTip.get(phone) !== today()) { aboutTip.set(phone, today()); title = 'Zkopírováno · tip: v nastavení si napiš pár věcí o sobě'; }
     sendJSON(res, 200, { ...extra, title, reply: r.reply, left: plan.left });
-    shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now() });
+    shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now(), fp, info: r.info });
     // přepis do textu a učení až teď, ať na ně nikdo nečeká
     // E-maily se neukládají vůbec: jsou v nich jména, firmy a podpisy a styl chatů by jen popletly.
-    if (plan.learn && !r.email) learning.observe({ phone, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone), whom: r.whom });
+    if (plan.learn && !r.email && !r.same) learning.observe({ phone, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone), whom: r.whom });
     return undefined;
   } catch (err) {
     await giveBack();
