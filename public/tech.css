@@ -1,5 +1,4 @@
 /* blynkr – technologický směr: Blink Blue jako hlavní plocha, černá pro karty a telefon, bílá pro důraz */
-@property --ga { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
 
 :root {
   --blink: #00C2F5;
@@ -103,18 +102,7 @@ h1 .dim { color: #fff; }
 .flash { position: absolute; z-index: 6; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .flash.go { animation: flash 0.35s ease-out; }
 @keyframes flash { 0% { opacity: 0.85; } 100% { opacity: 0; } }
-.scan { position: absolute; z-index: 5; left: 0; right: 0; top: 0; height: 140px; background: linear-gradient(to bottom, transparent, rgba(0, 194, 245, 0.08) 60%, rgba(0, 194, 245, 0.4) 96%, rgba(190, 245, 255, 0.95) 100%); opacity: 0; transform: translateY(-140px); pointer-events: none; }
-.scan.go { animation: scan 1.15s cubic-bezier(0.45, 0, 0.3, 1) forwards; }
-@keyframes scan { 0% { opacity: 1; transform: translateY(-140px); } 92% { opacity: 1; } 100% { opacity: 0; transform: translateY(600px); } }
 
-/* modré světlo po okraji (telefon a závěrečný panel) */
-.glow { position: absolute; z-index: 7; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.6s var(--ease); animation: spin 3.2s linear infinite; }
-.stage.on .glow, .glow.on { opacity: 1; }
-.glow .ring, .glow .halo i { position: absolute; inset: 0; border-radius: inherit; background: conic-gradient(from var(--ga), var(--blink), var(--blink2), #E6FAFF, var(--blink), #0098C2, var(--blink)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; }
-.glow .ring { padding: 2.5px; }
-.glow .halo { position: absolute; inset: 0; border-radius: inherit; filter: blur(10px); opacity: 0.7; }
-.glow .halo i { padding: 8px; }
-@keyframes spin { to { --ga: 360deg; } }
 
 
 /* ---------- přečte, pochopí, napíše ---------- */
@@ -864,3 +852,171 @@ body.dark .links a.on { color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   .shot { display: none; }
 }
+
+/* =====================================================================
+   POHYB JAKO NA IPHONU
+   Pružiny místo jedné křivky a každý pohyb něco vysvětluje. Texty stojí,
+   hýbou se předměty: telefon, Dynamic Island, oznámení, bubliny, okno pošty.
+   ===================================================================== */
+:root {
+  /* pružiny jako v iOS (tlumení 0,8 a 0,58, spočítané); prohlížeč bez linear() dostane podobnou křivku */
+  --spring: cubic-bezier(0.25, 1, 0.5, 1);
+  --spring-pop: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --glide: cubic-bezier(0.32, 0.72, 0, 1);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, 0.0185, 0.0664, 0.1337, 0.2128, 0.2976, 0.3835, 0.4673, 0.5465, 0.6196, 0.6858, 0.7447, 0.7962, 0.8405, 0.8782, 0.9097, 0.9356, 0.9566, 0.9733, 0.9863, 0.9961, 1.0034, 1.0085, 1.0119, 1.014, 1.015, 1.0151, 1.0148, 1.0139, 1.0129, 1.0116, 1.0104, 1.0091, 1.0078, 1.0066, 1.0055, 1.0045, 1.0037, 1.0029, 1.0023, 1.0017, 1.0013, 1.0009, 1);
+    --spring-pop: linear(0, 0.0392, 0.1382, 0.2722, 0.4211, 0.5695, 0.7065, 0.8254, 0.9225, 0.9971, 1.0501, 1.084, 1.1018, 1.1068, 1.1025, 1.0918, 1.0774, 1.0615, 1.0457, 1.0311, 1.0184, 1.0081, 1.0002, 0.9946, 0.991, 0.9891, 0.9886, 0.9891, 0.9902, 0.9918, 0.9935, 0.9952, 0.9967, 0.9981, 0.9992, 1, 1.0006, 1.001, 1.0012, 1.0012, 1.0012, 1.001, 1.0009, 1);
+  }
+}
+
+/* texty už nevyjíždí zdola: jsou na místě, když scéna přijede */
+[data-a]:not([data-a='phone']), .act [data-a]:not([data-a='phone']) { opacity: 1; transform: none; transition: none; }
+[data-a='phone'], .act [data-a='phone'] { opacity: 1; transform: none; }
+
+/* telefon při prvním načtení dosedne */
+.hero .stage { animation: settle 1.3s var(--glide) 0.15s backwards; }
+@keyframes settle { from { translate: 0 56px; opacity: 0; } }
+
+/* akční tlačítko se fyzicky zamáčkne, nic nesvítí */
+.abtn { transition: transform 0.12s var(--glide), background 0.2s; }
+.stage.press .abtn, .stage.on .abtn { background: #2A303A; box-shadow: none; }
+.stage.press .abtn { transform: translateX(2px); }
+
+/* ---------- Dynamic Island: při běhu zkratky se roztáhne, ukáže ikonu a kolečko, pak fajfku ---------- */
+.st { padding: 0 24px 0 26px; }
+.st i:first-of-type { visibility: hidden; }
+.island { position: absolute; z-index: 5; left: 50%; top: 11px; translate: -50% 0; display: flex; align-items: center; justify-content: space-between; width: 86px; height: 25px; padding: 0 6px; border-radius: 13px; background: #000; transition: width 0.58s var(--spring), height 0.58s var(--spring), top 0.58s var(--spring), border-radius 0.58s var(--spring); }
+.island img { width: 20px; height: 20px; border-radius: 50%; opacity: 0; scale: 0.5; transition: opacity 0.12s, scale 0.45s var(--spring); }
+.island .spin { width: 17px; height: 17px; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, 0.16); border-top-color: var(--blink); opacity: 0; animation: island-spin 0.75s linear infinite; transition: opacity 0.12s; }
+.island .ok { position: absolute; right: 6px; top: 50%; width: 19px; height: 19px; margin-top: -9.5px; border-radius: 50%; background: var(--blink); opacity: 0; scale: 0.3; transition: opacity 0.1s, scale 0.2s; }
+.island .ok::after { content: ''; position: absolute; left: 6.5px; top: 3.5px; width: 4px; height: 8px; border: solid #000; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.island.run { width: 150px; height: 32px; top: 8px; border-radius: 16px; }
+.island.run img { opacity: 1; scale: 1; transition-delay: 0.1s; }
+.island.run .spin { opacity: 1; transition-delay: 0.16s; }
+.island.done .spin { opacity: 0; transition-delay: 0s; }
+.island.done .ok { opacity: 1; scale: 1; transition: opacity 0.1s, scale 0.73s var(--spring-pop); }
+@keyframes island-spin { to { rotate: 360deg; } }
+
+/* čtení: pozornost jde po zprávách odshora, ostatní na chvilku ustoupí */
+.thr { transition: transform 0.58s var(--spring); }
+.thr .m { transition: opacity 0.28s var(--glide); }
+.thr.reading .m { opacity: 0.3; }
+.thr.reading .m.focus { opacity: 1; }
+
+/* oznámení: spadne shora s pružinou jako v iOS, s celým textem najednou; odjede rychle nahoru */
+.ntf { top: 46px; opacity: 0; transform: translateY(-150%) scale(0.92); transition: transform 0.36s var(--glide), opacity 0.2s 0.12s; }
+.ntf.show { opacity: 1; transform: none; transition: transform 0.58s var(--spring), opacity 0.16s; }
+
+/* Vložit: bublina vyskočí nad polem, po klepnutí zmizí; tlačítko odeslat se rozsvítí */
+.paste { color: #fff; transform-origin: 26px 100%; transition: opacity 0.12s, transform 0.2s var(--glide), background 0.08s; }
+.paste.show { transition: opacity 0.1s, transform 0.73s var(--spring-pop), background 0.08s; }
+.paste.tap { background: #66666C; }
+.send.ready { animation: pop-in 0.73s var(--spring-pop); }
+@keyframes pop-in { from { scale: 0.55; } }
+
+/* popisky kroků v úvodu: odchozí odjede nahoru, příchozí přijede zdola */
+.cap > * { transition: opacity 0.3s var(--glide), transform 0.7s var(--glide); }
+.hero[data-step='2'] .cap[data-s='1'] > *, .hero[data-step='3'] .cap[data-s='1'] > *, .hero[data-step='3'] .cap[data-s='2'] > *,
+.hero[data-step='4'] .cap[data-s='1'] > *, .hero[data-step='4'] .cap[data-s='2'] > *, .hero[data-step='4'] .cap[data-s='3'] > * { transform: translateY(-26px); }
+.cap > h2 { transition-delay: 0.05s; }
+.cap > p:last-child { transition-delay: 0.1s; }
+
+/* čáry rukou: hned, jak scéna dosedne */
+h1 .scribble.circ { --sd: 0.45s; }
+h1 .scribble.under { --sd: 0.85s; }
+.scribble path { transition: stroke-dashoffset 0.7s cubic-bezier(0.55, 0.1, 0.3, 1) var(--sd, 0.2s); }
+
+/* ---------- benzínka: nejnovější oznámení přijde nahoru a starší posune dolů ---------- */
+.stack { position: relative; --nh: 74px; }
+.stack .pn { opacity: 1; transform: none; transition: none; }
+.stack .pn.new { position: absolute; left: 0; right: 0; top: 0; }
+.stack .pn.inc, .stack .pn.new { opacity: 0; translate: 0 -22px; scale: 0.95; }
+.stack .pn.sent { opacity: 0; }
+.photo.act .stack .pn.inc { opacity: 1; translate: 0 0; scale: 1; transform: translateY(var(--nh)); transition: opacity 0.2s 0.35s, translate 0.58s var(--spring) 0.35s, scale 0.58s var(--spring) 0.35s, transform 0.58s var(--spring) 1.5s; }
+.photo.act .stack .pn.new { opacity: 1; translate: 0 0; scale: 1; transition: opacity 0.18s 1.56s, translate 0.58s var(--spring) 1.56s, scale 0.58s var(--spring) 1.56s; }
+.photo.act .stack .pn.sent { opacity: 1; transform: translateY(var(--nh)); transition: transform 0.58s var(--spring) 1.5s, opacity 0.35s 2.35s; }
+
+/* ---------- e-mail: popisky se vykreslí od čáry, odpověď se vloží a odešle ---------- */
+.ann, .ann.on { opacity: 1; transform: none; transition: none; }
+.ann .l { display: inline-flex; gap: 8px; align-items: center; color: #000; font-weight: 600; clip-path: inset(-4px 100% -4px 0); }
+.ann .l span { color: var(--ink2); font-weight: 500; }
+.ann i { transform: scaleX(0); transition: none; }
+.ann.on i { transform: scaleX(1); transition: transform 0.45s var(--glide); }
+.ann.on .l { clip-path: inset(-4px 0 -4px 0); transition: clip-path 0.55s var(--glide) 0.18s; }
+.mail-pn { opacity: 0; transform: translateY(-120%) scale(0.94); transition: transform 0.36s var(--glide), opacity 0.2s 0.1s; }
+.mail-pn.show { opacity: 1; transform: none; transition: transform 0.58s var(--spring), opacity 0.16s; }
+#mailPnB { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.reply { position: relative; }
+.paste-m { left: 16px; top: 24px; bottom: auto; }
+.rtext.pasted { animation: pasted 1.1s ease-out; border-radius: 6px; }
+@keyframes pasted { from { background: rgba(0, 194, 245, 0.22); } }
+.sendb { transition: opacity 0.3s, transform 0.3s var(--ease), scale 0.12s var(--glide); }
+.sendb.press { scale: 0.92; }
+
+/* ---------- vějíř: oznámení spadnou, až se karty rozevřou ---------- */
+.deck-s .dc .pn { opacity: 0; translate: 0 -18px; scale: 0.95; transform: none; transition: none; }
+.deck-s.fanned .dc .pn { opacity: 1; translate: 0 0; scale: 1; transition: opacity 0.18s 0.75s, translate 0.58s var(--spring) 0.75s, scale 0.58s var(--spring) 0.75s; }
+.deck-s.fanned .dc.l .pn { transition-delay: 0.9s; }
+.deck-s.fanned .dc.r .pn { transition-delay: 1.05s; }
+/* fotky se otevřou dřív, oznámení přijdou až na ně */
+.act .dc.c > img { transition-delay: 0.1s; }
+.act .dc.l > img { transition-delay: 0.22s; }
+.act .dc.r > img { transition-delay: 0.32s; }
+
+/* ---------- pásy: zpátky rovně, bez světla pod myší ---------- */
+.who-s .belts { margin-inline: 0; padding: 0; transform: skewX(var(--skew, 0deg)); }
+.card:not(.ph) { background: #101317; }
+.card:not(.ph):hover { border-color: rgba(255, 255, 255, 0.22); }
+
+/* ---------- hra: přepínač jako v iOS, jméno se přetočí, blynkr „píše…“ jako v iMessage ---------- */
+.t-tabs { position: relative; isolation: isolate; }
+.t-pill { position: absolute; z-index: -1; left: 0; top: 0; width: 0; height: 48px; border-radius: 999px; background: #000; transition: transform 0.58s var(--spring), width 0.58s var(--spring), height 0.58s var(--spring); }
+.t-tabs button { background: transparent; transition: color 0.25s, scale 0.2s var(--ease); }
+.t-tabs button::before { display: none; }
+.t-tabs button.on { color: #fff; }
+.t-roll { display: inline-block; overflow: hidden; vertical-align: bottom; padding: 0 3px; margin: 0 -3px; }
+.t-roll span { display: inline-block; }
+.t-bub { display: grid; justify-items: end; align-items: end; }
+.t-bub > * { grid-area: 1 / 1; }
+.t-reply { transform-origin: 100% 100%; }
+.t-dots { display: inline-flex; gap: 7px; align-items: center; height: 64px; padding: 0 26px; border-radius: 34px 34px 10px 34px; background: #000; opacity: 0; scale: 0.5; transform-origin: 100% 100%; transition: opacity 0.1s, scale 0.25s var(--glide); }
+.t-dots.on { opacity: 1; scale: 1; transition: opacity 0.1s, scale 0.73s var(--spring-pop); }
+.t-dots i { width: 11px; height: 11px; border-radius: 50%; background: #fff; opacity: 0.35; animation: tdot 1.05s infinite; }
+.t-dots i:nth-child(2) { animation-delay: 0.15s; }
+.t-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes tdot { 30% { opacity: 1; translate: 0 -2px; } 60%, 100% { opacity: 0.35; translate: 0 0; } }
+
+/* ---------- jako ty: obyčejná AI se škrtne, pak vyskočí odpověď blynkr ---------- */
+.vs .gen { transition: none; }
+.vs.act .gen { opacity: 0.5; transition: opacity 0.5s 0.85s; }
+.vs .scribble.strike { --sd: 0.5s; }
+.vs .pop { transform: none; scale: 0.6; opacity: 0; transform-origin: 100% 100%; transition: none; }
+.vs.act .pop { scale: 1; opacity: 1; transition: scale 0.73s var(--spring-pop) 1.05s, opacity 0.12s 1.05s; }
+.vs .pop .scribble.circ { --sd: 1.5s; }
+
+/* ---------- kroky: schody se při scrollu poskládají, každý stupeň dojede z větší dálky ---------- */
+.steps .sl2 li { transform: translateY(calc(clamp(0, var(--r, 0) * -1, 1) * var(--rise, 0px))); }
+.steps .sl2 li:nth-child(1) { --rise: 60px; }
+.steps .sl2 li:nth-child(2) { --rise: 120px; }
+.steps .sl2 li:nth-child(3) { --rise: 180px; }
+.sl2 li:nth-child(1) .sp > img { transition-delay: 0.25s, 0s; }
+.sl2 li:nth-child(2) .sp > img { transition-delay: 0.4s, 0s; }
+.sl2 li:nth-child(3) .sp > img { transition-delay: 0.55s, 0s; }
+
+@media (max-width: 900px) {
+  .st { padding: 0 20px 0 22px; }
+  .t-bub { justify-items: start; }
+  .t-reply, .t-dots { transform-origin: 0 100%; }
+  .t-dots { height: 52px; padding: 0 20px; border-radius: 26px 26px 26px 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stack .pn.inc, .stack .pn.new, .stack .pn.sent, .deck-s .dc .pn, .vs .pop { opacity: 1 !important; translate: 0 0 !important; scale: 1 !important; }
+  .ann .l { clip-path: none !important; }
+  .ann i { transform: none !important; }
+}
+/* horní lišta iMessage je tmavě šedá, takže na ní jde vidět černý ostrůvek */
+.screen .st, .screen .who { background: #161618; }
+/* na mobilu je scéna přitisknutá dolů: místo pro posunutá oznámení se nechá pod nimi */
+@media (max-width: 900px) { .stack { margin-bottom: var(--nh); } }

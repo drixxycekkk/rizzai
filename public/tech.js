@@ -1,10 +1,17 @@
-// blynkr /tech – úvodní ukázka (podrž → přečte → napíše → vložíš) a objevování při scrollu
+// blynkr /tech – ukázka v telefonu a pohyb při scrollu
+// Pohyb kopíruje skutečný iPhone: akční tlačítko, Dynamic Island, oznámení, Vložit a odeslání zprávy.
+// Žádné skenování, záře ani psaní po písmenech: blynkr odpověď nepíše před tebou, rovnou ji zkopíruje.
 const $ = (id) => document.getElementById(id);
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const root = getComputedStyle(document.documentElement);
+// pružiny ze stylů (linear(), když ho prohlížeč umí), ať JS a CSS hýbou stejně
+const SPRING = root.getPropertyValue('--spring').trim() || 'cubic-bezier(0.25, 1, 0.5, 1)';
+const POP = root.getPropertyValue('--spring-pop').trim() || 'cubic-bezier(0.34, 1.45, 0.64, 1)';
+const OUT = 'cubic-bezier(0.4, 0, 1, 1)';
 
 // úvodní mrknutí (jednou za návštěvu)
-const intro = document.getElementById('intro');
+const intro = $('intro');
 let introBusy = false;
 if (calm || sessionStorage.getItem('blynkr_intro')) intro.classList.add('done');
 else {
@@ -17,6 +24,7 @@ else {
   setTimeout(() => intro.classList.add('done'), 2500);
 }
 
+// ---------- telefon ----------
 const chats = [
   { n: 'Saša', i: 'S', t: [['them', 'jak se dneska máš?'], ['me', 'dneska uz toho mam fakt dost xd'], ['them', 'a co víkend, máš něco v plánu?']],
     r: 'zatim nic, ale jestli mas tip tak se necham premluvit xd' },
@@ -27,13 +35,24 @@ const chats = [
 ];
 
 const stage = document.querySelector('.stage');
-const phone = $('phone'), thr = $('thr'), field = $('field'), send = $('send');
+const phone = $('phone'), screen = $('screen'), thr = $('thr'), field = $('field'), send = $('send');
 const ntf = $('ntf'), ntfT = $('ntfT'), ntfB = $('ntfB');
-const scan = $('scan'), flash = $('flash'), paste = $('paste');
-let idx = 0, busy = false, auto;
+const flash = $('flash'), paste = $('paste'), island = $('island');
+let idx = 0, busy = false, auto = 0, demoTok = 0, seqStep = 0;
+
+const bubble = (who, text) => Object.assign(document.createElement('p'), { className: `m ${who}`, textContent: text });
+const placeholder = () => Object.assign(document.createElement('span'), { className: 'ph', textContent: 'iMessage' });
+
+function load(c) {
+  $('whoN').textContent = c.n;
+  $('whoI').textContent = c.i;
+  thr.replaceChildren(...c.t.map(([w, t]) => bubble(w, t)));
+  field.replaceChildren(placeholder());
+  field.classList.remove('full');
+  send.classList.remove('ready');
+}
 
 // screenshot jako v iOS: po záblesku se obrazovka zmenší do rohu a odjede
-const screen = $('screen');
 function shot() {
   if (calm) return;
   const t = document.createElement('div');
@@ -47,96 +66,114 @@ function shot() {
   setTimeout(() => t.remove(), 1800);
 }
 
-function bubble(who, text, isNew) {
-  const p = document.createElement('p');
-  p.className = `m ${who}${isNew ? ' new' : ''}`;
-  p.textContent = text;
-  return p;
+// --- jednotlivé kroky; live() vrátí false, když mezitím začalo něco jiného ---
+// 1. podržení akčního tlačítka: tlačítko se zamáčkne, snímek, Dynamic Island ukáže, že zkratka běží
+async function beatPress(live) {
+  stage.classList.add('press', 'on');
+  await sleep(150);
+  if (!live()) return false;
+  stage.classList.remove('press');
+  flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+  shot();
+  island.classList.add('run');
+  return true;
+}
+// 2. čtení: pozornost jde po zprávách odshora
+async function beatRead(live) {
+  thr.classList.add('reading');
+  for (const m of thr.querySelectorAll('.m')) {
+    m.classList.add('focus');
+    await sleep(430);
+    if (!live()) return false;
+    m.classList.remove('focus');
+  }
+  thr.classList.remove('reading');
+  return true;
+}
+// 3. hotovo: v ostrůvku fajfka, pak shora spadne oznámení s celou odpovědí
+async function beatReply(c, live) {
+  island.classList.add('done');
+  await sleep(520);
+  if (!live()) return false;
+  island.classList.remove('run', 'done');
+  stage.classList.remove('on');
+  ntfT.textContent = 'blynkr · Zkopírováno';
+  ntfB.textContent = c.r;
+  ntf.classList.add('show');
+  return true;
+}
+// 4. vložení a odeslání: Vložit nad polem, text v poli, bublina vyjede z pole nahoru
+async function beatPaste(c, live) {
+  ntf.classList.remove('show');
+  await sleep(420);
+  if (!live()) return false;
+  paste.classList.add('show');
+  await sleep(560);
+  if (!live()) return false;
+  paste.classList.add('tap');
+  await sleep(110);
+  paste.classList.remove('show', 'tap');
+  field.textContent = c.r; field.classList.add('full'); send.classList.add('ready');
+  await sleep(950);
+  if (!live()) return false;
+  sendMessage(c.r);
+  return true;
 }
 
-function load(c) {
-  $('whoN').textContent = c.n;
-  $('whoI').textContent = c.i;
-  thr.replaceChildren(...c.t.map(([w, t]) => bubble(w, t)));
-  field.replaceChildren(Object.assign(document.createElement('span'), { className: 'ph', textContent: 'iMessage' }));
-  field.classList.remove('full');
-  send.classList.remove('ready');
+// odeslání jako v iMessage: bublina vyjede z pole a ostatní zprávy se posunou (FLIP)
+function sendMessage(text) {
+  const from = field.getBoundingClientRect();
+  thr.querySelector('.dlv')?.remove();
+  const tops = new Map([...thr.children].map((el) => [el, el.getBoundingClientRect().top]));
+  field.replaceChildren(placeholder()); field.classList.remove('full'); send.classList.remove('ready');
+  const mine = bubble('me', text);
+  const dl = Object.assign(document.createElement('p'), { className: 'dlv', textContent: 'Doručeno' });
+  thr.append(mine, dl);
+  if (calm) return;
+  for (const [el, top] of tops) {
+    const dy = top - el.getBoundingClientRect().top;
+    if (Math.abs(dy) > 0.5) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 580, easing: SPRING });
+  }
+  const to = mine.getBoundingClientRect();
+  mine.animate([{ transform: `translate(${from.right - to.right}px, ${from.top - to.top}px) scale(0.94)`, opacity: 0.6 }, { transform: 'none', opacity: 1 }],
+    { duration: 620, easing: SPRING });
+  dl.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: 900 });
+  setTimeout(() => { while (thr.firstElementChild !== mine && thr.firstElementChild.offsetTop < 6) thr.firstElementChild.remove(); }, 700);
 }
 
-let demoTok = 0, seqStep = 0;
+// ukázka dokola (než člověk začne scrollovat)
 async function run() {
   if (busy || seqStep > 0) return;
   busy = true;
   clearTimeout(auto);
+  const my = demoTok, live = () => my === demoTok;
   const c = chats[idx];
-  const my = demoTok;
-  const wait = (ms) => new Promise((r, x) => setTimeout(() => (my === demoTok ? r() : x(0)), ms));
-  try {
-
   if (calm) {
-    stage.classList.add('on');
     ntfT.textContent = 'blynkr · Zkopírováno'; ntfB.textContent = c.r; ntf.classList.add('show');
-    await wait(2500);
+    await sleep(2600);
+    if (!live()) return;
   } else {
-    // stisk akčního tlačítka + screenshot
-    stage.classList.add('press'); phone.classList.add('press');
-    await wait(140);
-    phone.classList.remove('press');
-    flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
-    shot();
-    await wait(260);
-    stage.classList.remove('press');
-    stage.classList.add('on');
-
-    // čtení chatu
-    ntfT.textContent = 'blynkr'; ntfB.textContent = 'Čtu chat'; ntf.classList.add('show', 'busy');
-    scan.classList.remove('go'); void scan.offsetWidth; scan.classList.add('go');
-    const ms = [...thr.children];
-    for (const m of ms) { await wait(260); m.classList.add('read'); }
-    await wait(300);
-    ntfB.textContent = 'Píšu odpověď';
-    await wait(1100);
-    ms.forEach((m) => m.classList.remove('read'));
-
-    // hotovo
-    ntf.classList.remove('busy');
-    ntfT.textContent = 'blynkr · Zkopírováno';
-    ntfB.textContent = c.r;
-    stage.classList.remove('on');
-    await wait(1700);
-    ntf.classList.remove('show');
-    await wait(500);
-
-    // vložení a odeslání
-    paste.classList.add('show');
-    await wait(650);
-    paste.classList.remove('show');
-    field.textContent = c.r; field.classList.add('full'); send.classList.add('ready');
-    await wait(900);
-    load({ ...c, t: [] }); // vyprázdní pole
-    $('whoN').textContent = c.n; $('whoI').textContent = c.i;
-    thr.replaceChildren(...c.t.map(([w, t]) => bubble(w, t)));
-    const mine = bubble('me', c.r, true);
-    const dl = Object.assign(document.createElement('p'), { className: 'dlv', textContent: 'Doručeno' });
-    thr.append(mine, dl);
-    void mine.offsetWidth; mine.classList.remove('new');
-    while (thr.firstElementChild !== mine && thr.firstElementChild.offsetTop < 6) thr.firstElementChild.remove();
-    await wait(2600);
+    if (!(await beatPress(live))) return;
+    await sleep(450);
+    if (!live() || !(await beatRead(live))) return;
+    await sleep(200);
+    if (!live() || !(await beatReply(c, live))) return;
+    await sleep(2200);
+    if (!live() || !(await beatPaste(c, live))) return;
+    await sleep(2600);
+    if (!live()) return;
   }
-
-  } catch { return; }
-  stage.classList.remove('on');
   ntf.classList.remove('show');
   idx = (idx + 1) % chats.length;
   load(chats[idx]);
   busy = false;
-  auto = setTimeout(run, 2400);
+  auto = setTimeout(run, 2000);
 }
 
 load(chats[0]);
-auto = setTimeout(run, introBusy ? 2700 : 1300);
+auto = setTimeout(run, introBusy ? 2700 : 1400);
 
-// tlačítko „Podrž“: kruh se naplní, pak se spustí ukázka
+// tlačítko „Podrž pro ukázku“: zleva se plní, pak se spustí ukázka
 const hold = $('hold');
 const HOLD = 650;
 let t0 = 0, raf = 0;
@@ -166,88 +203,58 @@ hold.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter
 hold.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- scény ----------
-// nadpisy rozdělit na slova (každé vyjede zpoza masky)
-document.querySelectorAll('.split').forEach((h) => {
-  let n = 0;
-  const walk = (el) => {
-    [...el.childNodes].forEach((node) => {
-      if (node.nodeType === 3) {
-        const parts = node.textContent.split(/( +)/);
-        const frag = document.createDocumentFragment();
-        parts.forEach((t) => {
-          if (!t) return;
-          if (/^ +$/.test(t)) { frag.append(' '); return; }
-          const w = document.createElement('span'); w.className = 'w';
-          const inner = document.createElement('span'); inner.textContent = t;
-          inner.style.setProperty('--i', String(n++));
-          w.append(inner); frag.append(w);
-        });
-        node.replaceWith(frag);
-      } else if (node.nodeType === 1) walk(node);
-    });
-  };
-  walk(h);
-});
-
-// pořadí zpoždění pro prvky ve scéně, které ho nemají v CSS
-document.querySelectorAll('.scene').forEach((sc) => {
-  sc.querySelectorAll('[data-a]').forEach((el, k) => {
-    if (!getComputedStyle(el).getPropertyValue('--d').trim()) el.style.setProperty('--d', `${0.25 + k * 0.12}s`);
-  });
-});
-
 // pásy s ukázkami: zdvojit obsah pro plynulou smyčku
 document.querySelectorAll('.belt').forEach((b) => {
   [...b.children].forEach((c) => { const k = c.cloneNode(true); k.setAttribute('aria-hidden', 'true'); b.append(k); });
 });
 
-// text se „dešifruje“ zleva doprava, jako když ho AI právě čte
-const GLYPHS = 'abcdeghijklmnoprstuvyzáčéěířšůž';
-async function decode(node, alive) {
-  if (!node || node.nodeType !== 3) return;
-  const full = node.__t || (node.__t = node.textContent);
-  if (calm) { node.textContent = full; return; }
-  const n = full.length, steps = 16;
-  for (let f = 0; f <= steps; f++) {
-    if (!alive()) { node.textContent = full; return; }
-    const done = Math.floor((f / steps) * n);
-    let out = full.slice(0, done);
-    for (let c = done; c < n; c++) out += full[c] === ' ' ? ' ' : GLYPHS[(Math.random() * GLYPHS.length) | 0];
-    node.textContent = out;
-    await wait(32);
-  }
-  node.textContent = full;
-}
+// benzínka: o kolik nové oznámení posune starší dolů
+const stack = $('stack');
+function measureStack() { const n = stack.querySelector('.pn.new'); stack.style.setProperty('--nh', `${n.offsetHeight + 10}px`); }
+measureStack();
+addEventListener('resize', measureStack);
 
-// e-mail: blynkr ho přečte, rozebere a napíše odpověď (spustí se při každém příjezdu)
+// e-mail: blynkr ho přečte (popisky), odpověď přijde jako oznámení, vloží se a odešle
 const REPLY = 'Hi Sarah, of course. I’ll send the updated proposal by Thursday morning. A call works for me on Wednesday after 2 pm, does that suit you? Best,';
 let mailRun = 0;
 async function runMail() {
-  const my = ++mailRun, alive = () => my === mailRun;
-  const w = (ms) => wait(calm ? 0 : ms).then(alive);
-  const rtext = $('rtext'), pn = $('mailPn'), pnT = $('mailPnT'), pnB = $('mailPnB'), sent = $('sent'), sendb = $('sendb');
-  const lis = document.querySelectorAll('.ann');
-  rtext.textContent = ''; rtext.classList.remove('typing'); sent.classList.remove('on'); sendb.classList.remove('off');
-  pn.classList.remove('show'); lis.forEach((l) => l.classList.remove('on'));
-  if (!(await w(1100))) return;
-  pnT.textContent = 'blynkr'; pnB.textContent = 'Čtu e-mail'; pn.classList.add('show', 'busy');
-  for (const li of lis) { if (!(await w(280))) return; li.classList.add('on'); decode(li.lastChild, alive); }
-  if (!(await w(500))) return;
-  pnB.textContent = 'Píšu odpověď';
-  if (!(await w(700))) return;
-  pn.classList.remove('show', 'busy');
-  rtext.classList.add('typing');
-  for (let k = 1; k <= REPLY.length; k++) { if (!(await w(calm ? 0 : 14 + Math.random() * 22))) return; rtext.textContent = REPLY.slice(0, k); }
-  rtext.classList.remove('typing');
-  if (!(await w(600))) return;
+  const my = ++mailRun, live = () => my === mailRun;
+  const step = (ms) => sleep(calm ? 0 : ms).then(live);
+  const rtext = $('rtext'), pn = $('mailPn'), pnB = $('mailPnB'), sent = $('sent'), sendb = $('sendb'), pasteM = $('pasteM');
+  const anns = document.querySelectorAll('.ann');
+  rtext.textContent = ''; rtext.classList.remove('pasted'); sent.classList.remove('on'); sendb.classList.remove('off', 'press');
+  pn.classList.remove('show'); pasteM.classList.remove('show', 'tap'); anns.forEach((a) => a.classList.remove('on'));
+  pnB.textContent = REPLY;
+  if (!(await step(650))) return;
+  for (const a of anns) { a.classList.add('on'); if (!(await step(240))) return; }
+  if (!(await step(420))) return;
+  pn.classList.add('show');
+  if (!(await step(2000))) return;
+  pn.classList.remove('show');
+  if (!(await step(380))) return;
+  pasteM.classList.add('show');
+  if (!(await step(560))) return;
+  pasteM.classList.add('tap');
+  if (!(await step(110))) return;
+  pasteM.classList.remove('show', 'tap');
+  rtext.textContent = REPLY; rtext.classList.add('pasted');
+  if (!(await step(1300))) return;
+  sendb.classList.add('press');
+  if (!(await step(150))) return;
   sendb.classList.add('off'); sent.classList.add('on');
 }
 
-// ukazatel scén a aktivace
+// ukazatel scén, menu a aktivace scén
 const scenes = [...document.querySelectorAll('.scene')];
 const nav = $('nav');
 const pgN = $('pgN');
 $('pgT').textContent = String(scenes.length).padStart(2, '0');
+const navLinks = [...document.querySelectorAll('.links a')];
+// menu: podtržení u sekce, kde právě jsi (u úvodu až od prvního kroku)
+function markNav(sc) {
+  const key = sc.classList.contains('hero') ? (sc.dataset.step && sc.dataset.step !== '0' ? 'jak' : '') : (sc.dataset.nav || '');
+  navLinks.forEach((a) => a.classList.toggle('on', !!key && a.getAttribute('href') === `#${key}`));
+}
 let curK = -1;
 function setCurrent(sc) {
   const k = scenes.indexOf(sc);
@@ -261,12 +268,6 @@ function setCurrent(sc) {
   pgN.style.setProperty('--dir', String(dir));
   pgN.classList.remove('roll'); void pgN.offsetWidth; pgN.classList.add('roll');
 }
-// menu: podtržení u sekce, kde právě jsi (u úvodu až od prvního kroku)
-const navLinks = [...document.querySelectorAll('.links a')];
-function markNav(sc) {
-  const key = sc.classList.contains('hero') ? (sc.dataset.step && sc.dataset.step !== '0' ? 'jak' : '') : (sc.dataset.nav || '');
-  navLinks.forEach((a) => a.classList.toggle('on', !!key && a.getAttribute('href') === `#${key}`));
-}
 const so = new IntersectionObserver((es) => es.forEach((en) => {
   const sc = en.target;
   const need = sc.classList.contains('hero') ? 0.01 : 0.45;
@@ -277,7 +278,8 @@ const so = new IntersectionObserver((es) => es.forEach((en) => {
     }
     setCurrent(sc);
   } else if (!en.isIntersecting) {
-    sc.classList.remove('act'); // při dalším příjezdu se animace přehrají znovu
+    sc.classList.remove('act'); // při dalším příjezdu se pohyb přehraje znovu
+    if (sc.classList.contains('biz')) mailRun++;
   }
 }), { threshold: [0, 0.01, 0.45] });
 scenes.forEach((sc) => so.observe(sc));
@@ -332,11 +334,11 @@ if (!calm) {
   film();
 }
 
-// ---------- sekvence v úvodu: scroll provede telefonem ----------
+// ---------- sekvence v úvodu: scroll provede telefonem krok za krokem ----------
 const hero = document.querySelector('.hero');
 const pin = hero.querySelector('.pin');
 let seqTok = 0;
-function offsetIn(el, root) { let x = 0, y = 0; while (el && el !== root) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; } return [x, y]; }
+function offsetIn(el, top) { let x = 0, y = 0; while (el && el !== top) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; } return [x, y]; }
 function measure() {
   const mobile = innerWidth <= 900;
   const [x, y] = offsetIn(stage, pin);
@@ -352,57 +354,38 @@ addEventListener('resize', measure);
 
 function resetPhone() {
   demoTok++; busy = false; clearTimeout(auto);
-  stage.classList.remove('on', 'press'); phone.classList.remove('press');
-  ntf.classList.remove('show', 'busy'); paste.classList.remove('show');
-  scan.classList.remove('go'); flash.classList.remove('go');
+  stage.classList.remove('on', 'press');
+  island.classList.remove('run', 'done');
+  thr.classList.remove('reading');
+  ntf.classList.remove('show'); paste.classList.remove('show', 'tap');
+  flash.classList.remove('go');
   idx = 0; load(chats[0]);
 }
 async function playStep(n) {
-  const my = ++seqTok;
-  const w = (ms) => new Promise((r) => setTimeout(r, calm ? 0 : ms)).then(() => my === seqTok);
+  const my = ++seqTok, live = () => my === seqTok;
   resetPhone();
   const c = chats[0];
   if (n === 0) { auto = setTimeout(run, 1200); return; }
   if (n === 1) {
-    if (!(await w(700))) return;
-    stage.classList.add('press'); phone.classList.add('press');
-    if (!(await w(160))) return;
-    phone.classList.remove('press');
-    flash.classList.add('go');
-    shot();
+    await sleep(calm ? 0 : 650);
+    if (live()) await beatPress(live);
     return;
   }
   if (n === 2) {
-    stage.classList.add('on');
-    ntfT.textContent = 'blynkr'; ntfB.textContent = 'Čtu chat'; ntf.classList.add('show', 'busy');
-    if (!(await w(500))) return;
-    scan.classList.add('go');
-    for (const m of [...thr.children]) { if (!(await w(300))) return; m.classList.add('read'); }
+    stage.classList.add('on'); island.classList.add('run');
+    await sleep(calm ? 0 : 450);
+    if (live()) await beatRead(live);
     return;
   }
   if (n === 3) {
-    stage.classList.add('on');
-    ntfT.textContent = 'blynkr'; ntfB.textContent = 'Píšu odpověď'; ntf.classList.add('show', 'busy');
-    if (!(await w(1100))) return;
-    ntf.classList.remove('busy'); ntfT.textContent = 'blynkr · Zkopírováno'; ntfB.textContent = '';
-    for (let k = 1; k <= c.r.length; k++) { if (!(await w(24))) return; ntfB.textContent = c.r.slice(0, k); }
-    if (!(await w(500))) return;
-    stage.classList.remove('on');
+    stage.classList.add('on'); island.classList.add('run');
+    await sleep(calm ? 0 : 500);
+    if (live()) await beatReply(c, live);
     return;
   }
   if (n === 4) {
-    if (!(await w(500))) return;
-    paste.classList.add('show');
-    if (!(await w(700))) return;
-    paste.classList.remove('show');
-    field.textContent = c.r; field.classList.add('full'); send.classList.add('ready');
-    if (!(await w(900))) return;
-    load(c);
-    const mine = bubble('me', c.r, true);
-    const dl = Object.assign(document.createElement('p'), { className: 'dlv', textContent: 'Doručeno' });
-    thr.append(mine, dl);
-    void mine.offsetWidth; mine.classList.remove('new');
-    while (thr.firstElementChild !== mine && thr.firstElementChild.offsetTop < 6) thr.firstElementChild.remove();
+    await sleep(calm ? 0 : 250);
+    if (live()) await beatPaste(c, live);
   }
 }
 function seqScroll() {
@@ -426,8 +409,9 @@ hero.dataset.step = '0';
 addEventListener('scroll', seqScroll, { passive: true });
 seqScroll();
 
-// ---------- obří slova a vějíř: řídí je poloha scény na obrazovce ----------
+// ---------- obří slova, vějíř a kroky: řídí je poloha scény na obrazovce ----------
 const driven = [...document.querySelectorAll('.photo, .deck-s, .who-s, .vs, .steps, .end')];
+const deckS = document.querySelector('.deck-s');
 let tick2 = false;
 function drive() {
   tick2 = false;
@@ -437,7 +421,13 @@ function drive() {
     if (top > vh * 1.1 || top < -vh * 1.6) return;
     const r = Math.max(-1.2, Math.min(1.4, -top / vh)); // −1 přijíždí, 0 sedí, + odjíždí
     sc.style.setProperty('--r', r.toFixed(4));
-    if (sc.classList.contains('deck-s')) sc.style.setProperty('--f', calm ? '1' : Math.max(0, Math.min(1, 1 + r * 1.35)).toFixed(4));
+    if (sc === deckS) {
+      const f = calm ? 1 : Math.max(0, Math.min(1, 1 + r * 1.35));
+      sc.style.setProperty('--f', f.toFixed(4));
+      // oznámení spadnou, až se vějíř rozevře
+      if (f > 0.92) sc.classList.add('fanned');
+      else if (f < 0.55) sc.classList.remove('fanned');
+    }
   });
 }
 addEventListener('scroll', () => { if (!tick2) { tick2 = true; requestAnimationFrame(drive); } }, { passive: true });
@@ -453,38 +443,71 @@ const TONES = [
   ['Ex', 'v sobotu nemůžu. měj se'],
 ];
 const tone = document.querySelector('.tone');
-const tBtns = [...document.querySelectorAll('.t-tabs button')];
-const tWho = $('tWho'), tReply = $('tReply');
+const tabs = document.querySelector('.t-tabs');
+const tPill = tabs.querySelector('.t-pill');
+const tBtns = [...tabs.querySelectorAll('button')];
+const tWho = $('tWho'), tReply = $('tReply'), tDots = document.querySelector('.t-dots');
 let tK = 0, tRun = 0, tAuto = 0, tUser = false;
+
+// černý jezdec přepínače dojede pod vybrané tlačítko
+function placePill(k, instant) {
+  const b = tBtns[k];
+  if (instant) tPill.style.transition = 'none';
+  tPill.style.width = `${b.offsetWidth}px`;
+  tPill.style.height = `${b.offsetHeight}px`;
+  tPill.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`;
+  if (instant) { void tPill.offsetWidth; tPill.style.transition = ''; }
+}
+placePill(0, true);
+addEventListener('resize', () => placePill(tK, true));
+
+// jméno se přetočí: staré odjede nahoru, nové přijede zdola
+async function roll(el, text) {
+  if (calm) { el.textContent = text; return; }
+  el.getAnimations().forEach((a) => a.cancel());
+  const out = el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-75%)', opacity: 0 }], { duration: 150, easing: OUT, fill: 'forwards' });
+  await out.finished.catch(() => {});
+  el.textContent = text;
+  out.cancel();
+  el.animate([{ transform: 'translateY(75%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 580, easing: SPRING });
+}
+
 async function setTone(k) {
+  if (k === tK) return;
   tK = k;
-  const my = ++tRun, alive = () => my === tRun;
+  const my = ++tRun, live = () => my === tRun;
   tBtns.forEach((b, j) => { b.classList.toggle('on', j === k); b.setAttribute('aria-pressed', String(j === k)); });
-  tWho.textContent = TONES[k][0];
-  decode(tWho.firstChild, alive);
-  const text = TONES[k][1];
-  if (calm) { tReply.textContent = text; return; }
-  tReply.classList.add('typing');
-  for (let c = tReply.textContent.length; c > 0; c -= 3) { if (!alive()) return; tReply.textContent = tReply.textContent.slice(0, Math.max(0, c - 3)); await wait(12); }
-  tReply.textContent = '';
-  await wait(260);
-  for (let c = 1; c <= text.length; c++) { if (!alive()) return; tReply.textContent = text.slice(0, c); await wait(22 + Math.random() * 28); }
-  tReply.classList.remove('typing');
+  placePill(k);
+  roll(tWho, TONES[k][0]);
+  if (calm) { tReply.textContent = TONES[k][1]; return; }
+  // stará bublina zmizí, blynkr „píše…“ jako v iMessage, nová bublina vyskočí
+  tReply.getAnimations().forEach((a) => a.cancel());
+  const gone = tReply.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(0.85)', opacity: 0 }], { duration: 160, easing: OUT, fill: 'forwards' });
+  await gone.finished.catch(() => {});
+  if (!live()) return;
+  tDots.classList.add('on');
+  await sleep(720);
+  if (!live()) return;
+  tDots.classList.remove('on');
+  tReply.textContent = TONES[k][1];
+  gone.cancel();
+  tReply.animate([{ transform: 'scale(0.55)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 730, easing: POP });
 }
 tBtns.forEach((b) => b.addEventListener('click', () => { tUser = true; clearInterval(tAuto); setTone(Number(b.dataset.k)); }));
 new IntersectionObserver((es) => {
   const on = es[0].intersectionRatio >= 0.45;
   clearInterval(tAuto);
-  if (on && !tUser && !calm) tAuto = setInterval(() => setTone((tK + 1) % TONES.length), 3600);
+  if (on) placePill(tK, true);
+  if (on && !tUser && !calm) tAuto = setInterval(() => setTone((tK + 1) % TONES.length), 3800);
 }, { threshold: [0, 0.45] }).observe(tone);
 
-// ---------- náklon podle rychlosti scrollu ----------
+// ---------- náklon podle rychlosti scrollu (jen obří slova a pásy, nejvýš 4°) ----------
 let lastY = scrollY, lastT = performance.now(), lastScroll = 0, skew = 0, skewRaf = 0;
 function skewLoop(now) {
   const v = (scrollY - lastY) / Math.max(1, now - lastT); // px za ms
   lastY = scrollY; lastT = now;
-  const target = Math.max(-7, Math.min(7, -v * 3.2));
-  skew += (target - skew) * 0.2;
+  const target = Math.max(-4, Math.min(4, -v * 2.4));
+  skew += (target - skew) * 0.18;
   document.documentElement.style.setProperty('--skew', `${skew.toFixed(2)}deg`);
   if (now - lastScroll < 160 || Math.abs(skew) > 0.03) skewRaf = requestAnimationFrame(skewLoop);
   else { skew = 0; document.documentElement.style.setProperty('--skew', '0deg'); skewRaf = 0; }
@@ -494,27 +517,3 @@ if (!calm) addEventListener('scroll', () => {
   if (!skewRaf) { lastT = performance.now(); skewRaf = requestAnimationFrame(skewLoop); }
 }, { passive: true });
 
-// ---------- světlo a dotek ----------
-// studiové světlo na modrých scénách jde pomalu za myší
-const lit = [...document.querySelectorAll('.hero .pin, .biz, .deck-s, .tone, .steps')];
-if (!calm && matchMedia('(pointer: fine)').matches) {
-  let tx = 50, lx = 50, lraf = 0;
-  const step = () => {
-    lx += (tx - lx) * 0.07;
-    lit.forEach((el) => el.style.setProperty('--lx', `${lx.toFixed(2)}%`));
-    lraf = Math.abs(tx - lx) > 0.05 ? requestAnimationFrame(step) : 0;
-  };
-  addEventListener('pointermove', (e) => { tx = 25 + (e.clientX / innerWidth) * 50; if (!lraf) lraf = requestAnimationFrame(step); }, { passive: true });
-}
-
-// karty v pásech se rozsvítí pod myší
-const beltsEl = document.querySelector('.belts');
-if (beltsEl && matchMedia('(pointer: fine)').matches) {
-  beltsEl.addEventListener('pointermove', (e) => {
-    const c = e.target.closest('.card');
-    if (!c) return;
-    const r = c.getBoundingClientRect();
-    c.style.setProperty('--cx', `${((e.clientX - r.left) / r.width) * c.offsetWidth}px`);
-    c.style.setProperty('--cy', `${((e.clientY - r.top) / r.height) * c.offsetHeight}px`);
-  }, { passive: true });
-}

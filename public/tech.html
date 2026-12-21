@@ -34,7 +34,7 @@
     <div class="hero-in">
       <div class="hero-copy">
         <p class="kicker" data-a>Pro iPhone · 5&nbsp;odpovědí zdarma</p>
-        <h1 class="split"><span><span class="mark">Podrž<svg class="scribble circ" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M 30 18 C 70 2, 160 4, 188 28 C 204 46, 170 72, 100 75 C 40 78, 6 62, 10 40 C 13 24, 45 12, 95 10 C 120 9, 150 12, 168 18"/></svg></span> tlačítko.</span><span class="dim">Odpověď je <span class="mark">hotová.<svg class="scribble under" viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M 4 16 C 60 9, 150 7, 296 11 M 26 25 C 100 19, 190 18, 272 21"/></svg></span></span></h1>
+        <h1><span><span class="mark">Podrž<svg class="scribble circ" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M 30 18 C 70 2, 160 4, 188 28 C 204 46, 170 72, 100 75 C 40 78, 6 62, 10 40 C 13 24, 45 12, 95 10 C 120 9, 150 12, 168 18"/></svg></span> tlačítko.</span><span class="dim">Odpověď je <span class="mark">hotová.<svg class="scribble under" viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M 4 16 C 60 9, 150 7, 296 11 M 26 25 C 100 19, 190 18, 272 21"/></svg></span></span></h1>
         <p class="lead" data-a>blynkr přečte chat, pozná komu píšeš a&nbsp;napíše odpověď tvým stylem. Ty ji jen vložíš.</p>
         <div class="ctas" data-a>
           <a class="btn" href="/navod">Přidat do iPhonu</a>
@@ -48,6 +48,7 @@
           <p class="callout" aria-hidden="true"><span>Akční tlačítko</span><i></i></p>
           <div class="screen" id="screen">
             <p class="st"><span>21:14</span><i></i><i class="bat"></i></p>
+            <div class="island" id="island" aria-hidden="true"><img src="img/logo.webp" width="320" height="320" alt=""><i class="spin"></i><i class="ok"></i></div>
             <p class="who"><i id="whoI">S</i><span id="whoN">Saša</span></p>
             <div class="thr" id="thr"></div>
             <div class="bar"><p class="field" id="field"><span class="ph">iMessage</span></p><i class="send" id="send"></i></div>
@@ -56,9 +57,7 @@
               <img src="img/logo.webp" width="320" height="320" alt="">
               <div><b id="ntfT">blynkr</b><span id="ntfB">Čtu chat…</span></div>
             </div>
-            <div class="scan" id="scan" aria-hidden="true"></div>
             <div class="flash" id="flash" aria-hidden="true"></div>
-            <div class="glow" aria-hidden="true"><span class="halo"><i></i></span><i class="ring"></i></div>
           </div>
         </div>
         <button class="hold" id="hold" type="button" aria-label="Podrž a vyzkoušej">
@@ -92,13 +91,13 @@
     <div class="wrap photo-in">
       <div class="photo-copy">
         <p class="kick" data-a>02:14 · benzínka</p>
-        <h2 class="split">Píše ti, kde jsi. Ty máš ruce plné.</h2>
+        <h2>Píše ti, kde jsi. Ty máš ruce plné.</h2>
         <p class="sub" data-a>Podržíš tlačítko. Odpověď je ve schránce dřív, než zaplatíš.</p>
       </div>
-      <div class="stack">
-        <div class="pn inc" data-a><i class="av">T</i><span><b>Tomáš</b>kde jsi? čekáme na tebe</span><em>teď</em></div>
-        <div class="pn" data-a><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b>jsem na benzínce, za 20 minut jsem u&nbsp;vás</span><em>teď</em></div>
-        <div class="pn sent" data-a><span>Doručeno</span><i></i></div>
+      <div class="stack" id="stack">
+        <div class="pn new"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b>jsem na benzínce, za 20 minut jsem u&nbsp;vás</span><em>teď</em></div>
+        <div class="pn inc"><i class="av">T</i><span><b>Tomáš</b>kde jsi? čekáme na tebe</span><em>teď</em></div>
+        <div class="pn sent"><span>Doručeno</span><i></i></div>
       </div>
     </div>
   </section>
@@ -107,12 +106,12 @@
   <section class="scene biz" id="prace">
     <div class="biz-poster">
       <p class="kick-d" data-a>Práce a&nbsp;e-maily</p>
-      <h2 class="split biz-h"><span>Kamarádovi</span><span class="dim">i&nbsp;klientovi.</span></h2>
+      <h2 class="biz-h"><span>Kamarádovi</span><span class="dim">i&nbsp;klientovi.</span></h2>
       <div class="mail-wrap" data-a="mail">
-        <p class="ann a1"><i></i><span>Píše</span>klientka</p>
-        <p class="ann a2"><i></i><span>Tón</span>formální, přátelský</p>
-        <p class="ann a3"><i></i><span>Jazyk</span>angličtina</p>
-        <p class="ann a4"><i></i><span>Chce</span>termín a&nbsp;hovor</p>
+        <p class="ann a1"><i></i><span class="l"><span>Píše</span>klientka</span></p>
+        <p class="ann a2"><i></i><span class="l"><span>Tón</span>formální, přátelský</span></p>
+        <p class="ann a3"><i></i><span class="l"><span>Jazyk</span>angličtina</span></p>
+        <p class="ann a4"><i></i><span class="l"><span>Chce</span>termín a&nbsp;hovor</span></p>
         <div class="mail">
           <div class="mail-top"><i></i><i></i><i></i><span>Doručená pošta</span></div>
           <div class="mail-head">
@@ -124,9 +123,10 @@
           <div class="reply">
             <p class="re">Re: Updated proposal</p>
             <p class="rtext" id="rtext"></p>
+            <p class="paste paste-m" id="pasteM" aria-hidden="true">Vložit</p>
             <div class="rbar"><span class="sent" id="sent"><i></i>Odesláno</span><span class="sendb" id="sendb">Odeslat</span></div>
           </div>
-          <div class="pn mail-pn" id="mailPn"><img src="img/logo.webp" width="320" height="320" alt=""><span><b id="mailPnT">blynkr</b><span id="mailPnB">Čtu e-mail</span></span></div>
+          <div class="pn mail-pn" id="mailPn"><img src="img/logo.webp" width="320" height="320" alt=""><span><b id="mailPnT">blynkr · Zkopírováno</b><span id="mailPnB"></span></span><em>teď</em></div>
         </div>
       </div>
       <p class="biz-sub" data-a>Pracovní e-maily, klienti, LinkedIn. Pozná, že jde o&nbsp;práci, a&nbsp;odpoví věcně. Klidně anglicky.</p>
@@ -137,7 +137,7 @@
   <section class="scene deck-s" id="kdekoliv" data-nav="kdekoliv">
     <p class="gw gw-deck" aria-hidden="true">Praha · Dubaj · benzínka · rande</p>
     <div class="wrap deck-head">
-      <h2 class="split">Kdekoliv <span class="mark">jsi.<svg class="scribble under" viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M 4 16 C 60 9, 150 7, 296 11 M 26 25 C 100 19, 190 18, 272 21"/></svg></span></h2>
+      <h2>Kdekoliv jsi.</h2>
       <p class="sub" data-a>Ve městě, na cestě, na dovolené. blynkr odepíše za&nbsp;tebe a&nbsp;zní přitom jako ty.</p>
     </div>
     <div class="deck">
@@ -153,7 +153,7 @@
   <!-- 5. komukoliv -->
   <section class="scene who-s" data-theme="dark" id="komu" data-nav="kdekoliv">
     <div class="wrap">
-      <h2 class="split"><span>Komukoliv.</span><span class="dim">Každému jinak.</span></h2>
+      <h2><span>Komukoliv.</span><span class="dim">Každému jinak.</span></h2>
       <p class="sub" data-a>WhatsApp, Instagram, SMS, Messenger, e‑mail. Kamarádovi uvolněně, šéfovi slušně, kupci z&nbsp;inzerátu věcně.</p>
     </div>
     <div class="belts" data-a>
@@ -179,15 +179,16 @@
   <section class="scene tone" id="ton">
     <div class="wrap tone-in">
       <p class="kick-d" data-a>Stejná zpráva. Jiný člověk.</p>
-      <div class="t-in" data-a><p class="t-who">Píše: <b id="tWho">Kamarád</b></p><p class="t-msg">Máš v&nbsp;sobotu čas?</p></div>
+      <div class="t-in" data-a><p class="t-who">Píše: <b class="t-roll"><span id="tWho">Kamarád</span></b></p><p class="t-msg">Máš v&nbsp;sobotu čas?</p></div>
       <div class="t-tabs" role="group" aria-label="Komu odpovídáš" data-a>
+        <i class="t-pill" aria-hidden="true"></i>
         <button type="button" class="on" data-k="0" aria-pressed="true">Kamarád</button>
         <button type="button" data-k="1" aria-pressed="false">Rande</button>
         <button type="button" data-k="2" aria-pressed="false">Šéf</button>
         <button type="button" data-k="3" aria-pressed="false">Máma</button>
         <button type="button" data-k="4" aria-pressed="false">Ex</button>
       </div>
-      <div class="t-out" data-a><p class="t-label">blynkr napíše</p><p class="t-reply" id="tReply" aria-live="polite">jo jasne, v kolik a kde?</p></div>
+      <div class="t-out" data-a><p class="t-label">blynkr napíše</p><div class="t-bub"><p class="t-dots" aria-hidden="true"><i></i><i></i><i></i></p><p class="t-reply" id="tReply" aria-live="polite">jo jasne, v kolik a kde?</p></div></div>
     </div>
   </section>
 
@@ -196,7 +197,7 @@
     <img class="bg" src="img/foto/f6.webp" width="900" height="1200" alt="" loading="lazy">
     <div class="shade vs-shade" aria-hidden="true"></div>
     <div class="wrap vs-in2">
-      <h2 class="split"><span>Zní jako ty.</span><span class="dim">Ne jako robot.</span></h2>
+      <h2><span>Zní jako ty.</span><span class="dim">Ne jako robot.</span></h2>
       <p class="q" data-a><span>Přišlo:</span> hele nechceš zítra zajít na kafe?</p>
       <div class="thread">
         <div class="t-ai" data-a><p class="vl">Obyčejná AI</p><p class="m gen">Ahoj! Děkuji za pozvání, moc rád/a bych s&nbsp;tebou zítra zašel/zašla na kávu. Kdy by se ti to hodilo?<svg class="scribble strike" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M 8 22 C 90 40, 200 68, 292 84 M 12 86 C 100 62, 206 36, 290 16"/></svg></p></div>
@@ -208,7 +209,7 @@
   <!-- 7. tři kroky -->
   <section class="scene steps" id="zacit" data-nav="zacit">
     <div class="wrap">
-      <h2 class="split"><span>Nastavíš jednou.</span><span class="dim">Pak už jen držíš.</span></h2>
+      <h2><span>Nastavíš jednou.</span><span class="dim">Pak už jen držíš.</span></h2>
       <ol class="sl2">
         <li data-a><figure class="sp"><img src="img/foto/f4.webp" width="900" height="1200" alt="Noční Praha z auta" loading="lazy"><figcaption><b>01</b><h3>Přidej zkratku</h3><p>Jedno klepnutí na stránce Návod. Bez registrace a&nbsp;bez aplikace z&nbsp;App Store.</p></figcaption></figure></li>
         <li data-a><figure class="sp"><img src="img/foto/f2.webp" width="900" height="1200" alt="Auta v noci na benzínce" loading="lazy"><figcaption><b>02</b><h3>Nastav akční tlačítko</h3><p>Na iPhonu 15&nbsp;Pro a&nbsp;novějším. Na starším stačí dvakrát ťuknout na záda.</p></figcaption></figure></li>
@@ -223,7 +224,7 @@
     <div class="tint" aria-hidden="true"></div>
     <p class="gw gw-end" aria-hidden="true">Podrž. Hotovo.</p>
     <div class="end-in">
-      <h2 class="split">Už nikdy „co mám <span class="mark">napsat?“<svg class="scribble under" viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M 4 16 C 60 9, 150 7, 296 11 M 26 25 C 100 19, 190 18, 272 21"/></svg></span></h2>
+      <h2>Už nikdy „co mám napsat?“</h2>
       <p data-a>5 odpovědí zdarma. Bez registrace.</p>
       <div class="ctas" data-a><a class="btn" href="/navod">Přidat do iPhonu</a><a class="tlink" href="/napsat">Mám Android <span aria-hidden="true">→</span></a></div>
     </div>
