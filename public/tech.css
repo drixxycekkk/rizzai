@@ -484,7 +484,7 @@ body.last .pager { opacity: 0; }
 /* obří slova za telefonem: scroll je posouvá zprava doleva, jedno na krok */
 .hero-in { z-index: 2; }
 .giant { position: absolute; z-index: 0; inset: 0; pointer-events: none; }
-.giant b { position: absolute; left: 50%; bottom: -0.16em; color: #fff; font-size: clamp(150px, 25vw, 420px); font-weight: 700; letter-spacing: -0.065em; line-height: 0.8; white-space: nowrap; transform: translateX(calc(-50% + (var(--i) - var(--q, 0)) * 100vw)); will-change: transform; }
+.giant b { position: absolute; left: 50%; bottom: -0.16em; color: #fff; font-size: clamp(150px, 25vw, 420px); font-weight: 700; letter-spacing: -0.065em; line-height: 0.8; white-space: nowrap; transform: translateX(calc(-50% + (var(--i) - var(--q, 0)) * 100vw)) skewX(var(--skew, 0deg)); will-change: transform; }
 .giant b[data-s='1'] { --i: 1; }
 .giant b[data-s='2'] { --i: 2; }
 .giant b[data-s='3'] { --i: 3; }
@@ -521,7 +521,7 @@ h1 .scribble.under { color: #fff; --sd: 1.7s; }
 /* =====================================================================
    OBŘÍ SLOVA I DÁL (jen fotka z benzínky a vějíř) + vějíř řízený scrollem
    ===================================================================== */
-.gw { position: absolute; z-index: 1; left: 0; bottom: -0.17em; margin: 0; white-space: nowrap; color: #fff; font-size: clamp(140px, 22vw, 380px); font-weight: 700; letter-spacing: -0.065em; line-height: 0.8; pointer-events: none; transform: translateX(calc(var(--x0, 3vw) + var(--r, 0) * var(--sp, -70vw))); will-change: transform; }
+.gw { position: absolute; z-index: 1; left: 0; bottom: -0.17em; margin: 0; white-space: nowrap; color: #fff; font-size: clamp(140px, 22vw, 380px); font-weight: 700; letter-spacing: -0.065em; line-height: 0.8; pointer-events: none; transform: translateX(calc(var(--x0, 3vw) + var(--r, 0) * var(--sp, -70vw))) skewX(var(--skew, 0deg)); will-change: transform; }
 .gw-photo { color: var(--blink); --x0: 3vw; --sp: -80vw; }
 .gw-deck { --x0: -4vw; --sp: 60vw; }
 .photo-in, .deck-head, .deck { z-index: 2; }
@@ -746,4 +746,50 @@ h2 .dim { display: block; color: #fff; }
   .thread .me { font-size: 30px; }
   .sl2 { grid-template-columns: 1fr; gap: 12px; }
   .sl2 .sp { height: 300px; }
+}
+
+/* =====================================================================
+   HRA: stejná zpráva, jiný člověk (přepínač komu odpovídáš)
+   ===================================================================== */
+.hero .pin, .tone { background:
+    radial-gradient(85% 65% at 50% -8%, rgba(255, 255, 255, 0.34), transparent 62%),
+    radial-gradient(130% 70% at 50% 118%, rgba(0, 62, 96, 0.34), transparent 60%),
+    radial-gradient(140% 120% at 50% 45%, transparent 58%, rgba(0, 70, 105, 0.24) 100%),
+    var(--blink); }
+.tone-in { display: grid; }
+.t-in { margin-top: 26px; }
+.t-who { font-size: 16px; font-weight: 500; color: var(--ink2); }
+.t-who b { color: #000; font-weight: 700; }
+.t-msg { margin-top: 6px; font-size: clamp(56px, 8.6vw, 168px); font-weight: 700; letter-spacing: -0.06em; line-height: 0.92; color: #fff; text-shadow: 0 30px 60px rgba(0, 48, 76, 0.28); }
+.t-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 34px; }
+.t-tabs button { position: relative; height: 48px; padding: 0 22px; border: 1.5px solid #000; border-radius: 999px; font-size: 16px; font-weight: 600; overflow: hidden; transition: color 0.3s, scale 0.2s var(--ease); }
+.t-tabs button::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #000; transform: translateY(101%); transition: transform 0.45s var(--ease); }
+.t-tabs button { isolation: isolate; }
+.t-tabs button.on { color: #fff; }
+.t-tabs button.on::before { transform: none; }
+.t-tabs button:hover { scale: 1.04; }
+.t-tabs button:active { scale: 0.97; }
+.t-out { justify-self: end; max-width: min(900px, 100%); margin-top: 30px; text-align: right; }
+.t-label { font-size: 14px; font-weight: 600; }
+.t-reply { display: inline-block; margin-top: 10px; padding: 20px 30px; border-radius: 34px 34px 10px 34px; background: #000; color: #fff; font-size: clamp(28px, 3.6vw, 66px); font-weight: 600; letter-spacing: -0.025em; line-height: 1.1; text-align: left; box-shadow: 0 40px 60px -34px rgba(0, 38, 58, 0.8); min-height: 1.1em; }
+.t-reply.typing::after { content: ''; display: inline-block; width: 3px; height: 0.9em; margin-left: 4px; vertical-align: -0.08em; background: var(--blink); animation: caret 0.8s steps(2) infinite; }
+
+/* pásy se naklání podle rychlosti scrollu */
+.belts { transform: skewX(var(--skew, 0deg)); }
+
+/* slova v nadpisech jemně uhnou pod myší */
+@media (pointer: fine) {
+  .act .split .w > span { transition: transform 1s var(--ease), translate 0.35s var(--ease); transition-delay: calc(var(--i) * 55ms + 80ms), 0s; }
+  .split .w:hover > span { translate: 0 -0.08em; }
+}
+
+/* maskot v logu mrkne, když na něj najedeš */
+.brand img { transition: scale 0.2s; }
+.brand:hover img { animation: wink 0.36s ease-in-out; }
+
+@media (max-width: 900px) {
+  .t-msg { font-size: 15vw; }
+  .t-tabs button { height: 42px; padding: 0 16px; font-size: 15px; }
+  .t-out { justify-self: stretch; text-align: left; }
+  .t-reply { font-size: 26px; border-radius: 26px 26px 26px 8px; }
 }

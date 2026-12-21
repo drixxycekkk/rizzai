@@ -418,3 +418,53 @@ function drive() {
 addEventListener('scroll', () => { if (!tick2) { tick2 = true; requestAnimationFrame(drive); } }, { passive: true });
 addEventListener('resize', drive);
 drive();
+
+// ---------- hra: stejná zpráva, jiný člověk ----------
+const TONES = [
+  ['Kamarád', 'jo jasne, v kolik a kde?'],
+  ['Rande', 'pro tebe si čas udělám. co máš v plánu?'],
+  ['Šéf', 'Ano, v sobotu můžu. Pošli mi prosím, v kolik.'],
+  ['Máma', 'jasně mami, přijedu na oběd'],
+  ['Ex', 'v sobotu nemůžu. měj se'],
+];
+const tone = document.querySelector('.tone');
+const tBtns = [...document.querySelectorAll('.t-tabs button')];
+const tWho = $('tWho'), tReply = $('tReply');
+let tK = 0, tRun = 0, tAuto = 0, tUser = false;
+async function setTone(k) {
+  tK = k;
+  const my = ++tRun, alive = () => my === tRun;
+  tBtns.forEach((b, j) => { b.classList.toggle('on', j === k); b.setAttribute('aria-pressed', String(j === k)); });
+  tWho.textContent = TONES[k][0];
+  decode(tWho.firstChild, alive);
+  const text = TONES[k][1];
+  if (calm) { tReply.textContent = text; return; }
+  tReply.classList.add('typing');
+  for (let c = tReply.textContent.length; c > 0; c -= 3) { if (!alive()) return; tReply.textContent = tReply.textContent.slice(0, Math.max(0, c - 3)); await wait(12); }
+  tReply.textContent = '';
+  await wait(260);
+  for (let c = 1; c <= text.length; c++) { if (!alive()) return; tReply.textContent = text.slice(0, c); await wait(22 + Math.random() * 28); }
+  tReply.classList.remove('typing');
+}
+tBtns.forEach((b) => b.addEventListener('click', () => { tUser = true; clearInterval(tAuto); setTone(Number(b.dataset.k)); }));
+new IntersectionObserver((es) => {
+  const on = es[0].intersectionRatio >= 0.45;
+  clearInterval(tAuto);
+  if (on && !tUser && !calm) tAuto = setInterval(() => setTone((tK + 1) % TONES.length), 3600);
+}, { threshold: [0, 0.45] }).observe(tone);
+
+// ---------- náklon podle rychlosti scrollu ----------
+let lastY = scrollY, lastT = performance.now(), lastScroll = 0, skew = 0, skewRaf = 0;
+function skewLoop(now) {
+  const v = (scrollY - lastY) / Math.max(1, now - lastT); // px za ms
+  lastY = scrollY; lastT = now;
+  const target = Math.max(-7, Math.min(7, -v * 3.2));
+  skew += (target - skew) * 0.2;
+  document.documentElement.style.setProperty('--skew', `${skew.toFixed(2)}deg`);
+  if (now - lastScroll < 160 || Math.abs(skew) > 0.03) skewRaf = requestAnimationFrame(skewLoop);
+  else { skew = 0; document.documentElement.style.setProperty('--skew', '0deg'); skewRaf = 0; }
+}
+if (!calm) addEventListener('scroll', () => {
+  lastScroll = performance.now();
+  if (!skewRaf) { lastT = performance.now(); skewRaf = requestAnimationFrame(skewLoop); }
+}, { passive: true });
