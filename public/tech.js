@@ -400,7 +400,7 @@ addEventListener('scroll', seqScroll, { passive: true });
 seqScroll();
 
 // ---------- obří slova a vějíř: řídí je poloha scény na obrazovce ----------
-const driven = [...document.querySelectorAll('.photo, .deck-s, .who-s')];
+const driven = [...document.querySelectorAll('.photo, .deck-s, .who-s, .vs, .steps')];
 let tick2 = false;
 function drive() {
   tick2 = false;
