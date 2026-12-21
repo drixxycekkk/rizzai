@@ -15,7 +15,7 @@ loadEnv(path.join(here, '.env'));
 const { createAI, AIError } = await import('./lib/ai.mjs');
 const { imageFrom, imageType } = await import('./lib/image.mjs');
 const { newPhoneId, validPhoneId, phoneKey, createTokens } = await import('./lib/ids.mjs');
-const { createStats } = await import('./lib/stats.mjs');
+const { createStats, usdOf } = await import('./lib/stats.mjs');
 const { createAdmin } = await import('./lib/admin.mjs');
 const { createData } = await import('./lib/data.mjs');
 const { createPhones } = await import('./lib/phones.mjs');
@@ -70,7 +70,17 @@ const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/P
 const stats = createStats({ phones, log, today }); // čísla pro /admin
 const admin = createAdmin({ password: clean(process.env.CODEPSAT_ADMIN_PASSWORD), secret: clean(process.env.CODEPSAT_SECRET) });
 const data = createData({ phones, secret: clean(process.env.CODEPSAT_SECRET) }); // konverzace pro /admin
-const ai = await createAI({ onUsage: stats.tokens });
+// Každé volání Claude API do logu: úkol, model, tokeny (vstup, výstup, zápis a čtení paměti) a cena v centech.
+// Silnější model i u zkušebních odpovědí zdarma: CODEPSAT_SMART_FREE=0 ho tam vypne (nouzová brzda nákladů), předplatitelé ho mají vždycky.
+const SMART_FREE = process.env.CODEPSAT_SMART_FREE !== '0';
+const ai = await createAI({
+  onUsage: (u, model, task) => {
+    stats.tokens(u, model);
+    if (!u) return;
+    const usd = usdOf(u, model);
+    log(`API ${task} · ${model} · vstup ${u.input_tokens || 0}, výstup ${u.output_tokens || 0}, zápis paměti ${u.cache_creation_input_tokens || 0}, čtení paměti ${u.cache_read_input_tokens || 0} · ${usd == null ? '?' : (usd * 100).toFixed(3)} centu`);
+  },
+});
 const billing = await createBilling({ phones });
 const tokens = createTokens(clean(process.env.CODEPSAT_SECRET));
 const invites = createInvites({ phones, billing, log });
@@ -301,14 +311,14 @@ async function reply(req, res) {
   const picture = { type, data: image.toString('base64') };
   const wide = req.headers['x-codepsat-siroky'] === '1'; // snímek z počítače, posílá to stránka /napsat
   const write = (settings) => writeFor(phone, (texts, stop) => ai.reply(
-    { image: picture, ...settings, shown: texts, wide },
+    { image: picture, ...settings, shown: texts, wide, smartOk: !billing.enabled || SMART_FREE || Boolean(settings.plus) },
     { signal: stop ? AbortSignal.any([controller.signal, stop]) : controller.signal },
   ));
   let writing = null; // odpověď rozepsaná dřív, než se ozvala databáze
   if (billing.enabled) {
     const k = known.get(phone);
     if (k && Date.now() - k.at < KNOWN_FOR && (k.plus || k.left > 0) && !capFor(ip, phone, k.plus)) {
-      writing = write(settingsOf(k));
+      writing = write({ ...settingsOf(k), plus: k.plus });
       writing.catch(() => {}); // chyba se vyřeší níž, až se na odpověď čeká
     }
     let t;
@@ -345,7 +355,7 @@ async function reply(req, res) {
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, TIMEOUT);
   res.on('close', () => { if (!res.writableEnded) controller.abort(); });
   try {
-    const { r, before } = await (writing || write({ tone: plan.tone, style: plan.style, about: plan.about }));
+    const { r, before } = await (writing || write({ tone: plan.tone, style: plan.style, about: plan.about, plus: plan.plus }));
     if (!r.readable || !r.reply) {
       await giveBack();
       countReply(ip, phone, plan.plus); // odpověď zdarma se vrátí, ale do stropu proti zneužití se volání počítá
@@ -362,13 +372,16 @@ async function reply(req, res) {
     stats.hit('odpoved');
     stats.hit('ms', Date.now() - started);
     stats.hit(`v_${r.email ? 'email' : r.whom || 'nejasne'}`);
+    stats.hit(`cesta_${r.route || 'haiku'}`); // podíl Haiku a Sonnetu v přehledu
+    if (r.trimmed) stats.hit('orez_prekladu');
     // cena až po chvilce: zastavená volání se dopočítají, až doběhnou
     if (r.spent) setTimeout(() => log(`cena odpovědi: ${(stats.replyCost(r.spent) * 100).toFixed(2)} centu`), 2000).unref();
-    log(`odpověď ok ${Date.now() - started} ms, ${Math.round(image.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
+    log(`odpověď ok ${Date.now() - started} ms, cesta ${r.route}${r.trimmed ? ', překlad oříznut' : ''}, ${Math.round(image.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
     let title = okTitle(plan.left);
     // úplně první odpověď: ať každý ví, že jiný návrh je jen o podržení dál
     if (FREE >= 4 && plan.left === FREE - 1 && !before.length) title = 'Zkopírováno · nesedí? Podrž znovu';
-    if (old && reminded.get(phone) !== today()) { reminded.set(phone, today()); title = 'Zkopírováno · nová verze v nastavení'; }
+    if (r.scam) { title = 'Pozor, vypadá to na podvod · nic neposílej'; stats.hit('podvod'); } // varování má přednost před vším
+    else if (old && reminded.get(phone) !== today()) { reminded.set(phone, today()); title = 'Zkopírováno · nová verze v nastavení'; }
     // ptali se na něco, co ví jen on, a v nastavení o sobě nic nemá: jednou denně mu poradíme, že to jde napsat
     else if (r.personal && !plan.about && billing.enabled && aboutTip.get(phone) !== today()) { aboutTip.set(phone, today()); title = 'Zkopírováno · tip: v nastavení si napiš pár věcí o sobě'; }
     sendJSON(res, 200, { ...extra, title, reply: r.reply, left: plan.left });
