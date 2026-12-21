@@ -105,19 +105,14 @@
 
   <!-- 3. práce a e-maily: nejcennější použití -->
   <section class="scene biz" id="prace">
-    <div class="wrap biz-in">
-      <div class="biz-txt">
-        <p class="kick-d" data-a>Práce a&nbsp;e-maily</p>
-        <h2 class="split">Kamarádovi i&nbsp;klientovi. Pokaždé jako ty.</h2>
-        <p class="sub" data-a>Pracovní e-maily, klienti, LinkedIn. blynkr pozná, že jde o&nbsp;práci, a&nbsp;odpoví věcně a&nbsp;slušně. Klidně anglicky.</p>
-        <ul class="facts-b" data-a>
-          <li><span>Píše</span>klientka</li>
-          <li><span>Tón</span>formální, přátelský</li>
-          <li><span>Jazyk</span>angličtina</li>
-          <li><span>Chce</span>termín a&nbsp;hovor</li>
-        </ul>
-      </div>
+    <div class="biz-poster">
+      <p class="kick-d" data-a>Práce a&nbsp;e-maily</p>
+      <h2 class="split biz-h"><span>Kamarádovi</span><span class="dim">i&nbsp;klientovi.</span></h2>
       <div class="mail-wrap" data-a="mail">
+        <p class="ann a1"><i></i><span>Píše</span>klientka</p>
+        <p class="ann a2"><i></i><span>Tón</span>formální, přátelský</p>
+        <p class="ann a3"><i></i><span>Jazyk</span>angličtina</p>
+        <p class="ann a4"><i></i><span>Chce</span>termín a&nbsp;hovor</p>
         <div class="mail">
           <div class="mail-top"><i></i><i></i><i></i><span>Doručená pošta</span></div>
           <div class="mail-head">
@@ -134,6 +129,7 @@
           <div class="pn mail-pn" id="mailPn"><img src="img/logo.webp" width="320" height="320" alt=""><span><b id="mailPnT">blynkr</b><span id="mailPnB">Čtu e-mail</span></span></div>
         </div>
       </div>
+      <p class="biz-sub" data-a>Pracovní e-maily, klienti, LinkedIn. Pozná, že jde o&nbsp;práci, a&nbsp;odpoví věcně. Klidně anglicky.</p>
     </div>
   </section>
 
@@ -180,23 +176,15 @@
   </section>
 
   <!-- 6. zní jako ty -->
-  <section class="scene vs">
-    <div class="wrap vs-in">
-      <figure class="vs-ph"><img src="img/foto/f6.webp" width="900" height="1200" alt="Člověk u auta v Dubaji" loading="lazy">
-        <figcaption class="pn"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b>jo klidne, po druhy?</span></figcaption></figure>
-      <div class="vs-txt">
-      <h2 class="split">Zní jako ty. Ne jako robot.</h2>
+  <section class="scene vs" data-theme="dark">
+    <img class="bg" src="img/foto/f6.webp" width="900" height="1200" alt="" loading="lazy">
+    <div class="shade vs-shade" aria-hidden="true"></div>
+    <div class="wrap vs-in2">
+      <h2 class="split"><span>Zní jako ty.</span><span class="dim">Ne jako robot.</span></h2>
       <p class="q" data-a><span>Přišlo:</span> hele nechceš zítra zajít na kafe?</p>
-      <div class="vs-grid">
-        <div class="vs-col bad" data-a>
-          <p class="vl">Obyčejná AI</p>
-          <p class="m gen">Ahoj! Děkuji za pozvání, moc rád/a bych s&nbsp;tebou zítra zašel/zašla na kávu. Kdy by se ti to hodilo?<svg class="scribble strike" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M 8 22 C 90 40, 200 68, 292 84 M 12 86 C 100 62, 206 36, 290 16"/></svg></p>
-        </div>
-        <div class="vs-col good" data-a>
-          <p class="vl">blynkr</p>
-          <p class="m me pop">jo klidne, po druhy?<svg class="scribble circ" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M 30 18 C 70 2, 160 4, 188 28 C 204 46, 170 72, 100 75 C 40 78, 6 62, 10 40 C 13 24, 45 12, 95 10 C 120 9, 150 12, 168 18"/></svg></p>
-        </div>
-      </div>
+      <div class="thread">
+        <div class="t-ai" data-a><p class="vl">Obyčejná AI</p><p class="m gen">Ahoj! Děkuji za pozvání, moc rád/a bych s&nbsp;tebou zítra zašel/zašla na kávu. Kdy by se ti to hodilo?<svg class="scribble strike" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M 8 22 C 90 40, 200 68, 292 84 M 12 86 C 100 62, 206 36, 290 16"/></svg></p></div>
+        <div class="t-me" data-a><p class="vl">blynkr</p><p class="m me pop">jo klidne, po druhy?<svg class="scribble circ" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M 30 18 C 70 2, 160 4, 188 28 C 204 46, 170 72, 100 75 C 40 78, 6 62, 10 40 C 13 24, 45 12, 95 10 C 120 9, 150 12, 168 18"/></svg></p></div>
       </div>
     </div>
   </section>
@@ -204,12 +192,11 @@
   <!-- 7. tři kroky -->
   <section class="scene steps" id="zacit">
     <div class="wrap">
-      <h2 class="split">Nastavíš jednou. Pak už jen držíš.</h2>
-      <div class="track" aria-hidden="true"><b></b></div>
-      <ol class="sl">
-        <li data-a><figure class="sp"><img src="img/foto/f4.webp" width="900" height="1200" alt="Noční Praha z auta" loading="lazy"></figure><b>01</b><h3>Přidej zkratku</h3><p>Jedno klepnutí na stránce Návod. Bez registrace a&nbsp;bez aplikace z&nbsp;App Store.</p></li>
-        <li data-a><figure class="sp"><img src="img/foto/f2.webp" width="900" height="1200" alt="Auta v noci na benzínce" loading="lazy"></figure><b>02</b><h3>Nastav akční tlačítko</h3><p>Na iPhonu 15&nbsp;Pro a&nbsp;novějším. Na starším stačí dvakrát ťuknout na záda telefonu.</p></li>
-        <li data-a><figure class="sp"><img src="img/foto/f3.webp" width="900" height="1200" alt="Člověk u auta v Dubaji" loading="lazy"></figure><b>03</b><h3>Podrž v&nbsp;chatu a&nbsp;vlož</h3><p>Odpověď máš ve schránce. Vložíš, upravíš, jestli chceš, a&nbsp;pošleš.</p></li>
+      <h2 class="split"><span>Nastavíš jednou.</span><span class="dim">Pak už jen držíš.</span></h2>
+      <ol class="sl2">
+        <li data-a><figure class="sp"><img src="img/foto/f4.webp" width="900" height="1200" alt="Noční Praha z auta" loading="lazy"><figcaption><b>01</b><h3>Přidej zkratku</h3><p>Jedno klepnutí na stránce Návod. Bez registrace a&nbsp;bez aplikace z&nbsp;App Store.</p></figcaption></figure></li>
+        <li data-a><figure class="sp"><img src="img/foto/f2.webp" width="900" height="1200" alt="Auta v noci na benzínce" loading="lazy"><figcaption><b>02</b><h3>Nastav akční tlačítko</h3><p>Na iPhonu 15&nbsp;Pro a&nbsp;novějším. Na starším stačí dvakrát ťuknout na záda.</p></figcaption></figure></li>
+        <li data-a><figure class="sp"><img src="img/foto/f3.webp" width="900" height="1200" alt="Člověk u auta v Dubaji" loading="lazy"><figcaption><b>03</b><h3>Podrž v&nbsp;chatu a&nbsp;vlož</h3><p>Odpověď máš ve schránce. Vložíš, případně upravíš a&nbsp;pošleš.</p></figcaption></figure></li>
       </ol>
     </div>
   </section>

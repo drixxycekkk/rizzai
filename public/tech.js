@@ -210,7 +210,7 @@ async function runMail() {
   const my = ++mailRun, alive = () => my === mailRun;
   const w = (ms) => wait(calm ? 0 : ms).then(alive);
   const rtext = $('rtext'), pn = $('mailPn'), pnT = $('mailPnT'), pnB = $('mailPnB'), sent = $('sent'), sendb = $('sendb');
-  const lis = document.querySelectorAll('.facts-b li');
+  const lis = document.querySelectorAll('.ann');
   rtext.textContent = ''; rtext.classList.remove('typing'); sent.classList.remove('on'); sendb.classList.remove('off');
   pn.classList.remove('show'); lis.forEach((l) => l.classList.remove('on'));
   if (!(await w(1100))) return;

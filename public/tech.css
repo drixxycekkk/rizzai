@@ -24,7 +24,7 @@ img { display: block; max-width: 100%; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid #000; outline-offset: 3px; border-radius: 6px; }
 
-.wrap { width: min(1200px, 100% - 48px); margin-inline: auto; }
+.wrap { width: min(1320px, 100% - max(48px, 8vw)); margin-inline: auto; }
 h1, h2, h3 { font-weight: 600; letter-spacing: -0.04em; line-height: 1; text-wrap: balance; }
 h2 { font-size: clamp(40px, 5.4vw, 76px); }
 .sub { max-width: 560px; margin-top: 20px; color: var(--ink2); font-size: 19px; text-wrap: pretty; }
@@ -40,7 +40,7 @@ h2 { font-size: clamp(40px, 5.4vw, 76px); }
 .ctas { display: flex; flex-wrap: wrap; gap: 26px; align-items: center; margin-top: 36px; }
 
 /* horní lišta */
-.nav { position: fixed; z-index: 20; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 max(24px, (100% - 1200px) / 2); border-bottom: 1px solid transparent; transition: background 0.3s, border-color 0.3s; }
+.nav { position: fixed; z-index: 20; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 max(24px, (100% - 1320px) / 2); border-bottom: 1px solid transparent; transition: background 0.3s, border-color 0.3s; }
 .nav.solid { background: rgba(0, 194, 245, 0.78); backdrop-filter: saturate(160%) blur(18px); -webkit-backdrop-filter: saturate(160%) blur(18px); border-color: var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; letter-spacing: -0.02em; }
 .brand img { width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 2px #000; }
@@ -49,7 +49,7 @@ h2 { font-size: clamp(40px, 5.4vw, 76px); }
 
 /* ---------- úvod ---------- */
 .hero { position: relative; min-height: 100dvh; display: flex; align-items: center; padding: 110px 0 70px; overflow: hidden; }
-.hero-in { position: relative; width: min(1200px, 100% - 48px); margin-inline: auto; display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 40px; align-items: center; }
+.hero-in { position: relative; width: min(1320px, 100% - 48px); margin-inline: auto; display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 40px; align-items: center; }
 .kicker { display: flex; align-items: center; gap: 10px; color: var(--ink2); font-size: 15px; font-weight: 500; }
 h1 { margin-top: 26px; font-size: clamp(52px, 5.9vw, 86px); letter-spacing: -0.05em; line-height: 0.96; }
 h1 span { display: block; }
@@ -307,7 +307,7 @@ body.dark .nav .btn { background: var(--blink); color: #000; }
 .end .ctas { justify-content: center; --d: 0.6s; }
 .end .btn { background: var(--blink); color: #000; }
 .end .btn:hover { background: #fff; }
-.foot { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; width: min(1200px, 100% - 48px); margin: 0 auto; padding: 26px 0 30px; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.foot { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; width: min(1320px, 100% - 48px); margin: 0 auto; padding: 26px 0 30px; border-top: 1px solid rgba(255, 255, 255, 0.14); }
 .foot .brand img { box-shadow: none; }
 .foot nav { display: flex; gap: 26px; color: rgba(255, 255, 255, 0.6); font-size: 15px; }
 .foot nav a:hover { color: #fff; }
@@ -376,7 +376,7 @@ body.dark .nav .btn { background: var(--blink); color: #000; }
 .stage { height: auto; }
 
 /* počítadlo scén vpravo dole: číslo přetočí jako na odpočítávadle */
-.pager { position: fixed; z-index: 19; right: max(24px, (100% - 1200px) / 2); bottom: 24px; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; transition: color 0.4s; }
+.pager { position: fixed; z-index: 19; right: max(24px, (100% - 1320px) / 2); bottom: 24px; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; transition: color 0.4s; }
 .pager i { width: 28px; height: 1.5px; background: currentColor; opacity: 0.35; }
 .pager #pgT { opacity: 0.45; }
 .pg-n { display: inline-block; height: 1.25em; overflow: hidden; }
@@ -448,7 +448,7 @@ body.last .pager { opacity: 0; }
 .hero[data-step='1'] .callout i { transform: scaleX(1); transition-delay: 0.9s; }
 
 /* texty kroků vlevo */
-.seq { position: absolute; left: max(24px, (100% - 1200px) / 2); top: 50%; width: min(430px, 34vw); height: 320px; margin-top: -160px; pointer-events: none; }
+.seq { position: absolute; left: max(24px, (100% - 1320px) / 2); top: 50%; width: min(430px, 34vw); height: 320px; margin-top: -160px; pointer-events: none; }
 .cap { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; }
 .cap > * { opacity: 0; transform: translateY(26px); transition: opacity 0.5s var(--ease), transform 0.8s var(--ease); }
 .cap-n { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -459,7 +459,7 @@ body.last .pager { opacity: 0; }
 .cap > p:last-child { transition-delay: 0.16s; }
 
 /* seznam kroků vpravo: aktivní je černě, ostatní tlumeně */
-.seq-list { position: absolute; right: max(24px, (100% - 1200px) / 2); top: 50%; list-style: none; display: grid; gap: 14px; transform: translateY(-50%); font-size: 15px; font-weight: 600; opacity: 0; transition: opacity 0.6s; }
+.seq-list { position: absolute; right: max(24px, (100% - 1320px) / 2); top: 50%; list-style: none; display: grid; gap: 14px; transform: translateY(-50%); font-size: 15px; font-weight: 600; opacity: 0; transition: opacity 0.6s; }
 .hero.seq-on .seq-list { opacity: 1; transition-delay: 0.3s; }
 .seq-list li { display: flex; align-items: center; gap: 12px; color: rgba(0, 0, 0, 0.35); transition: color 0.4s; }
 .seq-list li::before { content: ''; width: 22px; height: 1.5px; background: currentColor; transform-origin: left; transform: scaleX(0.45); transition: transform 0.5s var(--ease); }
@@ -664,3 +664,86 @@ h1 .scribble.under { color: #fff; --sd: 1.7s; }
 
 /* tlačítka mají tělo: jemná horní hrana a stín */
 .btn { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 22px -12px rgba(0, 38, 58, 0.7); }
+
+/* =====================================================================
+   PLAKÁTY MÍSTO „TEXT VLEVO, OBRÁZEK VPRAVO“
+   jedna velká myšlenka na scénu, typografie a předmět přes sebe
+   ===================================================================== */
+h2 .dim { display: block; color: #fff; }
+
+/* --- práce a e-maily: obří nadpis, přes něj velké okno pošty s popisky --- */
+.biz { justify-content: center; }
+.biz-poster { position: relative; width: min(1320px, 100% - max(48px, 8vw)); margin-inline: auto; }
+.biz-h { margin-top: 10px; font-size: clamp(64px, 10.5vw, 210px); letter-spacing: -0.06em; line-height: 0.86; }
+.biz-h .dim { text-align: right; }
+.biz .mail-wrap { position: relative; z-index: 3; width: min(760px, 52vw); margin: max(-2.2vw, -40px) 0 0 4%; }
+.biz-sub { position: absolute; right: 0; bottom: 0; max-width: 360px; color: var(--ink2); font-size: 18px; }
+.biz .mail { border-radius: 24px; }
+.biz .mail-body { font-size: 17px; }
+.biz .rtext { font-size: 17px; min-height: 104px; }
+
+/* popisky s vodicí čarou, jako poznámky na okraji */
+.ann { position: absolute; z-index: 4; display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 15px; font-weight: 600; opacity: 0; transform: translateY(8px); transition: opacity 0.4s, transform 0.5s var(--ease); }
+.ann span { color: var(--ink2); font-weight: 500; }
+.ann i { position: absolute; top: 50%; height: 1.5px; width: 56px; background: #000; transform: scaleX(0); transition: transform 0.5s var(--ease) 0.1s; }
+.ann.on { opacity: 1; transform: none; }
+.ann.on i { transform: scaleX(1); }
+.ann { left: calc(100% + 76px); }
+.ann i { right: calc(100% + 12px); transform-origin: right; }
+.ann.a1 { top: 26%; }
+.ann.a2 { top: 42%; }
+.ann.a3 { top: 58%; }
+.ann.a4 { top: 74%; }
+
+/* --- zní jako ty: fotka přes celou plochu, velké bubliny jako chat --- */
+.vs { background: #000; color: #fff; }
+.vs .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; transform: scale(1.22); clip-path: inset(50% 0 50% 0); transition: transform 3.2s cubic-bezier(0.16, 1, 0.3, 1), clip-path 1.2s cubic-bezier(0.76, 0, 0.24, 1) 0.35s; }
+.vs.act .bg { transform: scale(1.04); clip-path: inset(0 0 0 0); }
+.vs::before { content: ''; position: absolute; z-index: 6; left: 0; right: 0; top: 50%; height: 1.5px; background: var(--blink); transform: scaleX(0); pointer-events: none; }
+.vs.act::before { animation: seam 1.3s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+.vs-shade { background: linear-gradient(90deg, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.62) 50%, rgba(0, 0, 0, 0.35) 100%); }
+.vs-in2 { position: relative; z-index: 2; }
+.vs-in2 h2 { font-size: clamp(48px, 7vw, 132px); letter-spacing: -0.055em; line-height: 0.9; }
+.vs-in2 h2 .dim { color: var(--blink); }
+.vs-in2 .q { margin-top: 34px; font-size: clamp(18px, 1.6vw, 24px); }
+.vs-in2 .q span { color: rgba(255, 255, 255, 0.6); }
+.thread { display: grid; gap: 22px; max-width: 980px; margin-top: 28px; }
+.thread .vl { margin-bottom: 8px; font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, 0.6); }
+.t-me { justify-self: end; text-align: right; }
+.t-me .vl { color: var(--blink); }
+.thread .m { max-width: 640px; border-radius: 26px; padding: 16px 22px; }
+.thread .gen { background: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.72); font-size: clamp(16px, 1.4vw, 21px); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.thread .me { display: inline-block; padding: 18px 28px; font-size: clamp(28px, 3.4vw, 56px); font-weight: 600; letter-spacing: -0.02em; }
+.vs .scribble.strike { color: #fff; }
+.vs .pop .scribble.circ { color: #fff; left: -8%; top: -18%; width: 116%; height: 136%; }
+.vs.act .gen { opacity: 0.5; }
+
+/* --- tři kroky: velké fotky s textem přímo v nich --- */
+.steps .wrap > h2 { font-size: clamp(44px, 6.4vw, 120px); letter-spacing: -0.055em; line-height: 0.9; }
+.sl2 { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 40px; }
+.sl2 li:nth-child(1) { --d: 0.4s; }
+.sl2 li:nth-child(2) { --d: 0.6s; }
+.sl2 li:nth-child(3) { --d: 0.8s; }
+.sl2 .sp { position: relative; height: clamp(300px, 46vh, 520px); margin: 0; border-radius: 26px; }
+.sl2 .sp > img { height: 130%; }
+.sl2 li:nth-child(1) .sp > img { --py: -6%; transition-delay: 0.6s, 0s; }
+.sl2 li:nth-child(2) .sp > img { --py: -14%; transition-delay: 0.85s, 0s; object-position: 50% 65%; }
+.sl2 li:nth-child(3) .sp > img { --py: -10%; transition-delay: 1.1s, 0s; }
+.sl2 figcaption { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 22px 24px; color: #fff; background: linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, transparent 30%, transparent 45%, rgba(0, 0, 0, 0.82) 100%); }
+.sl2 figcaption b { font-size: clamp(44px, 4.4vw, 80px); font-weight: 700; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+.sl2 figcaption h3 { margin-top: auto; font-size: clamp(22px, 1.9vw, 30px); letter-spacing: -0.03em; }
+.sl2 figcaption p { margin-top: 8px; color: rgba(255, 255, 255, 0.78); font-size: 15px; }
+
+@media (max-width: 1200px) {
+  .ann { display: none; }
+  .biz .mail-wrap { width: min(760px, 100%); margin-inline: auto; }
+  .biz-sub { position: static; margin-top: 24px; }
+}
+@media (max-width: 900px) {
+  .biz-h { font-size: 17vw; }
+  .biz .mail-wrap { margin-top: 18px; }
+  .vs-in2 h2 { font-size: 13vw; }
+  .thread .me { font-size: 30px; }
+  .sl2 { grid-template-columns: 1fr; gap: 12px; }
+  .sl2 .sp { height: 300px; }
+}
