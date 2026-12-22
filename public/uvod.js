@@ -3,10 +3,9 @@
 import { film } from './tech2.js';
 import { SCENES } from './ukazky.js';
 
-const { L, R, END, calm, isl } = film;
+const { L, R, END, calm, curve, isl } = film;
 const $ = (id) => document.getElementById(id);
-const html = document.documentElement, css = getComputedStyle(html);
-const SPRING = css.getPropertyValue('--spring').trim(), POP = css.getPropertyValue('--pop').trim();
+const html = document.documentElement;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const seg = (x, a, b) => clamp((x - a) / (b - a));
 const ease = (t) => t * t * (3 - 2 * t);
@@ -24,7 +23,7 @@ const phone = iphone || /Android/i.test(ua) || (/Macintosh|iPad/.test(ua) && nav
 const inApp = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|Messenger|TikTok|musical_ly|Bytedance|Snapchat|Twitter|LinkedInApp|Line\//i.test(ua);
 
 // ---------- pohyb jako v iOS ----------
-const pop = (e) => { if (!calm) e.animate([{ transform: 'scale(0.4)', opacity: 0 }, { opacity: 1, offset: 0.14 }, { transform: 'none', opacity: 1 }], { duration: 614, easing: POP }); };
+const pop = (e) => { if (!calm) e.animate([{ transform: 'scale(0.4)', opacity: 0 }, { opacity: 1, offset: 0.14 }, { transform: 'none', opacity: 1 }], { duration: 614, easing: curve('--pop') }); };
 /** Kde prvek je. Displej 3D telefonu je nakloněný, tam se měří v jeho vlastních bodech. */
 function box(e) {
   if (!e.closest('.tel .chat')) return e.getBoundingClientRect();
@@ -39,14 +38,14 @@ function shift(list, change) {
   for (const [e, a] of was) {
     if (!e.isConnected || !e.getClientRects().length) continue;
     const b = box(e), y = a.top - b.top;
-    if (Math.abs(y) > 0.5 && Math.abs(y) < innerHeight) e.animate([{ transform: `translateY(${y}px)` }, { transform: 'none' }], { duration: 572, easing: SPRING });
+    if (Math.abs(y) > 0.5 && Math.abs(y) < innerHeight) e.animate([{ transform: `translateY(${y}px)` }, { transform: 'none' }], { duration: 572, easing: curve('--spring') });
   }
 }
 /** Bublina vyletí z místa, kde byla nabídka nebo pole pro zprávu. */
 function fly(e, from) {
   if (calm || !from) return;
   const b = box(e);
-  e.animate([{ transform: `translate(${px(from.right - b.right)}, ${px(from.bottom - b.bottom)}) scale(${Math.min(1, from.width / b.width).toFixed(3)}, 1)`, transformOrigin: '100% 100%' }, { transform: 'none', transformOrigin: '100% 100%' }], { duration: 572, easing: SPRING });
+  e.animate([{ transform: `translate(${px(from.right - b.right)}, ${px(from.bottom - b.bottom)}) scale(${Math.min(1, from.width / b.width).toFixed(3)}, 1)`, transformOrigin: '100% 100%' }, { transform: 'none', transformOrigin: '100% 100%' }], { duration: 572, easing: curve('--spring') });
 }
 
 // ---------- oznámení nahoře ----------
@@ -284,7 +283,7 @@ async function answer(tone) {
     await wait(700);
     if (!ok()) return;
     shift([...talk.children, $('act')], () => only('after'));
-    [...moods, $('retry')].forEach((b, k) => { if (!calm) b.animate([{ transform: 'scale(0.4)', opacity: 0 }, { opacity: 1, offset: 0.14 }, { transform: 'none', opacity: 1 }], { duration: 614, delay: k * 50, easing: POP, fill: 'backwards' }); });
+    [...moods, $('retry')].forEach((b, k) => { if (!calm) b.animate([{ transform: 'scale(0.4)', opacity: 0 }, { opacity: 1, offset: 0.14 }, { transform: 'none', opacity: 1 }], { duration: 614, delay: k * 50, easing: curve('--pop'), fill: 'backwards' }); });
   }
   for (const b of moods) b.disabled = false;
   if (d.ready) note('Tohle je připravená ukázka. Opravdové odpovědi píše umělá inteligence podle tvého chatu.', 'Takhle to vypadá.');
@@ -308,7 +307,7 @@ function again(first) {
   };
   if (first) write(); else shift([$('act')], write);
   note(tel ? 'Klepni na odpověď v\u00a0telefonu, nebo piš. Klávesnice funguje.' : 'Klepni na odpověď, nebo napiš vlastní.', `Odepiš ${s.to}.`);
-  if (!first) [...talk.children, ...$('starts').children].forEach((e, k) => { if (!calm) e.animate([{ transform: 'scale(0.4)', opacity: 0 }, { opacity: 1, offset: 0.14 }, { transform: 'none', opacity: 1 }], { duration: 614, delay: k * 60, easing: POP, fill: 'backwards' }); });
+  if (!first) [...talk.children, ...$('starts').children].forEach((e, k) => { if (!calm) e.animate([{ transform: 'scale(0.4)', opacity: 0 }, { opacity: 1, offset: 0.14 }, { transform: 'none', opacity: 1 }], { duration: 614, delay: k * 60, easing: curve('--pop'), fill: 'backwards' }); });
 }
 $('write').addEventListener('submit', (e) => { e.preventDefault(); start($('try-text').value, $('write')); });
 $('starts').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) start(b.textContent, b); });
@@ -454,7 +453,7 @@ async function speak(k) {
   film.idleIsland();
   la.className = 'b me'; inLa(a);
   if (calm) return;
-  la.animate([{ transform: 'scale(0.955)' }, { transform: 'none' }], { duration: 614, easing: POP });
+  la.animate([{ transform: 'scale(0.955)' }, { transform: 'none' }], { duration: 614, easing: curve('--pop') });
   await wait(3800); if (!ok()) return;
   speak((k + 1) % LANGS.length);
 }
@@ -688,7 +687,7 @@ film.begun.then(() => { tryLayout(); studioLayout(); scrolled(); });
     trim();
   };
   $('ask').hidden = false; $('qas').hidden = true;
-  film.asked();
+  film.styled.then(() => film.asked()); // měří bubliny, bez stylů by se jich do chatu vešly všechny
   let wide = innerWidth;
   addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; film.asked(); } });
 }

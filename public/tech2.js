@@ -9,7 +9,13 @@ const $ = (id) => document.getElementById(id);
 const html = document.documentElement, body = document.body;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const css = getComputedStyle(html);
-const SPRING = css.getPropertyValue('--spring').trim(), POP = css.getPropertyValue('--pop').trim();
+/** Safari umí skript spustit dřív, než dorazí styly. Bez nich by se špatně změřilo rozložení, proto start čeká. Styl, který se nenačetl, stránku nezdrží. */
+const styled = new Promise((ok) => {
+  const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')], check = () => { if (sheets.every((l) => l.sheet)) ok(); };
+  sheets.forEach((l) => l.addEventListener('load', check));
+  if (document.readyState === 'complete') ok(); else { addEventListener('load', ok, { once: true }); check(); }
+});
+const curves = {}, curve = (name) => (curves[name] ||= css.getPropertyValue(name).trim()) || 'ease-out'; // průběh pružiny ze stylů, čte se až při použití
 html.classList.add('on', 'jump'); // přitahování k zastávkám se zapne, až když jsou zastávky na místě
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -718,7 +724,7 @@ function pick(n, first) {
   duoR.getAnimations().forEach((x) => x.cancel());
   duoR.textContent = people[n].dataset.r;
   if (calm || first) return;
-  duoR.animate([{ transform: 'scale(0.55)', opacity: 0.2 }, { opacity: 1, offset: 0.14 }, { transform: 'none', opacity: 1 }], { duration: 614, easing: POP });
+  duoR.animate([{ transform: 'scale(0.55)', opacity: 0.2 }, { opacity: 1, offset: 0.14 }, { transform: 'none', opacity: 1 }], { duration: 614, easing: curve('--pop') });
   if (studio) wave(G.names[n], 0, 1.3);
 }
 people.forEach((el, k) => el.addEventListener('click', () => go(NAMES + k * STEP)));
@@ -802,9 +808,9 @@ function sendMessage(text) {
   const mine = bubble('me', text, ' g last'), dl = Object.assign(document.createElement('p'), { className: 'dlv', textContent: 'Doručeno' });
   thr.append(mine, dl);
   if (calm) return;
-  y0.forEach(([el, y]) => { const d = y - el.offsetTop; if (Math.abs(d) > 0.5) el.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 572, easing: SPRING }); });
+  y0.forEach(([el, y]) => { const d = y - el.offsetTop; if (Math.abs(d) > 0.5) el.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 572, easing: curve('--spring') }); });
   const [x, , w] = box(mine);
-  mine.animate([{ transform: `translate(${66 - x}px, ${thr.offsetTop + thr.clientHeight - mine.offsetTop - thr.offsetTop + 6}px) scale(${Math.min(1, 270 / w).toFixed(3)}, 0.96)`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], { duration: 572, easing: SPRING });
+  mine.animate([{ transform: `translate(${66 - x}px, ${thr.offsetTop + thr.clientHeight - mine.offsetTop - thr.offsetTop + 6}px) scale(${Math.min(1, 270 / w).toFixed(3)}, 0.96)`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], { duration: 572, easing: curve('--spring') });
   dl.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], { duration: 900 });
 }
 
@@ -1141,13 +1147,13 @@ function start() {
   wake();
 }
 // písmena pro studio; Safari je kreslí přes obrázek, tam se na ně pár milisekund čeká
-const begun = Promise.resolve(studio && studio.alphabet(ALPHABET, innerWidth <= 900 ? 320 : 512)).then(start);
+const begun = Promise.all([studio && studio.alphabet(ALPHABET, innerWidth <= 900 ? 320 : 512), styled]).then(start);
 // fotky se rozbalí předem a po jedné, ať na ně nečeká první příjezd scény
 addEventListener('load', () => setTimeout(async () => { for (const i of set.querySelectorAll('.cam img, .card > img')) { try { await i.decode(); } catch { /* nenačetla se, scéna se obejde bez ní */ } } }, 500));
 // písmo a obrázky dorazí později: přeměřit, co závisí na textu
 Promise.all([begun, document.fonts?.ready]).then(() => { layout(); liftOf = null; buildLift(); if (cur >= 0 && cur <= 4) play(scenes[cur].at); measureIsland(); wake(); });
 // pro obsah pod záběrem na úvodní stránce
 export const film = {
-  L, R, END, isl, begun, calm, studio, lend, shoot, letters, hang, follow, pose, aim, mix, project, matrix: screenMatrix, pace, ptr, go, wave, squeeze, snap, BLACK, dy: 0,
+  L, R, END, isl, styled, begun, calm, curve, studio, lend, shoot, letters, hang, follow, pose, aim, mix, project, matrix: screenMatrix, pace, ptr, go, wave, squeeze, snap, BLACK, dy: 0,
   label, measureIsland, tint, wake, show, drawEnd, islandWork, idleIsland, flash: (el) => blink(el), scene: () => scenes[cur], after: null, over: false,
 };
