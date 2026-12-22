@@ -278,12 +278,13 @@ const MSG = {
 };
 
 /** Nadpis oznámení s odpovědí. left = kolik odpovědí zdarma zbývá (null = předplatné nebo bez placení). */
-function okTitle(left) {
-  if (left === null || left === undefined) return 'Zkopírováno, stačí vložit';
-  if (left <= 0) return 'Zkopírováno · to byla poslední zdarma';
-  if (left === 1) return 'Zkopírováno · zbývá 1 zdarma';
-  if (left <= 4) return `Zkopírováno · zbývají ${left} zdarma`;
-  return `Zkopírováno · zbývá ${left} zdarma`;
+// U chatu kamaráda (fotka jeho telefonu) se nic nevkládá: „Ať kamarád odepíše:“ a pod tím odpověď.
+function okTitle(left, lead = 'Zkopírováno', end = ', stačí vložit') {
+  if (left === null || left === undefined) return `${lead}${end}`;
+  if (left <= 0) return `${lead} · to byla poslední zdarma`;
+  if (left === 1) return `${lead} · zbývá 1 zdarma`;
+  if (left <= 4) return `${lead} · zbývají ${left} zdarma`;
+  return `${lead} · zbývá ${left} zdarma`;
 }
 
 async function reply(req, res) {
@@ -389,18 +390,20 @@ async function reply(req, res) {
     // cena až po chvilce: zastavená volání se dopočítají, až doběhnou
     if (r.spent) setTimeout(() => log(`cena odpovědi: ${(stats.replyCost(r.spent) * 100).toFixed(2)} centu`), 2000).unref();
     log(`odpověď ok ${Date.now() - started} ms, cesta ${r.route}${r.trimmed ? ', překlad oříznut' : ''}, ${Math.round(image.length / 1024)} kB → ${Math.round(small.data.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
-    let title = okTitle(plan.left);
+    let title = r.foreign ? okTitle(plan.left, 'Ať kamarád odepíše', ':') : okTitle(plan.left);
+    if (r.foreign) stats.hit('pro_kamarada');
     // úplně první odpověď: ať každý ví, že jiný návrh je jen o podržení dál
-    if (FREE >= 4 && plan.left === FREE - 1 && !before.length) title = 'Zkopírováno · nesedí? Podrž znovu';
+    if (FREE >= 4 && plan.left === FREE - 1 && !before.length && !r.foreign) title = 'Zkopírováno · nesedí? Podrž znovu';
     if (r.scam) { title = 'Pozor, vypadá to na podvod · nic neposílej'; stats.hit('podvod'); } // varování má přednost před vším
     else if (old && reminded.get(phone) !== today()) { reminded.set(phone, today()); title = 'Zkopírováno · nová verze v nastavení'; }
     // ptali se na něco, co ví jen on, a v nastavení o sobě nic nemá: jednou denně mu poradíme, že to jde napsat
-    else if (r.personal && !plan.about && billing.enabled && aboutTip.get(phone) !== today()) { aboutTip.set(phone, today()); title = 'Zkopírováno · tip: v nastavení si napiš pár věcí o sobě'; }
+    else if (r.personal && !r.foreign && !plan.about && billing.enabled && aboutTip.get(phone) !== today()) { aboutTip.set(phone, today()); title = 'Zkopírováno · tip: v nastavení si napiš pár věcí o sobě'; }
     sendJSON(res, 200, { ...extra, title, reply: r.reply, left: plan.left });
     shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now(), fp, info: r.info });
     // přepis do textu a učení až teď, ať na ně nikdo nečeká
     // E-maily se neukládají vůbec: jsou v nich jména, firmy a podpisy a styl chatů by jen popletly.
-    if (plan.learn && !r.email && !r.same) learning.observe({ phone, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone), whom: r.whom });
+    // chat kamaráda (fotka nebo jeho screenshot) není styl uživatele, z toho se neučí
+    if (plan.learn && !r.email && !r.same && !r.foreign) learning.observe({ phone, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone), whom: r.whom });
     return undefined;
   } catch (err) {
     await giveBack();

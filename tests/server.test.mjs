@@ -70,8 +70,8 @@ const claude = http.createServer(async (req, res) => {
   if (data.replyDelay) await new Promise((r) => setTimeout(r, data.replyDelay));
   if (mineRound && data.emptyOnce) { data.emptyOnce = false; return send(200, msg({ kdo: 'ja', reply: '' })); }
   if (kase === 'busy') return send(429, { type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } });
-  if (data.tah) return send(200, msg({ kind: 'chat', last: data.last || messages.slice(-5), lang: 'cs', rozepsano: data.rozepsano || '', podvod: data.podvod || 'ne', pauza: data.pauza || 'ne', vztah: data.vztah || 'nejasne', turn: data.turn || 'them', situace: 's', uz_rekl: '', odkud: data.odkud || 'nic_nechce', tah: data.tah, hacky: 'ne', navrhy: [data.reply || 'x'], za_uzivatele: 'nic', v_chatu: 'nic_netvrdi', reply: data.reply || 'haiku odpoved', problem: '' }));
-  return send(200, msg({ kind: data.kind || 'chat', plan: 'navazat', vztah: data.vztah || 'nejasne', last: data.last || messages.slice(-5), turn: data.turn || 'them', reply: (data.other && /jiným nápadem/.test(parts.find((p) => p.type === "text")?.text) ? data.other : data.reply) || 'jj v pohode, a co ty?', problem: '' }));
+  if (data.tah) return send(200, msg({ kind: 'chat', cizi: data.cizi || 'ne', last: data.last || messages.slice(-5), lang: 'cs', rozepsano: data.rozepsano || '', podvod: data.podvod || 'ne', pauza: data.pauza || 'ne', vztah: data.vztah || 'nejasne', turn: data.turn || 'them', situace: 's', uz_rekl: '', odkud: data.odkud || 'nic_nechce', tah: data.tah, hacky: 'ne', navrhy: [data.reply || 'x'], za_uzivatele: 'nic', v_chatu: 'nic_netvrdi', reply: data.reply || 'haiku odpoved', problem: '' }));
+  return send(200, msg({ kind: data.kind || 'chat', cizi: data.cizi || 'ne', plan: 'navazat', vztah: data.vztah || 'nejasne', last: data.last || messages.slice(-5), turn: data.turn || 'them', reply: (data.other && /jiným nápadem/.test(parts.find((p) => p.type === "text")?.text) ? data.other : data.reply) || 'jj v pohode, a co ty?', problem: '' }));
 }).listen(CLAUDE);
 // rychlé čtení (bez rozmýšlení, jen pozná, kdo psal poslední) běží vedle každé odpovědi a do odpovědí se nepočítá
 const isQuick = (x) => x.task === 'reply' && x.thinking?.type === 'disabled' && /turn: od koho je poslední bublina/.test(x.system);
@@ -454,6 +454,13 @@ await logged('E', /učení: uložený přepis/g, 9);
 await e3(idS, 'ok', { messages: [me('asi nic'), them('nechces nekam zajit?'), me('Jasně, v osm u kina'), them('platí')], reply: 'super tesim se' });
 await logged('E', /učení: uložený přepis/g, 10);
 await e3(idS, 'ok', { messages: [me('jasně, v osm u kina'), them('platí'), me('super moc se tesim'), them('ja taky')], reply: 'vezmu popcorn' });
+// chat kamaráda (fotka jeho telefonu nebo jeho screenshot): nadpis to řekne a nic se z něj neučí
+{
+  const f = await e3(null, 'ok', { messages: [them('co mam odepsat?'), me('nevim')], reply: 'pro kamose', cizi: 'ano' });
+  await new Promise((res) => setTimeout(res, 700));
+  const readF = claudeSeen.filter((x) => x.task === 'read' && /pro kamose/.test(x.text || ''));
+  ok('chat kamaráda: nadpis „Ať kamarád odepíše“ (nic se nevkládá) a žádný přepis ani učení', f.reply === 'pro kamose' && /^Ať kamarád odepíše/.test(f.title) && !/vložit/.test(f.title) && readF.length === 0, [f, readF.length]);
+}
 await logged('E', /učení: uložený přepis/g, 11);
 await e3(idS, 'ok', { messages: [them('platí'), me('super moc se tesim'), them('ja taky'), me('pockej volal mi sef'), them('ok')], reply: 'uz jsem tu' });
 await logged('E', /učení: uložený přepis/g, 12);
