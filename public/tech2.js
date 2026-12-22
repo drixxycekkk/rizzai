@@ -1,4 +1,4 @@
-// blynkr /tech2 – vršek stránky je jeden záběr. Plátno stojí, scroll jen posouvá čas `s`:
+// blynkr, úvodní stránka – vršek je jeden záběr. Plátno stojí, scroll jen posouvá čas `s`:
 // 0 úvod · 1 podrž · 2 čte · 3 píše · 4 hotovo · 5 benzínka · 6 kdekoliv · 7 práce · 8 zní jako ty · 9–10,6 komukoliv · 11,6 závěr
 // Mezi zastávkami vede pohyb scroll (kamera, okna), na zastávce se přehraje, co by udělal skutečný iPhone.
 // Na úvodní stránce pod záběrem pokračuje běžný obsah (#more, obsluhuje ho uvod.js); přijede přes stojící plátno jako list v iOS a závěr leží pod ním.
@@ -412,7 +412,8 @@ function layoutLetters(m, edge) {
   D.r = rs * (L.f - D.z) / L.f / 1.02;
   const pf = R.pf = L.f / (L.f - D.z - D.r);
   D.y = (cy - vh / 2) / pf;
-  G.names.forEach((row) => { row.k = row.h = en / pf; row.p = pf; const x0 = (R.nx - vw / 2) / pf; row.list.forEach((l) => { l.rest = l.px = x0 + (l.g.x - row.w.x0) * row.k; }); });
+  G.names.forEach((row) => { row.k = row.h = en / pf; row.p = pf; row.mid = lerp(0.36, (Math.max(...row.list.map((l) => l.g.y1)) + Math.min(...row.list.map((l) => l.g.y0))) / 2, 0.4); const x0 = (R.nx - vw / 2) / pf; row.list.forEach((l) => { l.rest = l.px = x0 + (l.g.x - row.w.x0) * row.k; }); });
+  // (row.mid: jméno s háčkem sedí o kousek níž a jméno s ocáskem výš, ať je sklo neuřízne)
   R.step = 1.17 * en / pf / D.r;
   R.fade = [2.1 * R.step, 2.85 * R.step]; // jsou vidět dvě jména nad a dvě pod vybraným
   wheel.style.fontSize = px(en);
@@ -544,9 +545,12 @@ function lend(box) { // plátno si půjčí scéna pod záběrem, bez `box` se v
 }
 function shoot(o, rows, p) { live = []; out.length = 0; rows.forEach((row) => put(row)); studio.render(room(o), out, p); }
 let sel = 0;
+/** Které jméno je pod sklem, i se zlomkem cesty k dalšímu. */
+const turned = () => (s < NAMES - 0.02 ? -3.4 * (1 - outC(seg(s, 8.3, NAMES))) : clamp((s - NAMES) / STEP, -0.45, people.length - 0.55));
 // Skleněná čočka jako v iOS: stojí na místě, jména pod ní projíždějí a ona si od nich bere šířku. V rychlosti se sklo protáhne na výšku.
 const lens = { w: 0, v: 0, k: 0, kv: 0, q: 0 };
 function lensStep(dt) {
+  sel = turned(); // s omezeným pohybem je snímek jediný, šířka se musí brát už z nového jména
   const n = people.length, on = s > 8.86 && s < 10.9 ? 1 : 0, at = clamp(sel, 0, n - 1), i = Math.min(n - 2, Math.floor(at)), w = lerp(G.names[i].wide, G.names[i + 1].wide, ease(at - i)) * R.en;
   if (calm || !lens.w) { lens.w = w; lens.k = calm ? on : 0; return; }
   lens.v += ((w - lens.w) * 300 - lens.v * 21) * dt; lens.w += lens.v * dt;
@@ -556,7 +560,7 @@ function lensStep(dt) {
 }
 function lensBox() {
   if (lens.k < 0.004) return null;
-  const k = lerp(0.72, 1, lens.k), h = R.en * 1.27 * (1 + lens.q) * k, w = (lens.w + 0.84 * R.en) * (1 - lens.q * 0.4) * k;
+  const k = lerp(0.72, 1, lens.k), h = R.en * 1.34 * (1 + lens.q) * k, w = (lens.w + 0.84 * R.en) * (1 - lens.q * 0.4) * k;
   return { x: R.nx + lens.w / 2, y: R.ny, w, h, r: h / 2, k: clamp(lens.k), tilt: ptr.x * 0.7 };
 }
 function drawNames(seen) { // jména jsou natřená na válci o odstín tmavší modrou; pod sklem zbělají
@@ -565,7 +569,7 @@ function drawNames(seen) { // jména jsou natřená na válci o odstín tmavší
     const a = (((i - sel + n / 2) % n + n) % n - n / 2) * R.step, c = Math.cos(a), sn = Math.sin(a), up = ease(clamp(1 - Math.abs(a) / R.step * 1.35)), alpha = seen * (1 - ease(seg(Math.abs(a), ...R.fade)));
     row.list.forEach((l) => {
       if (alpha <= 0) return;
-      l.on = 2; l.x = l.px; l.s = -a * D.r - (0.36 - l.hop * 0.7) * row.k; l.k = l.h = row.k; l.sy = 1 + l.q; l.sx = 1 - l.q * 0.3; l.ink = [1, 1, 1, 1 - up * (1 - clamp(lens.k))]; l.alpha = alpha;
+      l.on = 2; l.x = l.px; l.s = -a * D.r - (row.mid - l.hop * 0.7) * row.k; l.k = l.h = row.k; l.sy = 1 + l.q; l.sx = 1 - l.q * 0.3; l.ink = [1, 1, 1, 1 - up * (1 - clamp(lens.k))]; l.alpha = alpha;
       out.push(l);
     });
     const b = people[i], l0 = row.list[0], q = L.f / (L.f - D.z - c * D.r);
@@ -577,7 +581,7 @@ function drawNames(seen) { // jména jsou natřená na válci o odstín tmavší
 
 function draw(now) {
   const { vw, vh, sh } = L;
-  sel = s < NAMES - 0.02 ? -3.4 * (1 - outC(seg(s, 8.3, NAMES))) : clamp((s - NAMES) / STEP, -0.45, people.length - 0.55);
+  sel = turned();
   const ph = drawPhone(now);
   const FULL = { x: vw / 2, y: vh / 2, w: vw, h: vh, rd: 0 };
   const CARD = (c) => ({ ...c, rd: 34 });
@@ -1054,7 +1058,7 @@ document.addEventListener('click', (e) => {
   if (t === undefined || t === null || t === false) return;
   e.preventDefault();
   go(t);
-  history.replaceState(null, '', a.hash === '#top' ? location.pathname : a.hash);
+  history.replaceState(null, '', a.hash === '#top' ? location.pathname + location.search : a.hash);
 });
 
 // ---------- „Podrž“: opravdu zmáčkne tlačítko na telefonu ----------
@@ -1131,7 +1135,7 @@ function start() {
     lidBusy = true; setLids(0); lids.classList.add('show'); html.classList.add('cut'); lamp.x = 0;
     const hold0 = spin; spin = 0;
     const logoFor = performance.now() - (performance.getEntriesByType('paint')[0]?.startTime ?? performance.now()); // logo už je vidět od prvního vykreslení
-    setTimeout(async () => { lids.classList.remove('show'); spin = hold0; await lidTo(1, 620); lidBusy = false; wake(); }, clamp(620 - logoFor, 140, 620));
+    setTimeout(async () => { lids.classList.remove('show'); spin = hold0; await lidTo(1, 620); lidBusy = false; html.classList.remove('cut'); wake(); }, clamp(620 - logoFor, 140, 620));
   }
   html.classList.add('run');
   wake();

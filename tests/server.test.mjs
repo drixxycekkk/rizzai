@@ -281,7 +281,7 @@ ok('požadavek na Claude: model, úsilí, schéma, bez temperature', s0.path ===
 // ---- web ----
 res = await fetch(`http://127.0.0.1:${A}/`);
 const html = await res.text();
-ok('web: úvod s tlačítkem a celou adresou pro náhled odkazu', res.status === 200 && html.includes('href="/navod"') && html.includes(`content="http://127.0.0.1:${A}/icons/nahled.jpg"`) && !html.includes('%APP_URL%'));
+ok('web: úvod s tlačítkem a celou adresou pro náhled odkazu', res.status === 200 && html.includes('href="/navod"') && html.includes(`content="http://127.0.0.1:${A}/icons/nahled2.jpg"`) && !html.includes('%APP_URL%'));
 res = await fetch(`http://127.0.0.1:${A}/ucet`);
 ok('web: /ucet', res.status === 200 && (await res.text()).includes('ucet.js'));
 res = await fetch(`http://127.0.0.1:${A}/predplatne?hotovo=1`);
@@ -891,7 +891,7 @@ console.log('\n— T: web —');
   // stránky a soubory: projdu všechny odkazy na vlastní soubory
   const raw = (path, headers = {}) => new Promise((done) => http.get(`${base}${path}`, { headers }, (res) => { const b = []; res.on('data', (c) => b.push(c)); res.on('end', () => done({ status: res.statusCode, headers: res.headers, body: Buffer.concat(b) })); }));
   const broken = [], checked = new Set(), inline = [];
-  for (const page of ['/', '/tech', '/tech2', '/navod', '/napsat', '/ucet', '/nastaveni', '/tohle/tu/neni']) {
+  for (const page of ['/', '/tech', '/navod', '/napsat', '/ucet', '/nastaveni', '/tohle/tu/neni']) {
     const h = await raw(page); const html = h.body.toString();
     ok(`stránka ${page}`, h.status === (page === '/tohle/tu/neni' ? 404 : 200) && /text\/html/.test(h.headers['content-type']) && /default-src 'self'/.test(h.headers['content-security-policy']) && h.headers['strict-transport-security'] && !html.includes('%APP_URL%'), h.headers);
     if (/<[^>]+\sstyle=|<script(?![^>]*\bsrc=)|\son\w+=/.test(html)) inline.push(page);
@@ -908,7 +908,10 @@ console.log('\n— T: web —');
   ok(`všech ${checked.size} odkazů na vlastní stránky a soubory vede někam`, broken.length === 0 && checked.size > 20, broken);
   ok('žádný skript ani styl uvnitř HTML (blokovala by je CSP)', inline.length === 0, inline);
   const home = (await raw('/')).body.toString();
-  ok('náhled odkazu má celou adresu', home.includes('https://codepsat.test/icons/nahled.jpg'));
+  ok('náhled odkazu má celou adresu', home.includes('https://codepsat.test/icons/nahled2.jpg') && home.includes('<meta property="og:url" content="https://codepsat.test/">'));
+  ok('úvodní stránka se smí objevit ve vyhledávači', !/noindex/.test(home));
+  const draft = await raw('/tech2?p=abcd2345');
+  ok('/tech2 vede na úvodní stránku i s kódem od kamaráda', draft.status === 302 && draft.headers.location === '/?p=abcd2345', [draft.status, draft.headers.location]);
   const css = home.match(/[a-z-]+\.css\?v=[0-9a-f]{10}/)?.[0]; // první styl úvodní stránky
   const plain = await raw(`/${css}`), br = await raw(`/${css}`, { 'accept-encoding': 'gzip, br' }), gz = await raw(`/${css}`, { 'accept-encoding': 'gzip' });
   ok('styl: brotli i gzip mají stejný obsah a jsou menší', css && br.headers['content-encoding'] === 'br' && gz.headers['content-encoding'] === 'gzip' && zlib.brotliDecompressSync(br.body).equals(plain.body) && zlib.gunzipSync(gz.body).equals(plain.body) && br.body.length < plain.body.length / 3, [css, br.headers, plain.body.length, br.body.length]);

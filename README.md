@@ -201,10 +201,10 @@ lib/assets.mjs      soubory webu: komprese, otisky v adresách (dlouhá cache), 
 lib/qr.mjs          QR kód pro průvodce na počítači
 supabase/schema.sql tabulky codepsat_phones a codepsat_chats, funkce codepsat_take / codepsat_refund, přehled codepsat_prehled
 tools/zkratka.py    vyrobí a podepíše zkratku codepsat.shortcut
-tools/nahled.html   předloha obrázku, který se ukáže u poslaného odkazu (public/icons/nahled.jpg)
-public/             web: úvod (index.html, site.js), průvodce (navod), screenshot (napsat), nastavení (ucet), 404.html, site.css, codepsat.shortcut
+tools/nahled.html   předloha obrázku, který se ukáže u poslaného odkazu (public/icons/nahled.jpg; úvodní stránka má vlastní nahled2.jpg)
+public/             web: úvod (index.html, uvod.js a záběr nahoře tech2.js s 3D studiem tech2-studio.js), průvodce (navod), screenshot (napsat), nastavení (ucet), 404.html, site.css, codepsat.shortcut
 public/chromik.js   živý Chromík: koule počítaná na grafické kartě (WebGL 2), odráží img/okoli.webp; bez WebGL zůstane obrázek
-public/img/         obrázky vykreslené pro nás: Chromík (výrazy), iPhone z boku a zezadu, obloha a mraky (denní a večerní), odrazy
+public/img/         obrázky vykreslené pro nás: Chromík (výrazy), iPhone z boku a zezadu, obloha a mraky, odrazy, fotky na úvod (foto/)
 public/sw.js        odhlásí service worker staré appky v prohlížečích, kde zůstal
 NAVOD.md            jak to nasadit a otestovat na iPhonu
 ```

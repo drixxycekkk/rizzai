@@ -1,4 +1,4 @@
-// Nová úvodní stránka, zatím k porovnání na /tech2. Záběr nahoře řídí tech2.js, tady je to, co pokračuje pod ním: tlačítka podle zařízení, menu v ostrůvku, zkouška,
+// Úvodní stránka. Záběr nahoře řídí tech2.js, tady je to, co pokračuje pod ním: tlačítka podle zařízení, menu v ostrůvku, zkouška,
 // jazyky, studio s detailem tlačítka, cenou a pozvánkou, otázky a závěr. O ceně, pozvánce a učení se píše, jen když je zapnuté placení.
 import { film } from './tech2.js';
 import { SCENES } from './ukazky.js';

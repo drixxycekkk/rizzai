@@ -854,6 +854,11 @@ async function serveStatic(req, res, url) {
     res.writeHead(302, { Location: validCode(shared[1]) ? `/?p=${shared[1]}` : '/', 'Cache-Control': 'no-store' });
     return res.end();
   }
+  // /tech2 byl náčrt dnešní úvodní stránky; odkaz na něj vede na ni, i s kódem od kamaráda
+  if (url.pathname === '/tech2') {
+    res.writeHead(302, { Location: `/${url.search}`, 'Cache-Control': 'no-store' });
+    return res.end();
+  }
   const code = validCode(url.searchParams.get('p')) ? url.searchParams.get('p') : null;
   // QR kód: s ?p= pozvánka od kamaráda, s &k=navod rovnou průvodce, bez nich průvodce bez pozvánky
   if (url.pathname === '/qr.svg') {

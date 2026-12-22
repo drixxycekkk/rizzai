@@ -1,4 +1,4 @@
-// blynkr /tech2 – studio ve WebGL, bez knihoven: stěna plynule přechází v podlahu, na ní jsou namalovaná slova a před nimi 3D iPhone.
+// blynkr, úvodní stránka – studio ve WebGL, bez knihoven: stěna plynule přechází v podlahu, na ní jsou namalovaná slova a před nimi 3D iPhone.
 // Všechno kreslí jedno plátno. Displej telefonu je obyčejné HTML POD plátnem a je vidět dírou ve skle, takže texty zůstanou ostré a živé.
 // Aby displej přesně seděl, vrací screenMatrix() matici pro CSS.
 // Jednotky: body obrazovky. Osy jako v CSS: x doprava, y dolů, z k divákovi. Kamera stojí v bodě (0, 0, f), střed obrazovky je (0, 0).

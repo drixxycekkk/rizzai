@@ -1,4 +1,4 @@
-/* blynkr, nová úvodní stránka na /tech2 – co pokračuje pod záběrem z tech2.css: zkouška, jazyky, studio s tlačítkem a cenou, pozvánka, otázky a závěr. */
+/* blynkr, úvodní stránka – co pokračuje pod záběrem z tech2.css: zkouška, jazyky, studio s tlačítkem a cenou, pozvánka, otázky a závěr. */
 
 html { overflow-anchor: none; } /* polohu při změně obsahu drží uvod.js, v Safari to prohlížeč neumí */
 [hidden] { display: none !important; }
@@ -8,6 +8,7 @@ html { overflow-anchor: none; } /* polohu při změně obsahu drží uvod.js, v 
 .boot .lids-logo { opacity: 1; }
 .run .boot { opacity: 0; visibility: hidden; animation: none; transition: opacity 0.28s, visibility 0s 0.28s; }
 .run.cut .boot { transition: none; } /* pod ní už leží stejná víčka se stejným logem */
+.run.cut .shut :is(.nav, .isl) { transition: none; } /* ať při úvodním mrknutí neproblikne menu */
 @keyframes boot-out { to { visibility: hidden; } }
 
 .on.free { scroll-snap-type: none; }
@@ -368,7 +369,7 @@ html { overflow-anchor: none; } /* polohu při změně obsahu drží uvod.js, v 
 :is(.no3d, html:not(.on)) .cost { position: static; display: flex; flex-direction: column-reverse; gap: 14px; width: auto; }
 :is(.no3d, html:not(.on)) .num { font-size: min(14.6vw, 40vh); }
 :is(.no3d, html:not(.on)) .at2 { top: 100vh; top: 100svh; }
-.no3d :is(.at2, .at3) { top: 0; }
+html.no3d :is(.at2, .at3) { top: 0; }
 .no3d #stC { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5vw; align-items: center; }
 .no3d .inv-t { position: static; width: auto; }
 :is(.no3d, html:not(.on)) .gain { display: none; }
