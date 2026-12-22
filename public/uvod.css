@@ -2,6 +2,14 @@
 
 html { overflow-anchor: none; } /* polohu při změně obsahu drží uvod.js, v Safari to prohlížeč neumí */
 [hidden] { display: none !important; }
+
+/* ---------- start: černá s logem, než se scéna připraví; pak na ni naváže úvodní mrknutí ---------- */
+.boot { position: fixed; z-index: 99; inset: 0; background: #000; animation: boot-out 0.01s 8s forwards; } /* kdyby se skript nenačetl, zmizí sama */
+.boot .lids-logo { opacity: 1; }
+.run .boot { opacity: 0; visibility: hidden; animation: none; transition: opacity 0.28s, visibility 0s 0.28s; }
+.run.cut .boot { transition: none; } /* pod ní už leží stejná víčka se stejným logem */
+@keyframes boot-out { to { visibility: hidden; } }
+
 .on.free { scroll-snap-type: none; }
 .on .more { position: relative; margin-top: -100vh; margin-top: -100lvh; }
 .dock { position: absolute; left: 0; top: 0; width: 1px; height: 1px; }

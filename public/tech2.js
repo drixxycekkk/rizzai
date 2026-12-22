@@ -993,6 +993,17 @@ hold.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter'
 hold.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- start ----------
+/** Při obnovení stránky a návratu zpátky vrátí, kde kdo skončil. Prohlížeč by to netrefil, před startem má stránka jinou výšku. */
+function kept() {
+  try {
+    const type = performance.getEntriesByType('navigation')[0]?.type, [y, w] = JSON.parse(sessionStorage.getItem('blynkr_y') || '[]');
+    return (type === 'reload' || type === 'back_forward') && w === innerWidth ? y : null;
+  } catch { return null; } // soukromé okno
+}
+if (more) {
+  history.scrollRestoration = 'manual';
+  addEventListener('pagehide', () => { try { sessionStorage.setItem('blynkr_y', JSON.stringify([Math.round(scrollY), innerWidth])); } catch { /* soukromé okno */ } });
+}
 function start() {
   if (booted) return;
   booted = true;
@@ -1001,8 +1012,8 @@ function start() {
   day.setDate(day.getDate() + ([1, 0, 0, 0, 0, 0, 2][day.getDay()]));
   try { $('today').textContent = new Intl.DateTimeFormat('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long' }).format(day); } catch { /* zůstane text z HTML */ }
   load(chat); layout(); buildLift(); setLids(1); measureIsland();
-  const id = location.hash.slice(1), at = id && stops.find((p) => p.el.id === id), el = id && !at && more?.querySelector(`#${CSS.escape(id)}`);
-  if (el) place(el); else if (at) place(at.at); else if (!more || scrollY < END * L.sh) place(read()); else { S = s = END; html.classList.remove('jump'); } // obnovená stránka stojí pod záběrem
+  const back = more ? kept() : null, id = back === null ? location.hash.slice(1) : '', at = id && stops.find((p) => p.el.id === id), el = id && !at && more?.querySelector(`#${CSS.escape(id)}`);
+  place(el || (at ? at.at : more ? (back || 0) / L.sh : read())); // kdo sjel dolů, ještě než se scéna rozběhla, začne nahoře
   pick(0, true);
   draw(performance.now());
   // úvodní mrknutí jednou za návštěvu; telefon se při něm přitočí
@@ -1010,10 +1021,12 @@ function start() {
   try { seen = !!sessionStorage.getItem('blynkr_intro'); sessionStorage.setItem('blynkr_intro', '1'); } catch { /* soukromé okno */ }
   if (!calm && s < 0.2) { spin = seen ? -34 : -170; }
   if (!seen && !calm && s < 0.2) {
-    lidBusy = true; setLids(0); lids.classList.add('show'); lamp.x = 0;
+    lidBusy = true; setLids(0); lids.classList.add('show'); html.classList.add('cut'); lamp.x = 0;
     const hold0 = spin; spin = 0;
-    setTimeout(async () => { lids.classList.remove('show'); spin = hold0; await lidTo(1, 620); lidBusy = false; wake(); }, 620);
+    const logoFor = performance.now() - (performance.getEntriesByType('paint')[0]?.startTime ?? performance.now()); // logo už je vidět od prvního vykreslení
+    setTimeout(async () => { lids.classList.remove('show'); spin = hold0; await lidTo(1, 620); lidBusy = false; wake(); }, clamp(620 - logoFor, 140, 620));
   }
+  html.classList.add('run');
   wake();
 }
 // písmena pro studio; Safari je kreslí přes obrázek, tam se na ně pár milisekund čeká
