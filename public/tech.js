@@ -1,7 +1,8 @@
 // blynkr /tech – celá stránka je jeden záběr. Plátno stojí, scroll jen posouvá čas `s`:
 // 0 úvod · 1 podrž · 2 čte · 3 píše · 4 hotovo · 5 benzínka · 6 kdekoliv · 7 práce · 8 zní jako ty · 9–10,6 komukoliv · 11,6 závěr
 // Mezi zastávkami vede pohyb scroll (kamera, okna), na zastávce se přehraje, co by udělal skutečný iPhone.
-import { createPhone, screenMatrix, project, SCREEN, ACTION } from './tech-phone.js';
+// Pozadí, písmena, válec a telefon kreslí studio (tech-studio.js) do jednoho plátna; tady se jen říká, kde co stojí a jak se svítí.
+import { createStudio, screenMatrix, project, rotation, SCREEN, ACTION } from './tech-studio.js';
 
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement, body = document.body;
@@ -24,7 +25,8 @@ const px = (n) => `${n.toFixed(2)}px`;
 const set = $('set'), canvas = $('gl'), screen = $('screen'), app = $('app'), lift = $('lift'), frame = $('frame');
 const thr = $('thr'), field = $('field'), send = $('send'), paste = $('paste'), island = $('island'), ntf = $('ntf'), flash = $('flash'), squish = $('squish');
 const hold = $('hold'), isl = $('isl'), islT = $('islT'), linksBox = document.querySelector('.links');
-const words = [...$('giant').children], caps = [...document.querySelectorAll('.cap')], steps = [...document.querySelectorAll('.steps-l li')];
+const words = [...$('giant').children], caps = [...document.querySelectorAll('.cap')], paper = $('paper');
+const wheel = $('wheel'), people = [...wheel.children], duo = $('duo'), duoR = $('duoR');
 const st = screen.querySelector('.st'), homebar = screen.querySelector('.homebar');
 const stops = [...document.querySelectorAll('.stop')].map((el) => ({ el, at: +el.dataset.at }));
 const END = stops.at(-1).at, NAMES = 9, STEP = 0.4;
@@ -35,9 +37,69 @@ const winB = { el: $('wBenz'), cam: $('wBenz').firstElementChild, word: $('benzW
 const winP = { el: $('wPrace'), cam: $('wPrace').firstElementChild, word: $('lockC'), sh: shadowOf($('wPrace')), W: 1500, H: 2667 };
 const winE = { el: $('sEnd'), cam: $('sEnd').querySelector('.cam'), word: $('endW'), W: 1500, H: 2667 };
 
-let phone = null;
-try { phone = createPhone(canvas); } catch { phone = null; }
-if (!phone) html.classList.add('no3d');
+let studio = null;
+try { studio = createStudio(canvas); } catch { studio = null; }
+if (!studio) html.classList.add('no3d');
+
+// ---------- písmena ve studiu ----------
+// Každé písmeno je samostatný předmět: jede za scrollem na vlastní pružině, v rozjezdu se nakloní, umí poskočit a dosednout.
+const G = { say: [], where: null, sign: [], names: [] }, R = { floor: 0, wall: 0, cove: 0, size: 1 };
+const letters = (text) => {
+  const w = studio.set(text);
+  return { w, wide: w.x1 - w.x0, k: 1, y: 0, z: 0, p: 1, on: 'floor', tint: 0, go: 0, cold: true, busy: false,
+    list: w.list.map((g) => ({ ch: g.ch, g, rest: 0, px: 0, v: 0, hop: 0, hv: 0, a: 0, av: 0, at: 0, imp: 0, x: 0, y: 0, z: 0, k: 1, rx: 0, rz: 0, on: 'floor', tint: 0, alpha: 1, base: null })) };
+};
+function hang(row, em, left, base, on, tint = 0) { // em, levý okraj a účaří v bodech obrazovky; na podlaze stojí účaří samo
+  const p = row.p = L.f / (L.f + (on === 'wall' ? R.wall : -R.zf)), k = row.k = em / p;
+  row.on = on; row.tint = tint; row.cold = true;
+  row.z = on === 'wall' ? -R.wall + 0.13 * k : R.zf;
+  row.y = on === 'wall' ? (base - L.vh / 2) / p : R.floor;
+  const x0 = (left - L.vw / 2) / p;
+  row.list.forEach((l) => { l.rest = x0 + (l.g.x - row.w.x0) * k; });
+  row.go = Math.max(L.vw / 2 / p - x0, x0 + row.wide * k + L.vw / 2 / p) + 0.4 * k; // kousek za okraj
+}
+function follow(row, shift, dt, now) { // první písmeno vede, další se za ním vezou jako vagony
+  const n = row.list.length - 1; row.busy = false;
+  row.list.forEach((l, j) => {
+    const to = l.rest + shift;
+    if (calm || row.cold) { l.px = to; l.v = 0; } else {
+      const w = 46 - 3.2 * Math.min(6, v >= 0 ? j : n - j);
+      l.v += ((to - l.px) * w * w - l.v * 1.5 * w) * dt; l.px += l.v * dt;
+    }
+    if (l.at && now >= l.at) { l.at = 0; l.hv = l.imp; l.av += l.tw; }
+    if (l.hop > 0 || l.hv > 0) { l.hv -= 17 * dt; l.hop += l.hv * dt; if (l.hop <= 0) { l.hop = 0; l.hv = l.hv < -0.7 ? -l.hv * 0.3 : 0; } }
+    if (l.a || l.av) { l.av += (-l.a * 420 - l.av * 15) * dt; l.a += l.av * dt; if (Math.abs(l.a) < 0.0005 && Math.abs(l.av) < 0.01) l.a = l.av = 0; }
+    if (l.at || l.hop || l.a || Math.abs(to - l.px) > 0.2 || Math.abs(l.v) > 2) row.busy = true;
+  });
+  row.cold = false;
+}
+const out = []; let live = [];
+function put(row, zoom = 1) {
+  const { k, z, y, on, tint, p } = row;
+  row.list.forEach((l) => {
+    l.rz = clamp(-l.v * p * 0.000045, -0.13, 0.13) + l.a;
+    l.k = k * zoom; l.x = l.px * zoom; l.on = on; l.tint = tint; l.rx = 0;
+    if (on === 'wall') { l.y = y; l.z = z + l.hop * k * 0.9; } else { l.z = z; l.y = R.floor * zoom - l.hop * l.k - Math.max(0, Math.sin(l.rz)) * l.g.x1 * l.k; }
+    out.push(l);
+  });
+  live.push(row);
+}
+function wave(row, from, imp) { // vlna: od daného místa obrazovky písmena postupně poskočí
+  if (calm || !row) return;
+  const now = performance.now(), x = (from - L.vw / 2) / row.p;
+  row.list.forEach((l) => { l.at = now + (Math.abs(l.px - x) * row.p / L.vw) * 460; l.imp = imp * (0.82 + Math.random() * 0.36); l.tw = (Math.random() - 0.5) * 3.4; });
+  wake();
+}
+function poke(x, y) { // písmeno pod kurzorem nebo prstem nadskočí
+  if (calm) return;
+  for (const row of live) {
+    const X = (x - L.vw / 2) / row.p, Y = (y - L.vh / 2) / row.p;
+    for (const l of row.list) if (!l.at && !l.hop && X > l.px + l.g.x0 * row.k && X < l.px + l.g.x1 * row.k && Y > row.y - l.g.y1 * row.k && Y < row.y - l.g.y0 * row.k) { l.at = performance.now(); l.imp = 1.7; l.tw = (X - l.px - l.g.x1 * row.k / 2) / row.k * 7; wake(); }
+  }
+}
+// světla: při čtení studio zhasne a rozsvítí se, až je odpověď hotová
+const lamp = { x: 1, v: 0, to: 1 };
+function lights(on) { lamp.to = on ? 1 : 0; body.classList.toggle('night', !on); meta.content = html.style.backgroundColor = on ? '' : '#032C49'; if (on) tint(scenes[cur]); wake(); }
 
 // ---------- chaty v telefonu ----------
 // t = zprávy, r = odpověď od blynkr, n = čeho si při čtení všimne (0 je profilovka, pak zprávy v pořadí)
@@ -88,7 +150,8 @@ function buildLift() {
 }
 
 // ---------- rozvržení ----------
-const L = { vw: 1, vh: 1, sh: 1, m: false };
+const L = { vw: 1, vh: 1, sh: 1, m: false, U: 1, f: 1 }, sWhom = $('sWhom'), talk = $('sTalk');
+const SAY = ['Podrž.', 'Čte.', 'Píše.', 'Hotovo.'], WHERE = 'Doma. V autě. Na rande. U moře.', ALPHABET = `${SAY.join('')}${WHERE}Zní jako ty.${people.map((el) => el.textContent).join('')}`;
 const P = []; // polohy telefonu na zastávkách 0–4
 const F = {}; // telefonní a fotografické kompozice
 const pose = (x, y, k, rx, ry, rz) => ({ x, y: y + L.cy, z: 0, k, rx: rx * rad, ry: ry * rad, rz: rz * rad, f: L.f });
@@ -113,8 +176,22 @@ function cardPhoto(w, c, fx, fy) { // jak fotka sedí na kartě
 }
 const sizeDrop = (d) => { d.style.setProperty('--nh', px(d.querySelector('.new').offsetHeight + 8)); d.style.setProperty('--ih', px(d.querySelector('.inc').offsetHeight)); };
 const probe = document.createElement('i');
-probe.className = 'sc'; probe.setAttribute('aria-hidden', 'true');
+probe.className = 'sc probe'; probe.setAttribute('aria-hidden', 'true');
 set.append(probe);
+
+// ostrost plátna: plná, jen když telefon nebo počítač stíhá; jinak o stupeň méně (texty jsou HTML, ty zůstanou ostré vždy)
+const gear = { k: 1, t: [], was: 0, skip: 20, held: false };
+function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m ? 2.25 : 2) * gear.k); }
+function pace(ms) {
+  if (gear.held || !studio || ms > 100) return;
+  if (gear.skip) { gear.skip--; return; }
+  if (gear.t.push(ms) < 40) return;
+  const mid = gear.t.sort((a, b) => a - b)[20];
+  gear.t = []; gear.skip = 8;
+  if (gear.was && mid > gear.was * 0.88) { gear.k /= 0.8; gear.was = 0; gear.held = true; sharp(); return; } // nepomohlo, brzdí něco jiného (třeba úsporný režim)
+  gear.was = 0;
+  if (mid > 19.5 && gear.k > 0.55) { gear.k *= 0.8; gear.was = mid; sharp(); }
+}
 
 function layout() {
   L.vw = set.clientWidth; L.vh = set.clientHeight; L.sh = probe.getBoundingClientRect().height || L.vh;
@@ -122,35 +199,37 @@ function layout() {
   L.cy = (L.sh - L.vh) / 2;
   const { vw, vh, sh, m } = L;
   F.holdW = hold.offsetWidth;
-  F.words = words.map((w) => w.offsetWidth);
+  if (!studio) { F.words = words.map((w) => w.offsetWidth); F.row = parseFloat(getComputedStyle(wheel).fontSize) * 1.17; }
   document.querySelector('main').style.height = px(END * sh + vh);
   stops.forEach((p) => { p.el.style.top = px(p.at * sh); });
-  if (phone) phone.resize(vw, vh, devicePixelRatio || 1);
+  sharp();
+  stageNow = '';
 
+  const U = L.U = m ? Math.min(vw / 390, sh / 700) : Math.min(sh / 900, vw / 1320), side = parseFloat(css.getPropertyValue('--side')) || 20, edge = m ? 20 : Math.max(24, vw * 0.044);
+  L.f = (m ? 1500 : 1900) * U;
+  R.zf = -260 * U; R.wall = (m ? 600 : 900) * U; R.cove = 420 * U; R.size = Math.max(vw, vh) * 0.62;
+  R.floor = (sh * (m ? 0.95 : 0.935) - vh / 2) * (L.f - R.zf) / L.f;
+  if (studio) layoutLetters(m, edge);
   if (m) {
-    const U = Math.min(vw / 390, sh / 700);
-    L.f = 1500 * U;
-    const capB = Math.max(...caps.map((c) => c.offsetTop + c.offsetHeight)) + 14;
+    const capB = caps.map((c) => c.offsetTop + c.offsetHeight + 14);
     const heroB = document.querySelector('.hero-copy').getBoundingClientRect().height + 66;
     const TOP = { x: 0, y: -451, z: 0 };
     P[0] = aim(aim(pose(0, 0, 0.74 * U, -7, 27, 6), TOP, null, heroB + 0.045 * sh), ACTION, F.holdW + 16, null);
-    P[1] = aim(aim(pose(0, 0, 1.14 * U, -8, 57, 7), { x: -120, y: -451, z: 0 }, null, capB + 8), ACTION, vw * 0.31, null);
+    P[1] = aim(aim(pose(0, 0, 1.14 * U, -8, 55, 7), { x: -120, y: -451, z: 0 }, null, capB[0] + 4), ACTION, vw * 0.31, null);
     // celý chat i s poslední poznámkou se musí vejít pod nadpis
     for (let k = 0.7 * U; k > 0.3; k *= 0.97) {
-      P[2] = aim(pose(0, 0, k, 15, -27, -4), { x: 0, y: -451, z: 0 }, null, capB + 22);
+      P[2] = aim(pose(0, 0, k, 15, -27, -4), { x: 0, y: -451, z: 0 }, null, capB[1] + 18);
       if (project(P[2], { x: -150, y: 346, z: 66 }, vw, vh)[1] < sh - 14) break;
     }
-    P[3] = aim(pose(0, 0, 0.8 * U, -4, 15, 2.5), { x: 0, y: -451, z: 0 }, vw * 0.5, capB + 12);
-    const k4 = clamp(Math.min((sh - capB - 16) / 902, (vw * 0.87) / 434), 0.42, 1.3);
+    P[3] = aim(pose(0, 0, 0.8 * U, -4, 15, 2.5), { x: 0, y: -451, z: 0 }, vw * 0.5, capB[2] + 10);
+    const top4 = capB[3], k4 = clamp(Math.min((sh - top4 - 16) / 902, (vw * 0.87) / 434), 0.42, 1.3);
     P[4] = pose(0, 0, k4, 0, 0, 0);
-    P[4].y = capB + (sh - capB) / 2 - vh / 2 - 4;
+    P[4].y = top4 + (sh - top4) / 2 - vh / 2 - 4;
   } else {
-    const U = Math.min(sh / 900, vw / 1320);
-    L.f = 1900 * U;
     P[0] = pose(vw * 0.225, sh * 0.055, 0.97 * U, -7, 28, 6);
-    P[1] = aim(pose(0, 0, 1.6 * U, -8, 57, 7), ACTION, vw * 0.47, sh * 0.44);
-    P[2] = pose(vw * 0.035, sh * 0.035, 0.86 * U, 16, -30, -4);
-    P[3] = pose(vw * 0.01, sh * 0.075, 0.98 * U, -4, 17, 2.5);
+    P[1] = aim(pose(0, 0, 1.42 * U, -8, 50, 7), ACTION, vw * 0.675, sh * 0.35);
+    P[2] = pose(-vw * 0.225, sh * 0.03, 0.88 * U, 13, 27, 4);
+    P[3] = pose(vw * 0.215, sh * 0.06, 0.98 * U, -4, -19, -2.5);
     P[4] = pose(0, sh * 0.045, 0.9 * U, 0, 0, 0);
   }
   const persp = L.f / (L.f - 25 * P[4].k);
@@ -179,8 +258,8 @@ function layout() {
   $('lockC').style.width = px(vw);
 
   // vějíř
-  const ch = m ? Math.min(vw * 1.03, sh * 0.525) : Math.min(sh * 0.48, vw * 0.34), cw = ch * 0.75;
-  const head = document.querySelector('.fan-head'), top = Math.max(m ? sh * 0.582 - ch / 2 : sh * 0.335, head.offsetTop + head.offsetHeight + (m ? 30 : 24));
+  const ch = m ? Math.min(vw * 1.0, sh * 0.5) : Math.min(sh * 0.445, vw * 0.3), cw = ch * 0.75;
+  const head = document.querySelector('.fan-head'), top = Math.max(m ? sh * 0.55 - ch / 2 : sh * 0.29, head.offsetTop + head.offsetHeight + (m ? 26 : 30));
   const cy = top + ch / 2, sp = cw * (m ? 0.68 : 0.93);
   F.cards = [-2, -1, 0, 1, 2].map((d) => ({ x: vw / 2 + d * sp, y: cy + Math.abs(d) ** 1.7 * ch * 0.045, w: cw, h: ch, r: d * (m ? 6 : 5.5) }));
   ['c0', 'c1', 'c3'].forEach((id) => { $(id).style.width = px(cw); $(id).style.height = px(ch); $(id).style.setProperty('--cw', px(cw)); });
@@ -198,7 +277,45 @@ function layout() {
   document.querySelectorAll('.drop').forEach(sizeDrop);
   F.bubY = bubs.map((b) => { let y = b.offsetHeight / 2; for (let n = b; n && n !== set; n = n.offsetParent) y += n.offsetTop; return y; });
   lift.style.setProperty('--nf', px(clamp(14.5 / P[2].k, 15.5, 22)));
-  F.wheel = parseFloat(getComputedStyle($('wheel')).fontSize);
+}
+// kde ve studiu stojí a visí slova; velikosti v bodech obrazovky
+function layoutLetters(m, edge) {
+  const { vw, vh, sh, U } = L, fit = (row, w, max) => Math.min(w / row.wide, max);
+  if (!G.say.length) {
+    G.say = SAY.map(letters); G.where = letters(WHERE); G.sign = (m ? ['Zní', 'jako ty.'] : ['Zní jako ty.']).map(letters);
+    G.names = [...people, ...people].map((el) => letters(el.textContent.trim()));
+  }
+  const [say, read, write, done] = G.say, wide = vw - 2 * edge;
+  if (m) { // na mobilu visí slovo nahoře na zdi jako nápis, popisek je pod ním
+    G.say.forEach((row, k) => { const em = fit(row, wide, Math.min(vw * 0.31, sh * 0.17)), base = 70 + row.w.up * em; hang(row, em, edge, base, 'wall'); caps[k].style.setProperty('--cy', px(base + 0.2 * em)); });
+  } else { // na počítači stojí na podlaze vedle telefonu
+    hang(say, Math.min(vw * 0.157, sh * 0.32), edge, 0, 'floor');
+    const er = Math.min(vw * 0.243, sh * 0.41); hang(read, er, vw - edge - read.wide * er, 0, 'floor');
+    hang(write, Math.min(vw * 0.212, sh * 0.37), edge, 0, 'floor');
+    // „Hotovo.“ se před telefonem rozestoupí: Hot | ovo.
+    const gap = 235 * U, half = done.list[3].g.x + done.list[3].g.x0 - done.w.x0, left = done.list[2].g.x + done.list[2].g.x1 - done.w.x0, em = Math.min((vw / 2 - gap - edge * 0.7) / Math.max(left, done.wide - half), sh * 0.27);
+    hang(done, em, vw / 2 - gap - left * em, 0, 'floor');
+    done.list.slice(3).forEach((l) => { l.rest = (gap + (l.g.x - done.w.x0 - half) * em) / done.p; });
+  }
+  hang(G.where, m ? Math.min(vw * 0.268, sh * 0.2) : Math.min(vw * 0.2, sh * 0.34), 0, 0, 'floor');
+  const mid = G.where.list[7]; G.whereAt = -(G.where.list[5].rest + mid.rest + mid.g.x1 * G.where.k) / 2; // na zastávce je uprostřed „V autě.“
+  // bílé studio: modrý nápis na zdi, chat má přesně jeho šířku
+  const es = m ? fit(G.sign.at(-1), wide, Math.min(vw * 0.3, sh * 0.115)) : fit(G.sign[0], Math.min(wide * 0.8, 1240), sh * 0.21), sy = (m ? 66 : 82) + 0.78 * es, sw = m ? wide : G.sign[0].wide * es;
+  G.sign.forEach((row, k) => hang(row, es, m ? edge : (vw - sw) / 2, sy + k * es * 0.98, 'wall', 1));
+  talk.style.setProperty('--sy', px(sy + (G.sign.length - 1) * es * 0.98 + es * 0.36)); talk.style.setProperty('--tw', px(sw));
+  // válec se jmény: na počítači vlevo, na mobilu přes celou šířku; jeho obzor je těsně za okrajem okna
+  // (na mobilu se pět jmen vejde přesně mezi nadpis a bubliny s dvouřádkovou odpovědí)
+  const wh = document.querySelector('.whom-head'), h0 = wh.offsetTop + wh.offsetHeight + 8, h1 = sh - Math.max(20, sh * 0.034) - 5.5 * Math.min(vw * 0.056, sh * 0.033) - 8;
+  const cy = m ? (h0 + h1) / 2 : sh * 0.53, rs = m ? sh * 0.42 : sh * 0.63, en = m ? Math.min((vw - 40) / Math.max(...G.names.map((n) => n.wide)), (h1 - h0) / 5.1) : Math.min(vw * 0.124, sh * 0.215);
+  const D = R.drum = { z: -1.05 * rs, r: 0 };
+  D.r = rs * (L.f - D.z) / L.f / 1.02;
+  const pf = R.pf = L.f / (L.f - D.z - D.r);
+  D.y = (cy - vh / 2) / pf;
+  G.names.forEach((row) => { row.k = en / pf; row.p = pf; const x0 = (edge - vw / 2) / pf; row.list.forEach((l) => { l.rest = l.px = x0 + (l.g.x - row.w.x0) * row.k; }); });
+  R.step = 1.17 * en / pf / D.r;
+  R.fade = m ? [2.1 * R.step, 2.85 * R.step] : [0.95, 1.3]; // na mobilu jsou vidět dvě jména nad a dvě pod vybraným
+  wheel.style.fontSize = px(en);
+  sWhom.style.setProperty('--dy', px(cy));
 }
 
 // ---------- oči (víčka) ----------
@@ -225,7 +342,7 @@ const inset = (el, l, t, r, b, rd) => { el.style.clipPath = `inset(${px(t)} ${px
 
 function drawPhone(now) {
   const on = s < 4.97;
-  show($('pScreen'), on); show(canvas, on);
+  show($('pScreen'), on);
   if (!on) { show($('pLift'), false); return null; }
   const i = Math.min(3, Math.floor(s)), t = s - i;
   let p;
@@ -245,7 +362,7 @@ function drawPhone(now) {
   const front = Math.cos(p.ry) * Math.cos(p.rx) > 0.04;
   screen.style.transform = M;
   screen.style.visibility = front && dive < 0.62 ? '' : 'hidden';
-  if (phone) phone.render(p); else { frame.style.transform = `${M} translate(-21px, -20px) scale(1.104, 1.046)`; frame.style.opacity = 1 - seg(dive, 0.02, 0.14); }
+  if (!studio) { frame.style.transform = `${M} translate(-21px, -20px) scale(1.104, 1.046)`; frame.style.opacity = 1 - seg(dive, 0.02, 0.14); }
 
   // zprávy vystoupí z displeje, když je blynkr čte
   const e = calm ? 0 : ease(seg(s, 1.3, 1.98)) * (1 - ease(seg(s, 2.08, 2.8)));
@@ -278,8 +395,61 @@ function drawWin(w, a, b, t, ca, cb) { // okno mezi dvěma výřezy a, b; fotka 
 const sway = (c, k) => ({ x: c.x + ptr.x * k * L.vw * 0.0075, y: c.y + ptr.y * k * L.sh * 0.006, s: c.s });
 const setW = (w, dx = 0, dy = 0) => { w.word.style.transform = `translate(${px(w.wx + dx)}, ${px(w.wy + dy)}) translate(${w === winE ? '-50%' : '0'}, -100%)`; };
 
+// co a kde kreslí plátno: telefon a slova vpředu, řada slov pod kartami, bílé studio pod chatem, válec se jmény vpředu
+let stageNow = '';
+const room = (o) => ({ f: L.f, floor: R.floor, wall: R.wall, cove: R.cove, size: R.size, lit: 1, aim: [-0.06 * L.vw, -0.2 * L.sh], ...o });
+function talkStage() { out.length = 0; G.sign.forEach((row) => put(row)); studio.render(room({ white: 1, aim: [0, -0.16 * L.sh] }), out, null); }
+function stage(now, ph) {
+  if (!studio) return;
+  const { vw, sh } = L, at = s < 4.97 ? 'phone' : s > 5.02 && s < 6.98 ? 'where' : s > 7.02 && s <= 8.03 ? 'talk' : s > 8.03 && s < 11.1 ? 'who' : '';
+  live = []; out.length = 0;
+  if (at !== stageNow) {
+    show(canvas, !!at); canvas.classList.toggle('under', at === 'where' || at === 'talk');
+    canvas.style.clipPath = canvas.style.opacity = '';
+    if (at === 'who' && s < 8.96) { // bílé studio zůstane jako obraz, plátno už kreslí scénu uvnitř rostoucí bubliny
+      G.sign.forEach((row) => { if (row.cold) follow(row, 0, 0, now); });
+      talkStage(); live = [];
+      paper.width = canvas.width; paper.height = canvas.height; paper.getContext('2d').drawImage(canvas, 0, 0);
+      out.length = 0;
+    }
+    stageNow = at;
+  }
+  show(paper, at === 'who' && s < 8.96);
+  if (at === 'phone' && ph) {
+    const { p, dive } = ph, zoom = 1 + ease(seg(s, 4, 4.8)) * 1.6, n = rotation(p.rx, p.ry, p.rz);
+    G.say.forEach((row, k) => { if (Math.abs(Math.min(s, 4) - k - 1) < 1.1) put(row, zoom); });
+    studio.render(room({ floor: R.floor * zoom, lit: lamp.x, aim: [p.x * 0.7 - 0.08 * vw, -0.2 * sh], lamp: [p.x, p.y, 60 * L.U, 0.9 * (1 - lamp.x) * (1 - dive), n[2], n[5], n[8]] }), out, p);
+  } else if (at === 'where') { put(G.where); studio.render(room(), out, null); }
+  else if (at === 'talk') talkStage();
+  else if (at === 'who') {
+    const e = ease(seg(s, 8.04, 8.94));
+    drawNames(ease(seg(e, 0.25, 0.8)));
+    studio.render(room({ drum: R.drum, aim: [-0.1 * L.vw, 0], flat: [0, 0.7608, 0.9608, 1 - ease(seg(e, 0.12, 0.8))] }), out, null);
+  }
+}
+let sel = 0;
+function drawNames(seen) { // jména jsou na válci vyražená stejnou modrou; to, které je na řadě, vystoupí a zbělá
+  const n = G.names.length, D = R.drum;
+  G.names.forEach((row, i) => {
+    const a = (((i - sel + n / 2) % n + n) % n - n / 2) * R.step, c = Math.cos(a), sn = Math.sin(a), up = ease(clamp(1 - Math.abs(a) / R.step * 1.35)), cy = 0.36 * row.k, on = Math.abs(a) < R.fade[1];
+    row.list.forEach((l) => {
+      if (!on) return;
+      const rr = D.r + (0.06 + 0.1 * up + l.hop * 0.7) * row.k;
+      l.k = row.k; l.on = 'drum'; l.x = l.px; l.y = D.y + sn * rr + c * cy; l.z = D.z + c * rr - sn * cy; l.rx = -a; l.rz = l.a * 0.6;
+      l.tint = 1 - up; l.alpha = seen * (1 - ease(seg(Math.abs(a), ...R.fade)));
+      l.base = [l.x, D.y + sn * D.r + c * cy, D.z + c * D.r - sn * cy];
+      out.push(l);
+    });
+    const b = people[i], l0 = row.list[0], q = L.f / (L.f - D.z - c * D.r);
+    if (!b) return;
+    b.style.visibility = c > 0.5 ? '' : 'hidden';
+    b.style.transform = `translate(${px(L.vw / 2 + (l0.px + l0.g.x0 * row.k) * q)}, ${px(L.vh / 2 + (D.y + sn * D.r) * q)}) translateY(-50%) scale(${(q / R.pf).toFixed(4)}, ${(q / R.pf * c).toFixed(4)})`;
+  });
+}
+
 function draw(now) {
   const { vw, vh, sh } = L;
+  sel = s < NAMES - 0.02 ? -3.4 * (1 - outC(seg(s, 8.3, NAMES))) : clamp((s - NAMES) / STEP, -0.45, people.length - 0.55);
   const ph = drawPhone(now);
   const FULL = { x: vw / 2, y: vh / 2, w: vw, h: vh, rd: 0 };
   const CARD = (c) => ({ ...c, rd: 34 });
@@ -299,14 +469,13 @@ function draw(now) {
     hold.style.opacity = clamp(1 - Math.abs(spin) / 12);
   }
 
-  // obří slova běží za telefonem
-  show($('giant'), s < 5);
-  if (s < 5) {
-    const zoom = 1 + ease(seg(s, 4, 4.8)) * 1.6;
-    words.forEach((w, k) => {
+  stage(now, ph);
+  if (!studio) {
+    show($('giant'), s < 5);
+    if (s < 5) words.forEach((w, k) => {
       const o = Math.min(s, 4) - (k + 1);
       w.style.visibility = Math.abs(o) < 1.02 ? '' : 'hidden';
-      w.style.transform = `translateX(calc(-50% + ${px(-o * (vw * 0.53 + F.words[k] / 2))})) scale(${k === 3 ? zoom : 1})`;
+      w.style.transform = `translateX(calc(-50% + ${px(-o * (vw * 0.53 + F.words[k] / 2))})) scale(${k === 3 ? 1 + ease(seg(s, 4, 4.8)) * 1.6 : 1})`;
     });
   }
   show($('sSteps'), s > 0.4 && s < 4.3);
@@ -342,7 +511,7 @@ function draw(now) {
   [$('c0'), $('c1'), $('c3'), winB.sh].forEach((c) => show(c, inF && s > 5.3));
   if (inF) {
     const away = ease(seg(s, 6.05, 7)) * -0.09 * vw;
-    $('fanW').style.transform = `translateX(${px(vw * 0.03 - (s - 5.4) * vw * 0.62)})`;
+    if (!studio) $('fanW').style.transform = `translateX(${px(vw * 0.03 - (s - 5.4) * vw * 0.62)})`;
     const put = (el, d, g, from) => {
       const c = F.cards[d + 2];
       el.style.transform = `translate(${px(lerp(from.x, c.x, g) - c.w / 2 + away)}, ${px(lerp(from.y, c.y, g) - c.h / 2)}) rotate(${lerp(from.r, c.r, g).toFixed(3)}deg) scale(${lerp(from.s, 1, g).toFixed(4)})`;
@@ -377,7 +546,7 @@ function draw(now) {
   show($('sWork'), work > 0 && s < 8); $('sWork').style.opacity = work;
 
   // chat přes celou stránku
-  const inT = s > 7.02 && s < 9;
+  const inT = s > 7.02 && s < 8.96; // pak ho jména celý zakryjí
   show($('sTalk'), inT);
   if (inT) {
     const edge = (1 - seg(s, 7.03, 8)) * vh;
@@ -393,9 +562,11 @@ function draw(now) {
     if (e < 1) {
       wh.style.height = px(vh);
       inset(wh, lerp(b.x, 0, e), lerp(b.y, 0, e), lerp(vw - b.x - b.w, 0, e), lerp(vh - b.y - b.h, 0, e), lerp(b.r, 0, seg(e, 0.7, 1)));
-      wh.style.opacity = seg(s, 8.03, 8.09);
-    } else { wh.style.clipPath = ''; wh.style.opacity = ''; wh.style.height = ''; }
-    drawWheel(s < NAMES - 0.02 ? -3.4 * (1 - outC(seg(s, 8.3, NAMES))) : (s - NAMES) / STEP, s > NAMES - 0.06);
+      canvas.style.clipPath = wh.style.clipPath; canvas.style.opacity = wh.style.opacity = seg(s, 8.03, 8.09);
+    } else if (wh.style.clipPath) wh.style.clipPath = wh.style.opacity = wh.style.height = canvas.style.clipPath = canvas.style.opacity = '';
+    const near = clamp(Math.round(sel), 0, people.length - 1);
+    if (s > NAMES - 0.06 && near !== picked) pick(near);
+    if (!studio) people.forEach((el, k) => { el.style.transform = `translateY(${px((k - sel) * F.row)}) translateY(-50%)`; el.style.opacity = 1 - seg(Math.abs(k - sel), 1.6, 2.8); });
   }
 
   // mrknutí před závěrem
@@ -409,29 +580,23 @@ function draw(now) {
   if (!lidBusy) setLids(s < 10.66 ? 1 : s < 11.1 ? 1 - ease(seg(s, 10.66, 11.06)) : ease(seg(s, 11.14, 11.56)));
 }
 
-// ---------- kolečko se jmény ----------
-const wheel = $('wheel'), people = [...wheel.querySelectorAll('button')], duoR = $('duoR'), duo = duoR.parentElement;
+// ---------- válec se jmény ----------
 let picked = 0;
-function drawWheel(sel, live) { // jména jsou na válci dokola, pořád je vidět pět
-  const n = people.length, R = F.wheel * 2.5;
-  if (live) sel = clamp(sel, -0.45, n - 0.55);
-  people.forEach((el, k) => {
-    const a = (((k - sel + n / 2) % n + n) % n - n / 2) * 27, b = Math.abs(a);
-    el.style.transform = `perspective(${px(F.wheel * 11)}) translateZ(${px(-R)}) rotateX(${(-a).toFixed(3)}deg) translateZ(${px(R)})`;
-    el.style.opacity = (b < 13.5 ? lerp(1, 0.36, seg(b, 5, 13.5)) : 0.36 * Math.max(0, Math.cos((b / 67.5) * Math.PI / 2)) ** 0.8).toFixed(3);
-  });
-  const near = clamp(Math.round(sel), 0, n - 1);
-  if (live && near !== picked) pick(near);
-}
-function pick(n) {
+function pick(n, first) {
   picked = n;
   people.forEach((el, k) => el.setAttribute('aria-pressed', String(k === n)));
-  const text = people[n].dataset.r;
   duoR.getAnimations().forEach((x) => x.cancel());
-  duoR.textContent = text;
-  if (!calm) duoR.animate([{ transform: 'scale(0.55)', opacity: 0.2 }, { opacity: 1, offset: 0.14 }, { transform: 'none', opacity: 1 }], { duration: 614, easing: POP });
+  duoR.textContent = people[n].dataset.r;
+  if (calm || first) return;
+  duoR.animate([{ transform: 'scale(0.55)', opacity: 0.2 }, { opacity: 1, offset: 0.14 }, { transform: 'none', opacity: 1 }], { duration: 614, easing: POP });
+  if (studio) wave(G.names[n], 0, 1.3);
 }
 people.forEach((el, k) => el.addEventListener('click', () => go(NAMES + k * STEP)));
+sWhom.addEventListener('click', (e) => { // i na opakovaná jména nad a pod vybraným
+  if (!studio || e.target.closest('button, .duo, .whom-head')) return;
+  const by = Math.round(Math.asin(clamp((e.clientY - L.vh / 2) / L.f * (L.f - R.drum.z - R.drum.r) / R.drum.r - R.drum.y / R.drum.r, -1, 1)) / R.step), n = people.length;
+  if (by) go(NAMES + (((picked + by) % n + n) % n) * STEP);
+});
 
 // ---------- telefon: co se na něm děje ----------
 let tok = 0, ntfT = 0; // každá nová akce zneplatní tu rozjetou
@@ -530,7 +695,7 @@ async function heroLoop(first = 1100) { // v úvodu běží ukázka dokola
 }
 const acts = {
   0: () => heroLoop(),
-  1: async (ok) => { await sleep(180); if (ok()) await beatPress(ok); },
+  1: async (ok) => { await sleep(180); if (!ok()) return; wave(G.say[0], L.vw, 2.1); await beatPress(ok); },
   2: async (ok) => { // jednou projde celý chat a u tří věcí si udělá poznámku
     island.classList.add('busy');
     await sleep(360); if (!ok()) return;
@@ -543,13 +708,14 @@ const acts = {
     }
     lift.classList.remove('read');
   },
-  3: async (ok) => { island.classList.add('busy'); await sleep(300); if (ok()) await beatReply(ok); },
-  4: async (ok) => { await sleep(160); if (ok()) await beatPaste(ok); },
+  3: async (ok) => { island.classList.add('busy'); await sleep(300); if (ok() && await beatReply(ok)) { lights(true); wave(G.say[2], L.vw, 1.9); } },
+  4: async (ok) => { await sleep(160); if (ok() && await beatPaste(ok)) wave(G.say[3], L.vw / 2, 2.1); },
 };
 function play(n) {
-  if (n === 0) { turn = 0; heroLoop(700); return; }
+  if (n === 0) { turn = 0; lights(true); heroLoop(700); return; }
   const ok = alive();
   clean(); load(chat); buildLift(); // pokračuje chat, který zrovna běžel v úvodu
+  lights(n !== 2 && n !== 3);
   acts[n]?.(ok);
 }
 
@@ -565,7 +731,7 @@ async function islandWork(ms) { // ostrůvek stránky: pracuje, hotovo
   return true;
 }
 function idleIsland() { isTok++; isl.classList.remove('busy', 'done'); }
-const talk = $('sTalk'), talkIn = talk.querySelector('.talk-in'), bubs = [...talk.querySelectorAll('.b')], hint = $('guessHint'), HINT = hint.textContent;
+const talkIn = talk.querySelector('.talk-in'), bubs = [...talk.querySelectorAll('.b')], hint = $('guessHint'), HINT = hint.textContent;
 let guess = 0;
 function solve(b) {
   if (talk.classList.contains('solved')) return;
@@ -623,10 +789,10 @@ async function askAll(ok) {
 }
 const scenes = [
   { at: 0, t: 'light' }, { at: 1 }, { at: 2 }, { at: 3 }, { at: 4 },
-  { at: 5, dark: 1, bg: '#000', name: '02:14 · benzínka', on: askAll, off: () => { $('drop1').classList.remove('s1', 's2'); idleIsland(); } },
+  { at: 5, dark: 1, bg: '#000', name: 'Benzínka, 2:14', on: askAll, off: () => { $('drop1').classList.remove('s1', 's2'); idleIsland(); } },
   { at: 6, name: 'Kdekoliv', on: async (ok) => { for (const id of ['c0', 'c1', 'c3']) { await sleep(130); if (!ok()) return; $(id).classList.add('told'); } await sleep(520); if (ok()) blink(winB.el); await sleep(300); if (ok()) blink(winP.el); }, off: () => ['c0', 'c1', 'c3'].forEach((id) => $(id).classList.remove('told')) },
-  { at: 7, dark: 1, bg: '#101215', name: '10:24 · práce', on: (ok) => drops('drop2', winP.el, ok), off: () => { $('drop2').classList.remove('s1', 's2'); idleIsland(); } },
-  { at: 8, bg: '#fff', name: 'Zní jako ty', on: (ok) => { clearTimeout(guess); guess = setTimeout(() => { if (ok()) solve(null); }, 9000); },
+  { at: 7, dark: 1, bg: '#101215', name: 'Práce, 10:24', on: (ok) => drops('drop2', winP.el, ok), off: () => { $('drop2').classList.remove('s1', 's2'); idleIsland(); } },
+  { at: 8, bg: '#F4F9FC', name: 'Zní jako ty', on: (ok) => { G.sign.forEach((row, k) => wave(row, k * L.vw * 0.3, 1.5)); clearTimeout(guess); guess = setTimeout(() => { if (ok()) solve(null); }, 9000); },
     off: () => { clearTimeout(guess); talk.classList.remove('solved'); bubs.forEach((b) => b.classList.remove('no')); hint.textContent = HINT; } },
   { at: 9, to: 10.6, name: 'Komukoliv',
     on: async (ok) => { const [q, a] = duo.children; q.classList.add('up'); await sleep(520); if (ok()) a.classList.add('up'); }, off: () => [...duo.children].forEach((b) => b.classList.remove('up')) },
@@ -640,19 +806,18 @@ function measureIsland() { // šířka ostrůvku podle textu
   const tw = w.offsetWidth; w.style.display = '';
   isl.style.setProperty('--iw', px(44 + tw + 18 + isl.querySelector('.isl-go').offsetWidth + 12));
 }
+const tint = (a) => { html.style.backgroundColor = a?.bg || ''; meta.content = a?.bg || '#00C2F5'; };
 function enter(n) {
   const a = scenes[n], b = scenes[cur];
   if (b?.off) b.off();
   cur = n;
   const my = ++sceneTok, ok = () => my === sceneTok;
   body.classList.toggle('dark', !!a.dark);
-  html.style.backgroundColor = a.bg || '';
-  meta.content = a.bg || '#00C2F5';
+  tint(a);
   links.forEach((l) => l.classList.toggle('on', a.at >= 1 && a.at <= 4 && l.hash === '#jak'));
   if (a.name && islT.firstElementChild.textContent !== a.name) { islT.firstElementChild.textContent = a.name; measureIsland(); }
   caps.forEach((c, k) => c.classList.toggle('now', k === a.at - 1));
-  steps.forEach((c, k) => c.classList.toggle('now', k === a.at - 1));
-  if (a.at <= 4) play(a.at); else { tok++; clean(); }
+  if (a.at <= 4) play(a.at); else { tok++; clean(); if (!lamp.to) lights(true); }
   if (a.on) a.on(ok);
 }
 
@@ -671,22 +836,35 @@ function step(dt) {
   if (spin) { spinV += (-spin * 34 - spinV * 9.4) * dt; spin += spinV * dt; if (Math.abs(spin) < 0.02 && Math.abs(spinV) < 0.1) spin = 0; }
   ptr.x += (ptr.tx - ptr.x) * Math.min(1, dt * 5); ptr.y += (ptr.ty - ptr.y) * Math.min(1, dt * 5);
   squish.style.transform = `scaleX(${clamp(spr.press, 0, 1.15).toFixed(3)})`;
+  if (calm) { lamp.x = lamp.to; lamp.v = 0; } else { lamp.v += ((lamp.to - lamp.x) * 110 - lamp.v * 19) * dt; lamp.x += lamp.v * dt; }
+  if (!studio) return;
+  busy = Math.abs(lamp.to - lamp.x) + Math.abs(lamp.v) > 0.004;
+  const go = (row, on, shift) => { if (on) follow(row, shift, dt, last); else row.cold = true; busy ||= on && row.busy; };
+  G.say.forEach((row, k) => { const o = Math.min(s, 4) - k - 1; go(row, Math.abs(o) < 1.12, -o * row.go); });
+  go(G.where, s > 4.9 && s < 7.1, G.whereAt - (s - 6) * L.vw * 0.62 / G.where.p);
+  G.sign.forEach((row) => go(row, s > 6.9 && s < 8.96, 0));
+  G.names.forEach((row) => go(row, s > 8 && s < 11.2, 0));
 }
+let busy = false, rest = false;
 let spinV = 0;
 function loop(now) {
   raf = 0;
-  const dt = Math.min(0.034, (now - last) / 1000 || 0.016);
+  const gap = now - last, dt = Math.min(0.034, gap / 1000 || 0.016);
   last = now; DT = dt;
+  pace(gap);
   // pružiny počítat po malých krocích, ať jsou stabilní i při 30 snímcích
   const n = Math.ceil(dt / 0.009);
   for (let k = 0; k < n; k++) step(dt / n);
-  draw(now);
+  // v klidu se telefon jen zlehka vznáší, na to stačí každý druhý snímek
+  const still = !busy && s === S && !v && !spin && !spr.to && Math.abs(spr.vp) < 0.01 && Math.abs(spr.kick) < 0.02 && now >= ntfT && Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) < 0.004;
+  rest = still && !rest;
+  if (!rest) draw(now);
   // která scéna je na řadě
   let best = 0;
   scenes.forEach((a, k) => { const d = s < a.at ? a.at - s : Math.max(0, s - (a.to || a.at)); const db = s < scenes[best].at ? scenes[best].at - s : Math.max(0, s - (scenes[best].to || scenes[best].at)); if (d < db) best = k; });
   const near = s < scenes[best].at ? scenes[best].at - s : Math.max(0, s - (scenes[best].to || scenes[best].at));
   if (best !== cur && (near < (scenes[best].at > 4 ? 0.2 : 0.46) || cur < 0)) enter(best);
-  if (s !== S || v || spin || s < 4.96 || spr.to || Math.abs(spr.vp) > 0.01 || now < ntfT || Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) > 0.004) wake();
+  if (busy || s !== S || v || spin || s < 4.96 || spr.to || Math.abs(spr.vp) > 0.01 || now < ntfT || Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) > 0.004) wake();
 }
 function wake() { if (!raf && !document.hidden) { if (performance.now() - last > 120) last = performance.now() - 16; raf = requestAnimationFrame(loop); } }
 // než návštěvník sám pohne stránkou, vrací prohlížeč jen uloženou polohu: tam se skočí, film se nepřehrává
@@ -696,10 +874,10 @@ addEventListener('load', () => setTimeout(settle, 700));
 ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach((ev) => addEventListener(ev, settle, { passive: true, once: true }));
 addEventListener('scroll', () => { S = read(); if (!settled) { s = S; v = 0; } wake(); }, { passive: true });
 document.addEventListener('visibilitychange', wake);
-addEventListener('touchstart', () => { touch = true; }, { passive: true });
+addEventListener('touchstart', (e) => { touch = true; if (e.touches.length === 1) poke(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
 addEventListener('wheel', () => { touch = false; }, { passive: true });
 addEventListener('keydown', () => { touch = false; });
-if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', (e) => { ptr.tx = (e.clientX / innerWidth) * 2 - 1; ptr.ty = (e.clientY / innerHeight) * 2 - 1; if (!calm && scenes[cur]?.dark) wake(); }, { passive: true });
+if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', (e) => { ptr.tx = (e.clientX / innerWidth) * 2 - 1; ptr.ty = (e.clientY / innerHeight) * 2 - 1; poke(e.clientX, e.clientY); if (!calm && scenes[cur]?.dark) wake(); }, { passive: true });
 let rz = 0;
 // Safari se při změně rozměrů drží zastávky, na které zrovna stojí. Proto se přitahování na chvíli vypne a pak znovu vybere tu nejbližší.
 let snapT = 0;
@@ -806,22 +984,25 @@ function start() {
   const day = new Date();
   day.setDate(day.getDate() + ([1, 0, 0, 0, 0, 0, 2][day.getDay()]));
   try { $('today').textContent = new Intl.DateTimeFormat('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long' }).format(day); } catch { /* zůstane text z HTML */ }
+  if (studio) studio.alphabet(ALPHABET, L.m || innerWidth <= 900 ? 256 : 384, () => wake());
   load(chat); layout(); buildLift(); setLids(1); measureIsland();
   const hash = stops.find((p) => p.el.id && `#${p.el.id}` === location.hash);
   place(hash ? hash.at : read());
-  pick(0);
+  pick(0, true);
   draw(performance.now());
   // úvodní mrknutí jednou za návštěvu; telefon se při něm přitočí
   let seen = true;
   try { seen = !!sessionStorage.getItem('blynkr_intro'); sessionStorage.setItem('blynkr_intro', '1'); } catch { /* soukromé okno */ }
   if (!calm && s < 0.2) { spin = seen ? -34 : -170; }
   if (!seen && !calm && s < 0.2) {
-    lidBusy = true; setLids(0); lids.classList.add('show');
+    lidBusy = true; setLids(0); lids.classList.add('show'); lamp.x = 0;
     const hold0 = spin; spin = 0;
     setTimeout(async () => { lids.classList.remove('show'); spin = hold0; await lidTo(1, 620); lidBusy = false; wake(); }, 620);
   }
   wake();
 }
 start();
+// fotky se rozbalí předem a po jedné, ať na ně nečeká první příjezd scény
+addEventListener('load', () => setTimeout(async () => { for (const i of set.querySelectorAll('.cam img, .card > img')) { try { await i.decode(); } catch { /* nenačetla se, scéna se obejde bez ní */ } } }, 500));
 // písmo a obrázky dorazí později: přeměřit, co závisí na textu
 document.fonts?.ready.then(() => { layout(); liftOf = null; buildLift(); if (cur >= 0 && cur <= 4) play(scenes[cur].at); measureIsland(); wake(); });

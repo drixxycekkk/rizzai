@@ -29,34 +29,34 @@
 
 <main id="film">
   <div class="set" id="set">
-    <div class="sky" id="sky" aria-hidden="true"></div>
-
-    <!-- obří slova za telefonem -->
+    <!-- pozadí je studio ve WebGL (tech-studio.js); .sky a .giant jsou náhrada, když WebGL není -->
+    <div class="sky" aria-hidden="true"></div>
     <div class="giant" id="giant" aria-hidden="true"><b>Podrž.</b><b>Čte.</b><b>Píše.</b><b>Hotovo.</b></div>
 
     <!-- kdekoliv: nadpis leží pod fotkou z benzínky a odkryje se, až se fotka zmenší na kartu -->
     <section class="sc fan" id="sFan">
-      <p class="gw" id="fanW" aria-hidden="true">Praha · Dubaj · benzínka · rande</p>
+      <p class="gw" id="fanW" aria-hidden="true">Doma. V&nbsp;autě. Na&nbsp;rande. U&nbsp;moře.</p>
       <div class="fan-head">
         <h2>Kdekoliv jsi.</h2>
-        <p class="sub">Ve městě, na cestě, na dovolené. blynkr odepíše za&nbsp;tebe a&nbsp;zní přitom jako ty.</p>
+        <p class="sub">Jedno podržení a&nbsp;můžeš se věnovat tomu, co zrovna děláš.</p>
       </div>
     </section>
 
-    <!-- zní jako ty: celá stránka je chat -->
+    <!-- zní jako ty: bílé studio, nápis na zdi a chat před ním -->
+    <canvas class="off" id="paper" aria-hidden="true"></canvas>
     <section class="sc talk" id="sTalk">
       <div class="talk-in">
         <div class="talk-head">
-          <h2>Zní jako ty.</h2>
+          <h2 class="sign">Zní jako ty.</h2>
           <p class="sub" id="guessHint" aria-live="polite">Jednu z&nbsp;těch modrých napsal blynkr. Klepni&nbsp;na&nbsp;ni.</p>
         </div>
         <div class="bubs" role="group" aria-label="Hádej, kterou zprávu napsal blynkr">
           <p class="b them">kdy dorazis?</p>
           <button class="b me" type="button">uz jsem na ceste xd</button>
-          <button class="b me" type="button">dneska fakt nestiham</button>
           <p class="b them">a co sobota?</p>
           <button class="b me ai" id="aiB" type="button">jo klidne, po druhy?<i class="tap" aria-hidden="true"><img src="img/logo.webp" width="320" height="320" alt=""></i></button>
-          <button class="b me" type="button">jasny, napisu ti</button>
+          <p class="b them">super, vezmu i elu</p>
+          <button class="b me" type="button">jasny, tesim se</button>
         </div>
       </div>
     </section>
@@ -81,29 +81,6 @@
       <img class="ph lights" src="img/foto/prace-s.webp" fetchpriority="low" width="900" height="1600" alt="" decoding="async">
     </div></div>
 
-    <!-- komukoliv: kolečko se jmény jako v iOS -->
-    <section class="sc whom" id="sWhom">
-      <div class="sky" aria-hidden="true"></div>
-      <div class="whom-in">
-        <div class="whom-head">
-          <h2>Komukoliv. <span class="w">Každému jinak.</span></h2>
-          <p class="sub">Pět lidí se zeptá na totéž. Zatoč kolečkem a&nbsp;uvidíš, co komu odepíše.</p>
-        </div>
-        <div class="wheel" id="wheel" role="group" aria-label="Komu odepsat">
-          <i class="band" aria-hidden="true"></i>
-          <button type="button" data-r="jasně mami, přijedu na oběd">Máma</button>
-          <button type="button" data-r="Ano, v sobotu můžu. Pošli mi prosím, v kolik.">Petr z&nbsp;práce</button>
-          <button type="button" data-r="pro tebe si čas udělám. co máš v plánu?">Kája</button>
-          <button type="button" data-r="jo jasne, v kolik a kde?">Tomáš</button>
-          <button type="button" data-r="v sobotu nemůžu. měj se">Nikola, ex</button>
-        </div>
-        <div class="duo">
-          <p class="b them">Máš v sobotu čas?</p>
-          <p class="b me" id="duoR" aria-live="polite">jasně mami, přijedu na oběd</p>
-        </div>
-      </div>
-    </section>
-
     <!-- závěr -->
     <section class="sc end" id="sEnd">
       <div class="cam">
@@ -118,7 +95,7 @@
           <h2>Už nikdy „co&nbsp;mám napsat?“</h2>
           <div class="end-cta">
             <p>5&nbsp;odpovědí zdarma. Přidáš za minutu, bez registrace.</p>
-            <div class="ctas"><a class="btn btn-b" href="/navod">Přidat do iPhonu</a><a class="tlink" href="/napsat">Mám Android <span aria-hidden="true">→</span></a></div>
+            <div class="ctas"><a class="btn btn-b" href="/navod">Přidat do iPhonu</a><a class="tlink" href="/napsat">Mám Android</a></div>
           </div>
         </div>
         <footer class="foot">
@@ -146,6 +123,25 @@
       </div>
     </div>
     <canvas id="gl" aria-hidden="true"></canvas>
+    <!-- komukoliv: válec se jmény kreslí studio, tady jsou jen tlačítka přes jména a rozhovor -->
+    <section class="sc whom" id="sWhom">
+      <div class="whom-head">
+        <h2>Komukoliv.</h2>
+        <p class="sub">Pět lidí se zeptá na totéž a&nbsp;každý dostane jinou odpověď. Zatoč válcem.</p>
+      </div>
+      <div class="wheel" id="wheel" role="group" aria-label="Komu odepsat">
+        <button type="button" data-r="jasně mami, přijedu na oběd">Máma</button>
+        <button type="button" data-r="Ano, v sobotu můžu. V kolik mám přijít?">Šéf</button>
+        <button type="button" data-r="pro tebe si čas udělám. co máš v plánu?">Kája</button>
+        <button type="button" data-r="jo jasne, v kolik a kde?">Tomáš</button>
+        <button type="button" data-r="v sobotu nemůžu. měj se">Ex</button>
+      </div>
+      <div class="duo" id="duo">
+        <p class="b them">Máš v&nbsp;sobotu čas?</p>
+        <p class="b me" id="duoR" aria-live="polite">jasně mami, přijedu na oběd</p>
+      </div>
+    </section>
+
     <!-- co z telefonu vystoupí směrem k tobě: zprávy při čtení a oznámení s odpovědí -->
     <div class="plane" id="pLift" aria-hidden="true">
       <div class="lift" id="lift">
@@ -156,23 +152,22 @@
     <!-- texty nad scénami: stojí na místě, hýbou se jen věci -->
     <section class="sc hero" id="sHero">
       <div class="hero-copy">
-        <p class="kicker">Pro iPhone · 5&nbsp;odpovědí zdarma</p>
-        <h1>Podrž tlačítko. <span class="w">Odpověď je&nbsp;hotová.</span></h1>
+        <h1>Podrž tlačítko. Odpověď je&nbsp;hotová.</h1>
         <p class="lead">blynkr přečte chat, pozná komu píšeš a&nbsp;napíše odpověď tvým stylem. Ty ji jen vložíš.</p>
         <div class="ctas">
           <a class="btn" href="/navod">Přidat do iPhonu</a>
-          <a class="tlink" href="#jak">Jak to funguje <span aria-hidden="true">→</span></a>
+          <a class="tlink" href="#jak">Jak to funguje</a>
         </div>
+        <p class="free-n">Prvních 5&nbsp;odpovědí je zdarma.</p>
       </div>
       <button class="hold" id="hold" type="button" aria-label="Podrž akční tlačítko a spusť ukázku"><span>Podrž</span><i></i></button>
     </section>
 
     <section class="sc steps" id="sSteps">
-      <div class="cap"><p class="cap-n">01 / 04</p><h2>Podržíš akční tlačítko.</h2><p>Kdekoliv v&nbsp;chatu. Telefon si sám udělá screenshot.</p></div>
-      <div class="cap"><p class="cap-n">02 / 04</p><h2>blynkr přečte celý chat.</h2><p>Pozná, kdo píše, o&nbsp;čem je řeč a&nbsp;jak obvykle odpovídáš ty.</p></div>
-      <div class="cap"><p class="cap-n">03 / 04</p><h2>Napíše odpověď tvým stylem.</h2><p>Přijde ti jako oznámení a&nbsp;už je ve schránce.</p></div>
-      <div class="cap"><p class="cap-n">04 / 04</p><h2>Vložíš a&nbsp;pošleš.</h2><p>Nic nepřepisuješ, nic nekopíruješ. Hotovo.</p></div>
-      <ol class="steps-l" aria-hidden="true"><li>Podržíš</li><li>Přečte</li><li>Napíše</li><li>Vložíš</li></ol>
+      <div class="cap"><h2>Podržíš akční tlačítko.</h2> <p>V&nbsp;jakémkoliv chatu. Telefon si sám udělá screenshot.</p></div>
+      <div class="cap"><h2>blynkr přečte celý chat.</h2> <p>Pozná, kdo píše, o&nbsp;čem je řeč a&nbsp;jak obvykle odpovídáš ty.</p></div>
+      <div class="cap"><h2>Napíše odpověď tvým stylem.</h2> <p>Přijde ti jako oznámení a&nbsp;už je ve schránce.</p></div>
+      <div class="cap"><h2>Vložíš a&nbsp;pošleš.</h2> <p>Nic nepřepisuješ, nic nekopíruješ.</p></div>
     </section>
 
     <section class="sc benz" id="sBenz">
@@ -190,7 +185,7 @@
     <section class="sc work" id="sWork">
       <div class="shade" aria-hidden="true"></div>
       <div class="foot-row">
-        <h2>Kamarádovi <span class="w">i&nbsp;klientovi.</span></h2>
+        <h2>Kamarádovi i&nbsp;klientovi.</h2>
         <div class="drop" id="drop2">
           <div class="pn inc"><i class="av mail"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M3.8 7l8.2 6 8.2-6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></i><span><b>Sarah Collins</b>Could you send the updated proposal by&nbsp;Thursday?</span><em>teď</em></div>
           <div class="pn new"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b>Hi Sarah, of course. You’ll have it by&nbsp;Thursday morning.</span><em>teď</em></div>
