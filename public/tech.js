@@ -203,45 +203,69 @@ hold.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter
 hold.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- scény ----------
-// pásy s ukázkami: zdvojit obsah pro plynulou smyčku
-document.querySelectorAll('.belt').forEach((b) => {
-  [...b.children].forEach((c) => { const k = c.cloneNode(true); k.setAttribute('aria-hidden', 'true'); b.append(k); });
-});
-
-// benzínka: o kolik nové oznámení posune starší dolů
-const stack = $('stack');
-function measureStack() { const n = stack.querySelector('.pn.new'); stack.style.setProperty('--nh', `${n.offsetHeight + 10}px`); }
+// benzínka a zamčená obrazovka: o kolik nové oznámení posune starší dolů
+const stacks = [...document.querySelectorAll('.stack')];
+function measureStack() { stacks.forEach((st) => { const n = st.querySelector('.pn.new'); if (n) st.style.setProperty('--nh', `${n.offsetHeight + 10}px`); }); }
 measureStack();
 addEventListener('resize', measureStack);
 
-// e-mail: blynkr ho přečte (popisky), odpověď přijde jako oznámení, vloží se a odešle
-const REPLY = 'Hi Sarah, of course. I’ll send the updated proposal by Thursday morning. A call works for me on Wednesday after 2 pm, does that suit you? Best,';
-let mailRun = 0;
-async function runMail() {
-  const my = ++mailRun, live = () => my === mailRun;
-  const step = (ms) => sleep(calm ? 0 : ms).then(live);
-  const rtext = $('rtext'), pn = $('mailPn'), pnB = $('mailPnB'), sent = $('sent'), sendb = $('sendb'), pasteM = $('pasteM');
-  const anns = document.querySelectorAll('.ann');
-  rtext.textContent = ''; rtext.classList.remove('pasted'); sent.classList.remove('on'); sendb.classList.remove('off', 'press');
-  pn.classList.remove('show'); pasteM.classList.remove('show', 'tap'); anns.forEach((a) => a.classList.remove('on'));
-  pnB.textContent = REPLY;
-  if (!(await step(650))) return;
-  for (const a of anns) { a.classList.add('on'); if (!(await step(240))) return; }
-  if (!(await step(420))) return;
-  pn.classList.add('show');
-  if (!(await step(2000))) return;
-  pn.classList.remove('show');
-  if (!(await step(380))) return;
-  pasteM.classList.add('show');
-  if (!(await step(560))) return;
-  pasteM.classList.add('tap');
-  if (!(await step(110))) return;
-  pasteM.classList.remove('show', 'tap');
-  rtext.textContent = REPLY; rtext.classList.add('pasted');
-  if (!(await step(1300))) return;
-  sendb.classList.add('press');
-  if (!(await step(150))) return;
-  sendb.classList.add('off'); sent.classList.add('on');
+// ---------- komukoliv: v seznamu zpráv se jednomu po druhém odepíše, každému jinak ----------
+const rows = [...document.querySelectorAll('#msgs li')];
+rows.forEach((li) => { li.dataset.q = li.querySelector('.pv span').textContent; });
+let inboxRun = 0;
+function resetInbox() {
+  inboxRun++;
+  rows.forEach((li) => {
+    li.classList.remove('done');
+    const sp = li.querySelector('.pv span');
+    sp.getAnimations().forEach((a) => a.cancel());
+    sp.textContent = li.dataset.q;
+    li.querySelector('.nm span').textContent = li.dataset.t || li.querySelector('.nm span').textContent;
+  });
+}
+async function runInbox() {
+  const my = ++inboxRun, live = () => my === inboxRun;
+  await sleep(calm ? 0 : 900);
+  for (const li of rows) {
+    if (!live()) return;
+    const sp = li.querySelector('.pv span'), time = li.querySelector('.nm span');
+    li.dataset.t ??= time.textContent;
+    li.classList.add('done');
+    const answer = () => { sp.replaceChildren(Object.assign(document.createElement('i'), { textContent: 'Ty: ' }), li.dataset.r); time.textContent = 'teď'; };
+    if (calm) answer();
+    else {
+      const out = sp.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-100%)', opacity: 0 }], { duration: 160, easing: OUT, fill: 'forwards' });
+      await out.finished.catch(() => {});
+      if (!live()) return;
+      answer();
+      out.cancel();
+      sp.animate([{ transform: 'translateY(100%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 580, easing: SPRING });
+    }
+    await sleep(calm ? 0 : 620);
+  }
+}
+
+// ---------- zní jako ty: hádanka, kterou zprávu napsal blynkr ----------
+const guessS = document.querySelector('.guess');
+const hint = $('guessHint');
+const HINT = hint.textContent;
+let guessTimer = 0;
+function reveal(picked) {
+  if (guessS.classList.contains('done')) return;
+  clearTimeout(guessTimer);
+  guessS.classList.add('done');
+  if (!picked) hint.textContent = 'Napsal ji blynkr. A zní úplně stejně jako ostatní.';
+  else if (picked.classList.contains('ai')) hint.textContent = 'Trefa. Napsal ji blynkr, a přitom zní úplně stejně jako ostatní.';
+  else { picked.classList.add('picked'); hint.textContent = 'Tuhle napsal člověk. blynkr napsal tu zakroužkovanou.'; }
+}
+document.querySelectorAll('.g.me').forEach((b) => b.addEventListener('click', () => reveal(b)));
+// kdo neklepne, tomu se odpověď ukáže sama
+function armGuess() { clearTimeout(guessTimer); guessTimer = setTimeout(() => reveal(null), calm ? 0 : 7000); }
+function resetGuess() {
+  clearTimeout(guessTimer);
+  guessS.classList.remove('done');
+  document.querySelectorAll('.g.me.picked').forEach((b) => b.classList.remove('picked'));
+  hint.textContent = HINT;
 }
 
 // ukazatel scén, menu a aktivace scén
@@ -274,12 +298,14 @@ const so = new IntersectionObserver((es) => es.forEach((en) => {
   if (en.intersectionRatio >= need) {
     if (!sc.classList.contains('act') && !(introBusy && sc.classList.contains('hero'))) {
       sc.classList.add('act');
-      if (sc.classList.contains('biz')) runMail();
+      if (sc.classList.contains('inbox')) runInbox();
+      if (sc.classList.contains('guess')) armGuess();
     }
     setCurrent(sc);
   } else if (!en.isIntersecting) {
     sc.classList.remove('act'); // při dalším příjezdu se pohyb přehraje znovu
-    if (sc.classList.contains('biz')) mailRun++;
+    if (sc.classList.contains('inbox')) resetInbox();
+    if (sc.classList.contains('guess')) resetGuess();
   }
 }), { threshold: [0, 0.01, 0.45] });
 scenes.forEach((sc) => so.observe(sc));
@@ -433,73 +459,6 @@ function drive() {
 addEventListener('scroll', () => { if (!tick2) { tick2 = true; requestAnimationFrame(drive); } }, { passive: true });
 addEventListener('resize', drive);
 drive();
-
-// ---------- hra: stejná zpráva, jiný člověk ----------
-const TONES = [
-  ['Kamarád', 'jo jasne, v kolik a kde?'],
-  ['Rande', 'pro tebe si čas udělám. co máš v plánu?'],
-  ['Šéf', 'Ano, v sobotu můžu. Pošli mi prosím, v kolik.'],
-  ['Máma', 'jasně mami, přijedu na oběd'],
-  ['Ex', 'v sobotu nemůžu. měj se'],
-];
-const tone = document.querySelector('.tone');
-const tabs = document.querySelector('.t-tabs');
-const tPill = tabs.querySelector('.t-pill');
-const tBtns = [...tabs.querySelectorAll('button')];
-const tWho = $('tWho'), tReply = $('tReply'), tDots = document.querySelector('.t-dots');
-let tK = 0, tRun = 0, tAuto = 0, tUser = false;
-
-// černý jezdec přepínače dojede pod vybrané tlačítko
-function placePill(k, instant) {
-  const b = tBtns[k];
-  if (instant) tPill.style.transition = 'none';
-  tPill.style.width = `${b.offsetWidth}px`;
-  tPill.style.height = `${b.offsetHeight}px`;
-  tPill.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`;
-  if (instant) { void tPill.offsetWidth; tPill.style.transition = ''; }
-}
-placePill(0, true);
-addEventListener('resize', () => placePill(tK, true));
-
-// jméno se přetočí: staré odjede nahoru, nové přijede zdola
-async function roll(el, text) {
-  if (calm) { el.textContent = text; return; }
-  el.getAnimations().forEach((a) => a.cancel());
-  const out = el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-75%)', opacity: 0 }], { duration: 150, easing: OUT, fill: 'forwards' });
-  await out.finished.catch(() => {});
-  el.textContent = text;
-  out.cancel();
-  el.animate([{ transform: 'translateY(75%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 580, easing: SPRING });
-}
-
-async function setTone(k) {
-  if (k === tK) return;
-  tK = k;
-  const my = ++tRun, live = () => my === tRun;
-  tBtns.forEach((b, j) => { b.classList.toggle('on', j === k); b.setAttribute('aria-pressed', String(j === k)); });
-  placePill(k);
-  roll(tWho, TONES[k][0]);
-  if (calm) { tReply.textContent = TONES[k][1]; return; }
-  // stará bublina zmizí, blynkr „píše…“ jako v iMessage, nová bublina vyskočí
-  tReply.getAnimations().forEach((a) => a.cancel());
-  const gone = tReply.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(0.85)', opacity: 0 }], { duration: 160, easing: OUT, fill: 'forwards' });
-  await gone.finished.catch(() => {});
-  if (!live()) return;
-  tDots.classList.add('on');
-  await sleep(720);
-  if (!live()) return;
-  tDots.classList.remove('on');
-  tReply.textContent = TONES[k][1];
-  gone.cancel();
-  tReply.animate([{ transform: 'scale(0.55)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 730, easing: POP });
-}
-tBtns.forEach((b) => b.addEventListener('click', () => { tUser = true; clearInterval(tAuto); setTone(Number(b.dataset.k)); }));
-new IntersectionObserver((es) => {
-  const on = es[0].intersectionRatio >= 0.45;
-  clearInterval(tAuto);
-  if (on) placePill(tK, true);
-  if (on && !tUser && !calm) tAuto = setInterval(() => setTone((tK + 1) % TONES.length), 3800);
-}, { threshold: [0, 0.45] }).observe(tone);
 
 // ---------- náklon podle rychlosti scrollu (jen obří slova a pásy, nejvýš 4°) ----------
 let lastY = scrollY, lastT = performance.now(), lastScroll = 0, skew = 0, skewRaf = 0;

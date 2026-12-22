@@ -1020,3 +1020,105 @@ h1 .scribble.under { --sd: 0.85s; }
 .screen .st, .screen .who { background: #161618; }
 /* na mobilu je scéna přitisknutá dolů: místo pro posunutá oznámení se nechá pod nimi */
 @media (max-width: 900px) { .stack { margin-bottom: var(--nh); } }
+
+/* =====================================================================
+   NOVÉ SCÉNY VE STEJNÉM JAZYCE JAKO ÚVOD, BENZÍNKA A VĚJÍŘ:
+   skutečná fotka nebo skutečné rozhraní iPhonu a jedna myšlenka na scénu
+   ===================================================================== */
+
+/* ---------- práce: zamčená obrazovka iPhonu přes celou plochu ---------- */
+.lock { justify-content: flex-end; }
+.lock .bg { object-position: 50% 50%; }
+.lock-shade { background: linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.08) 34%, rgba(0, 0, 0, 0.22) 58%, rgba(0, 0, 0, 0.86) 100%); }
+.lock-in { position: absolute; z-index: 2; left: 0; right: 0; top: 11vh; color: #fff; text-align: center; pointer-events: none; }
+.lock-date { font-size: clamp(16px, 1.4vw, 21px); font-weight: 600; letter-spacing: 0.01em; opacity: 0; transform: translateY(10px); }
+.lock-time { font-size: clamp(110px, 13vw, 210px); font-weight: 600; letter-spacing: -0.035em; line-height: 0.95; font-variant-numeric: tabular-nums; opacity: 0; transform: translateY(16px) scale(0.98); }
+.lock.act .lock-date, .lock.act .lock-time { opacity: 1; transform: none; transition: opacity 0.5s 0.5s, transform 0.9s var(--spring) 0.5s; }
+.lock.act .lock-time { transition-delay: 0.58s; }
+.lock-row { position: relative; z-index: 2; display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 40px; align-items: end; }
+.lock-copy h2 { margin-top: 18px; font-size: clamp(44px, 5.4vw, 84px); }
+.lock h2 .dim { color: var(--blink); }
+.lock .sub { color: rgba(255, 255, 255, 0.72); }
+.lock-stack { max-width: 400px; }
+.pn .av.mail { display: grid; place-items: center; border-radius: 9px; background: linear-gradient(#3AA3FF, #0A63E8); }
+
+/* ---------- zní jako ty: hádanka, kterou zprávu napsal blynkr ---------- */
+.guess-in { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+.guess-copy h2 { font-size: clamp(52px, 6.8vw, 124px); letter-spacing: -0.055em; line-height: 0.9; }
+.guess-copy h2 .dim { margin-top: 0.35em; font-size: 0.42em; letter-spacing: -0.035em; line-height: 1.05; }
+.guess-copy .sub { margin-top: 26px; min-height: 3em; }
+.guess-thr { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 520px; justify-self: end; }
+.g { max-width: 82%; padding: 12px 18px; border-radius: 22px; font-size: clamp(17px, 1.45vw, 21px); line-height: 1.25; text-align: left; }
+.g.them { align-self: flex-start; background: #fff; color: #000; border-bottom-left-radius: 8px; }
+.g.me { position: relative; align-self: flex-end; background: #000; color: #fff; border-bottom-right-radius: 8px; cursor: pointer; transition: scale 0.2s var(--ease), opacity 0.35s; }
+.g.me:hover { scale: 1.03; }
+.g.me:active { scale: 0.97; }
+.guess.done .g.me { cursor: default; scale: 1; }
+.guess.done .g.me:not(.ai) { opacity: 0.4; }
+.guess .scribble { color: #fff; }
+.guess .scribble.circ { left: -10%; top: -26%; width: 120%; height: 152%; }
+.guess .g.ai .scribble path { stroke-dashoffset: 1; }
+.guess.done .g.ai .scribble path { stroke-dashoffset: 0; transition: stroke-dashoffset 0.7s cubic-bezier(0.55, 0.1, 0.3, 1) 0.1s; }
+.g.ai::before { content: 'napsal blynkr'; position: absolute; right: 6px; bottom: calc(100% + 14px); color: #000; font-size: 14px; font-weight: 600; white-space: nowrap; opacity: 0; translate: 0 6px; }
+.guess.done .g.ai::before { opacity: 1; translate: 0 0; transition: opacity 0.3s 0.7s, translate 0.58s var(--spring) 0.7s; }
+.g.me.picked:not(.ai)::before { content: 'tvoje'; position: absolute; right: 6px; bottom: calc(100% + 6px); color: #000; font-size: 13px; font-weight: 600; }
+
+/* ---------- komukoliv: seznam zpráv, každému se odepíše jinak ---------- */
+.inbox { background: url(img/grain.png) 0 0 / 160px 160px, #000; color: #fff; }
+.inbox-in { display: grid; grid-template-columns: 1fr minmax(0, 440px); gap: 64px; align-items: center; }
+.inbox-copy h2 { margin-top: 16px; font-size: clamp(44px, 5.4vw, 92px); letter-spacing: -0.05em; line-height: 0.92; }
+.inbox h2 .dim { color: var(--blink); }
+.inbox .sub { color: rgba(255, 255, 255, 0.6); }
+.msgs { padding: 22px 0 10px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 30px; background: #0B0B0D; box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.9); }
+.msgs-h { padding: 0 22px 10px; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
+.msgs ul { list-style: none; }
+.msgs li { position: relative; display: grid; grid-template-columns: 10px 50px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 22px 12px 12px; }
+.msgs li + li::before { content: ''; position: absolute; left: 84px; right: 0; top: 0; height: 1px; background: rgba(255, 255, 255, 0.08); }
+.msgs .dot { order: -1; width: 10px; height: 10px; border-radius: 50%; background: #0A84FF; transition: opacity 0.25s, scale 0.3s var(--glide); }
+.msgs .av { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(#8B919C, #5D636D); font-size: 19px; font-style: normal; font-weight: 600; }
+.nm { display: flex; justify-content: space-between; gap: 10px; font-size: 16px; }
+.nm span { flex: none; color: rgba(255, 255, 255, 0.45); font-size: 14px; font-variant-numeric: tabular-nums; }
+.pv { margin-top: 2px; overflow: hidden; color: rgba(255, 255, 255, 0.55); font-size: 15px; line-height: 1.35; }
+.pv span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.msgs li.done .dot { opacity: 0; scale: 0.3; }
+.msgs li.done .pv { color: rgba(255, 255, 255, 0.82); }
+.pv i { color: var(--blink); font-style: normal; }
+
+/* ---------- závěr: fotka v přirozených barvách místo modrého filtru ---------- */
+.end .tint { background: none; mix-blend-mode: normal; opacity: 1; }
+.end .tint::after { background: linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.15) 30%, rgba(0, 0, 0, 0.35) 60%, rgba(0, 0, 0, 0.9)); }
+.end .bg { filter: brightness(0.8) contrast(1.05); }
+
+@media (max-width: 900px) {
+  .lock-in { top: 12vh; }
+  .lock-time { font-size: 27vw; }
+  .lock-row { grid-template-columns: 1fr; gap: 22px; }
+  .lock-stack { justify-self: stretch; max-width: none; }
+  .guess-in, .inbox-in { grid-template-columns: 1fr; gap: 28px; }
+  .guess-copy h2 { font-size: 15vw; }
+  .guess-thr { justify-self: stretch; }
+  .g { font-size: 17px; }
+  .msgs-h { font-size: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lock-date, .lock-time { opacity: 1 !important; transform: none !important; }
+}
+/* zamčená obrazovka: místo pro posunuté oznámení se nechá pod nimi, ať nepřetečou dolů */
+.lock-stack { margin-bottom: var(--nh); }
+/* seznam zpráv větší, ať je to předmět scény, ne kartička */
+@media (min-width: 901px) {
+  .inbox-in { grid-template-columns: 1fr minmax(0, 540px); }
+  .msgs { padding-top: 28px; border-radius: 36px; }
+  .msgs-h { padding: 0 26px 14px; font-size: 38px; }
+  .msgs li { grid-template-columns: 10px 58px minmax(0, 1fr); gap: 14px; padding: 15px 26px 15px 14px; }
+  .msgs li + li::before { left: 100px; }
+  .msgs .av { width: 58px; height: 58px; font-size: 22px; }
+  .nm { font-size: 18px; }
+  .nm span { font-size: 15px; }
+  .pv { font-size: 17px; }
+}
+/* kolečko kolem odpovědi blynkr: do odhalení úplně skryté (jinak z něj kouká kousek čáry) */
+.guess .g.ai .scribble { opacity: 0; }
+.guess.done .g.ai .scribble { opacity: 1; }
+/* „tvoje“ vedle vybrané zprávy, ne nad ní (nad ní by se tlouklo se zprávou výš) */
+.g.me.picked:not(.ai)::before { right: calc(100% + 10px); bottom: auto; top: 50%; transform: translateY(-50%); }
