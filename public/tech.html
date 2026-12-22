@@ -8,16 +8,10 @@
 <meta name="theme-color" content="#00C2F5">
 <meta name="robots" content="noindex">
 <link rel="icon" href="icons/favicon.png">
-<link rel="preload" as="image" href="img/foto/f2.webp">
 <link rel="stylesheet" href="tech.css">
 <script src="tech.js" type="module"></script>
 </head>
 <body>
-
-<div class="intro" id="intro" aria-hidden="true">
-  <i class="lid t"></i><i class="lid b"></i><i class="seam"></i>
-  <p class="intro-logo"><img src="img/logo.webp" width="320" height="320" alt=""><span>blynkr</span></p>
-</div>
 
 <header class="nav" id="nav">
   <a class="brand" href="#top"><img src="img/logo.webp" width="320" height="320" alt="">blynkr</a>
@@ -25,175 +19,198 @@
   <a class="btn btn-sm" href="/navod">Přidat do iPhonu</a>
 </header>
 
-<p class="pager" id="pager" aria-hidden="true"><span class="pg-n"><span id="pgN">01</span></span><i></i><span id="pgT">08</span></p>
+<!-- po průletu telefonem se z menu stane Dynamic Island celé stránky -->
+<div class="isl" id="isl">
+  <a class="isl-logo" href="#top" aria-label="Na začátek"><img src="img/logo.webp" width="320" height="320" alt=""></a>
+  <p class="isl-t" id="islT" aria-hidden="true"><span></span></p>
+  <a class="isl-go" href="/navod">Přidat<span> do iPhonu</span></a>
+  <i class="spin" aria-hidden="true"></i><i class="ok" aria-hidden="true"></i>
+</div>
 
-<main>
-  <!-- 1. úvod -->
-  <section class="scene hero" id="top">
-   <div class="pin">
-    <div class="hero-in">
+<main id="film">
+  <div class="set" id="set">
+    <div class="sky" id="sky" aria-hidden="true"></div>
+
+    <!-- obří slova za telefonem -->
+    <div class="giant" id="giant" aria-hidden="true"><b>Podrž.</b><b>Čte.</b><b>Píše.</b><b>Hotovo.</b></div>
+
+    <!-- kdekoliv: nadpis leží pod fotkou z benzínky a odkryje se, až se fotka zmenší na kartu -->
+    <section class="sc fan" id="sFan">
+      <p class="gw" id="fanW" aria-hidden="true">Praha · Dubaj · benzínka · rande</p>
+      <div class="fan-head">
+        <h2>Kdekoliv jsi.</h2>
+        <p class="sub">Ve městě, na cestě, na dovolené. blynkr odepíše za&nbsp;tebe a&nbsp;zní přitom jako ty.</p>
+      </div>
+    </section>
+
+    <!-- zní jako ty: celá stránka je chat -->
+    <section class="sc talk" id="sTalk">
+      <div class="talk-in">
+        <div class="talk-head">
+          <h2>Zní jako ty.</h2>
+          <p class="sub" id="guessHint" aria-live="polite">Jednu z&nbsp;těch modrých napsal blynkr. Klepni&nbsp;na&nbsp;ni.</p>
+        </div>
+        <div class="bubs" role="group" aria-label="Hádej, kterou zprávu napsal blynkr">
+          <p class="b them">kdy dorazis?</p>
+          <button class="b me" type="button">uz jsem na ceste xd</button>
+          <button class="b me" type="button">dneska fakt nestiham</button>
+          <p class="b them">a co sobota?</p>
+          <button class="b me ai" id="aiB" type="button">jo klidne, po druhy?<i class="tap" aria-hidden="true"><img src="img/logo.webp" width="320" height="320" alt=""></i></button>
+          <button class="b me" type="button">jasny, napisu ti</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- karty vějíře; dvě z nich jsou zároveň celé scény -->
+    <figure class="card" id="c0"><img src="img/foto/f4.webp" fetchpriority="low" width="900" height="1200" alt="Noční Praha z auta" decoding="async">
+      <figcaption class="pn"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b>už parkuju, vidím tě</span></figcaption></figure>
+    <figure class="card" id="c1"><img src="img/foto/f1.webp" fetchpriority="low" width="900" height="1200" alt="Člověk v autě" decoding="async">
+      <figcaption class="pn"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b>dneska nestíhám, ale zítra tě v&nbsp;7 vyzvednu</span></figcaption></figure>
+    <div class="win" id="wBenz"><div class="cam">
+      <img class="ph" sizes="(max-width: 900px) 150vw, 100vw" srcset="img/foto/benzinka-m.webp 900w, img/foto/benzinka.webp 1680w" src="img/foto/benzinka.webp" fetchpriority="low" width="1680" height="2240" alt="Dvě auta v noci na benzínce">
+      <b class="word" id="benzW" aria-hidden="true">Kde <br>jsi?</b>
+      <img class="ph" sizes="(max-width: 900px) 150vw, 100vw" srcset="img/foto/benzinka-p-m.webp 900w, img/foto/benzinka-p.webp 1680w" src="img/foto/benzinka-p.webp" fetchpriority="low" width="1680" height="2240" alt="">
+      <img class="ph lights" src="img/foto/benzinka-s.webp" fetchpriority="low" width="900" height="1200" alt="" decoding="async">
+    </div></div>
+    <figure class="card" id="c3"><img src="img/foto/f3.webp" fetchpriority="low" width="900" height="1200" alt="Člověk u auta v Dubaji" decoding="async">
+      <figcaption class="pn"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b>tady je 34 stupňů, vracím se v&nbsp;neděli</span></figcaption></figure>
+    <div class="win" id="wPrace"><div class="cam">
+      <img class="ph" sizes="(max-width: 900px) 130vw, 100vw" srcset="img/foto/prace-m.webp 900w, img/foto/prace.webp 1500w" src="img/foto/prace.webp" fetchpriority="low" width="1500" height="2667" alt="Auta před moderní budovou" decoding="async">
+      <div class="lockc" id="lockC" aria-hidden="true"><p id="today">úterý 22. prosince</p><b>10:24</b></div>
+      <img class="ph" sizes="(max-width: 900px) 130vw, 100vw" srcset="img/foto/prace-p-m.webp 900w, img/foto/prace-p.webp 1500w" src="img/foto/prace-p.webp" fetchpriority="low" width="1500" height="2667" alt="" decoding="async">
+      <img class="ph lights" src="img/foto/prace-s.webp" fetchpriority="low" width="900" height="1600" alt="" decoding="async">
+    </div></div>
+
+    <!-- komukoliv: kolečko se jmény jako v iOS -->
+    <section class="sc whom" id="sWhom">
+      <div class="sky" aria-hidden="true"></div>
+      <div class="whom-in">
+        <div class="whom-head">
+          <h2>Komukoliv. <span class="w">Každému jinak.</span></h2>
+          <p class="sub">Pět lidí se zeptá na totéž. Zatoč kolečkem a&nbsp;uvidíš, co komu odepíše.</p>
+        </div>
+        <div class="wheel" id="wheel" role="group" aria-label="Komu odepsat">
+          <i class="band" aria-hidden="true"></i>
+          <button type="button" data-r="jasně mami, přijedu na oběd">Máma</button>
+          <button type="button" data-r="Ano, v sobotu můžu. Pošli mi prosím, v kolik.">Petr z&nbsp;práce</button>
+          <button type="button" data-r="pro tebe si čas udělám. co máš v plánu?">Kája</button>
+          <button type="button" data-r="jo jasne, v kolik a kde?">Tomáš</button>
+          <button type="button" data-r="v sobotu nemůžu. měj se">Nikola, ex</button>
+        </div>
+        <div class="duo">
+          <p class="b them">Máš v sobotu čas?</p>
+          <p class="b me" id="duoR" aria-live="polite">jasně mami, přijedu na oběd</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- závěr -->
+    <section class="sc end" id="sEnd">
+      <div class="cam">
+        <img class="ph" sizes="(max-width: 900px) 130vw, 100vw" srcset="img/foto/konec-m.webp 900w, img/foto/konec.webp 1500w" src="img/foto/konec.webp" fetchpriority="low" width="1500" height="2667" alt="Člověk mezi auty si upravuje brýle" decoding="async">
+        <b class="word" id="endW" aria-hidden="true">Hotovo.</b>
+        <img class="ph" sizes="(max-width: 900px) 130vw, 100vw" srcset="img/foto/konec-p-m.webp 900w, img/foto/konec-p.webp 1500w" src="img/foto/konec-p.webp" fetchpriority="low" width="1500" height="2667" alt="" decoding="async">
+        <img class="ph lights" src="img/foto/konec-s.webp" fetchpriority="low" width="900" height="1600" alt="" decoding="async">
+      </div>
+      <div class="shade" aria-hidden="true"></div>
+      <div class="end-in">
+        <div class="end-row">
+          <h2>Už nikdy „co&nbsp;mám napsat?“</h2>
+          <div class="end-cta">
+            <p>5&nbsp;odpovědí zdarma. Přidáš za minutu, bez registrace.</p>
+            <div class="ctas"><a class="btn btn-b" href="/navod">Přidat do iPhonu</a><a class="tlink" href="/napsat">Mám Android <span aria-hidden="true">→</span></a></div>
+          </div>
+        </div>
+        <footer class="foot">
+          <a class="brand" href="#top"><img src="img/logo.webp" width="320" height="320" alt="">blynkr</a>
+          <nav aria-label="Patička"><a href="/navod">Návod</a><a href="/napsat">Nahrát screenshot</a><a href="/nastaveni">Nastavení</a></nav>
+        </footer>
+      </div>
+    </section>
+
+    <!-- telefon: displej je živé HTML, tělo se sklem a odlesky kreslí WebGL nad ním -->
+    <div class="plane" id="pScreen" aria-hidden="true">
+      <img class="frame" id="frame" src="img/iphone.webp" width="888" height="1800" alt="" loading="lazy">
+      <div class="screen" id="screen">
+        <div class="app" id="app">
+          <div class="who"><i class="back"></i><i class="wa" id="whoI">S</i><span id="whoN">Saša</span></div>
+          <div class="thr" id="thr"></div>
+          <div class="bar"><i class="plus"></i><p class="field" id="field"><span class="ph-t">iMessage</span></p><i class="send" id="send"></i></div>
+          <p class="paste" id="paste">Vložit</p>
+        </div>
+        <div class="island" id="island"><img src="img/logo.webp" width="320" height="320" alt=""><i class="spin"></i><i class="ok"></i></div>
+        <div class="st"><span>21:14</span><svg viewBox="0 0 78 14" width="78" height="14"><g class="sig" fill="#fff"><rect y="8" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="7" rx="1"/><rect x="10" y="3.5" width="3" height="9.5" rx="1"/><rect x="15" y="1" width="3" height="12" rx="1"/></g><g fill="#fff"><path d="M33 3.1c2.3 0 4.4.9 6 2.4l1.3-1.4A10.6 10.6 0 0 0 33 1.2c-2.8 0-5.4 1.1-7.3 2.9L27 5.5a8.7 8.7 0 0 1 6-2.4Zm0 4.3c1.2 0 2.3.5 3.1 1.2l1.3-1.4a6.5 6.5 0 0 0-8.8 0l1.3 1.4c.8-.7 1.9-1.2 3.1-1.2Zm0 5.6 2-2.1a2.9 2.9 0 0 0-4 0l2 2.1Z"/><rect x="50.2" y="2.7" width="17.6" height="8.6" rx="2.2"/><path d="M73 5v4c.9-.3 1.5-1.1 1.5-2S73.9 5.3 73 5Z" opacity=".5"/></g><rect x="48.5" y="1" width="23" height="12" rx="3.8" fill="none" stroke="#fff" stroke-opacity=".4"/></svg></div>
+        <svg class="squish" id="squish" viewBox="0 0 12 170" width="12" height="170"><path d="M0 0C0 34 11 40 11 85S0 136 0 170Z"/></svg>
+        <i class="homebar"></i>
+        <div class="flash" id="flash"></div>
+      </div>
+    </div>
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <!-- co z telefonu vystoupí směrem k tobě: zprávy při čtení a oznámení s odpovědí -->
+    <div class="plane" id="pLift" aria-hidden="true">
+      <div class="lift" id="lift">
+        <div class="ntf" id="ntf"><img src="img/logo.webp" width="320" height="320" alt=""><p><b>blynkr · Zkopírováno</b><span id="ntfB"></span></p></div>
+      </div>
+    </div>
+
+    <!-- texty nad scénami: stojí na místě, hýbou se jen věci -->
+    <section class="sc hero" id="sHero">
       <div class="hero-copy">
-        <p class="kicker" data-a>Pro iPhone · 5&nbsp;odpovědí zdarma</p>
-        <h1><span><span class="mark">Podrž<svg class="scribble circ" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M 30 18 C 70 2, 160 4, 188 28 C 204 46, 170 72, 100 75 C 40 78, 6 62, 10 40 C 13 24, 45 12, 95 10 C 120 9, 150 12, 168 18"/></svg></span> tlačítko.</span><span class="dim">Odpověď je <span class="mark">hotová.<svg class="scribble under" viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M 4 16 C 60 9, 150 7, 296 11 M 26 25 C 100 19, 190 18, 272 21"/></svg></span></span></h1>
-        <p class="lead" data-a>blynkr přečte chat, pozná komu píšeš a&nbsp;napíše odpověď tvým stylem. Ty ji jen vložíš.</p>
-        <div class="ctas" data-a>
+        <p class="kicker">Pro iPhone · 5&nbsp;odpovědí zdarma</p>
+        <h1>Podrž tlačítko. <span class="w">Odpověď je&nbsp;hotová.</span></h1>
+        <p class="lead">blynkr přečte chat, pozná komu píšeš a&nbsp;napíše odpověď tvým stylem. Ty ji jen vložíš.</p>
+        <div class="ctas">
           <a class="btn" href="/navod">Přidat do iPhonu</a>
           <a class="tlink" href="#jak">Jak to funguje <span aria-hidden="true">→</span></a>
         </div>
       </div>
+      <button class="hold" id="hold" type="button" aria-label="Podrž akční tlačítko a spusť ukázku"><span>Podrž</span><i></i></button>
+    </section>
 
-      <div class="stage" data-a="phone">
-        <div class="phone" id="phone">
-          <i class="abtn" aria-hidden="true"></i>
-          <p class="callout" aria-hidden="true"><span>Akční tlačítko</span><i></i></p>
-          <div class="screen" id="screen">
-            <p class="st"><span>21:14</span><i></i><i class="bat"></i></p>
-            <div class="island" id="island" aria-hidden="true"><img src="img/logo.webp" width="320" height="320" alt=""><i class="spin"></i><i class="ok"></i></div>
-            <p class="who"><i id="whoI">S</i><span id="whoN">Saša</span></p>
-            <div class="thr" id="thr"></div>
-            <div class="bar"><p class="field" id="field"><span class="ph">iMessage</span></p><i class="send" id="send"></i></div>
-            <p class="paste" id="paste">Vložit</p>
-            <div class="ntf" id="ntf">
-              <img src="img/logo.webp" width="320" height="320" alt="">
-              <div><b id="ntfT">blynkr</b><span id="ntfB">Čtu chat…</span></div>
-            </div>
-            <div class="flash" id="flash" aria-hidden="true"></div>
-          </div>
-        </div>
-        <button class="hold" id="hold" type="button" aria-label="Podrž a vyzkoušej">
-          <i class="fill" id="prog"></i><span>Podrž pro ukázku</span>
-        </button>
-      </div>
-    </div>
+    <section class="sc steps" id="sSteps">
+      <div class="cap"><p class="cap-n">01 / 04</p><h2>Podržíš akční tlačítko.</h2><p>Kdekoliv v&nbsp;chatu. Telefon si sám udělá screenshot.</p></div>
+      <div class="cap"><p class="cap-n">02 / 04</p><h2>blynkr přečte celý chat.</h2><p>Pozná, kdo píše, o&nbsp;čem je řeč a&nbsp;jak obvykle odpovídáš ty.</p></div>
+      <div class="cap"><p class="cap-n">03 / 04</p><h2>Napíše odpověď tvým stylem.</h2><p>Přijde ti jako oznámení a&nbsp;už je ve schránce.</p></div>
+      <div class="cap"><p class="cap-n">04 / 04</p><h2>Vložíš a&nbsp;pošleš.</h2><p>Nic nepřepisuješ, nic nekopíruješ. Hotovo.</p></div>
+      <ol class="steps-l" aria-hidden="true"><li>Podržíš</li><li>Přečte</li><li>Napíše</li><li>Vložíš</li></ol>
+    </section>
 
-    <!-- obří slova za telefonem, posouvá je scroll -->
-    <div class="giant" aria-hidden="true"><b data-s="1">Podrž.</b><b data-s="2">Čte.</b><b data-s="3">Píše.</b><b data-s="4">Hotovo.</b></div>
-
-    <!-- sekvence: scroll provede telefonem krok za krokem -->
-    <div class="seq" aria-live="polite">
-      <div class="cap" data-s="1"><p class="cap-n">01 / 04</p><h2>Podržíš akční tlačítko.</h2><p>Kdekoliv v&nbsp;chatu. Telefon si sám udělá screenshot.</p></div>
-      <div class="cap" data-s="2"><p class="cap-n">02 / 04</p><h2>blynkr přečte celý chat.</h2><p>Pozná, kdo píše, o&nbsp;čem je řeč a&nbsp;jak obvykle odpovídáš ty.</p></div>
-      <div class="cap" data-s="3"><p class="cap-n">03 / 04</p><h2>Napíše odpověď tvým stylem.</h2><p>Přijde ti jako oznámení a&nbsp;už je ve schránce.</p></div>
-      <div class="cap" data-s="4"><p class="cap-n">04 / 04</p><h2>Vložíš a&nbsp;pošleš.</h2><p>Nic nepřepisuješ, nic nekopíruješ. Hotovo.</p></div>
-    </div>
-    <ol class="seq-list" aria-hidden="true">
-      <li data-s="1">Podržíš</li><li data-s="2">Přečte</li><li data-s="3">Napíše</li><li data-s="4">Vložíš</li>
-    </ol>
-   </div>
-   <i class="snap-pt" data-s="1" id="jak"></i><i class="snap-pt" data-s="2"></i><i class="snap-pt" data-s="3"></i><i class="snap-pt" data-s="4"></i>
-  </section>
-
-  <!-- 2. fotka přes celou plochu: příběh v oznámeních -->
-  <section class="scene photo" data-theme="dark" id="v-realu">
-    <img class="bg" src="img/foto/f2.webp" width="900" height="1200" alt="Dvě auta v noci na benzínce">
-    <div class="shade" aria-hidden="true"></div>
-    <p class="gw gw-photo" aria-hidden="true">Kde jsi?</p>
-    <div class="wrap photo-in">
-      <div class="photo-copy">
-        <p class="kick" data-a>02:14 · benzínka</p>
-        <h2>Píše ti, kde jsi. Ty máš ruce plné.</h2>
-        <p class="sub" data-a>Podržíš tlačítko. Odpověď je ve schránce dřív, než zaplatíš.</p>
-      </div>
-      <div class="stack" id="stack">
-        <div class="pn new"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b>jsem na benzínce, za 20 minut jsem u&nbsp;vás</span><em>teď</em></div>
+    <section class="sc benz" id="sBenz">
+      <div class="shade" aria-hidden="true"></div>
+      <div class="drop stack" id="drop1">
         <div class="pn inc"><i class="av">T</i><span><b>Tomáš</b>kde jsi? čekáme na tebe</span><em>teď</em></div>
-        <div class="pn sent"><span>Doručeno</span><i></i></div>
+        <div class="pn new"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b>jsem na benzínce, za 20 minut jsem u&nbsp;vás</span><em>teď</em></div>
       </div>
-    </div>
-  </section>
+      <div class="foot-row">
+        <h2>Ptají se, kde&nbsp;jsi. Ty&nbsp;máš plné ruce.</h2>
+        <p class="sub">Podržíš tlačítko. Odpověď je ve schránce dřív, než zaplatíš.</p>
+      </div>
+    </section>
 
-  <!-- 4. vějíř fotek -->
-  <section class="scene deck-s" id="kdekoliv" data-nav="kdekoliv">
-    <p class="gw gw-deck" aria-hidden="true">Praha · Dubaj · benzínka · rande</p>
-    <div class="wrap deck-head">
-      <h2>Kdekoliv jsi.</h2>
-      <p class="sub" data-a>Ve městě, na cestě, na dovolené. blynkr odepíše za&nbsp;tebe a&nbsp;zní přitom jako ty.</p>
-    </div>
-    <div class="deck">
-      <figure class="dc l"><img src="img/foto/f4.webp" width="900" height="1200" alt="Noční Praha z auta" loading="lazy">
-        <figcaption class="pn"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b>už parkuju, vidím tě</span></figcaption></figure>
-      <figure class="dc r"><img src="img/foto/f3.webp" width="900" height="1200" alt="Člověk u auta v Dubaji" loading="lazy">
-        <figcaption class="pn"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b>tady je 34 stupňů, vracím se v&nbsp;neděli</span></figcaption></figure>
-      <figure class="dc c"><img src="img/foto/f1.webp" width="900" height="1200" alt="Člověk v autě" loading="lazy">
-        <figcaption class="pn"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b>dneska nestíhám, ale zítra tě v&nbsp;7 vyzvednu</span></figcaption></figure>
-    </div>
-  </section>
-
-  <!-- práce: zamčená obrazovka, e-mail od klientky a hned pod ním hotová odpověď -->
-  <section class="scene photo lock" data-theme="dark" id="prace">
-    <img class="bg" src="img/foto/f6.webp" width="900" height="1200" alt="Palmy a auta v Dubaji" loading="lazy">
-    <div class="shade lock-shade" aria-hidden="true"></div>
-    <div class="lock-in" aria-hidden="true">
-      <p class="lock-date">úterý 23. prosince</p>
-      <p class="lock-time">10:24</p>
-    </div>
-    <div class="wrap lock-row">
-      <div class="lock-copy">
-        <p class="kick">Práce a&nbsp;e-maily</p>
-        <h2>Kamarádovi <span class="dim">i&nbsp;klientovi.</span></h2>
+    <section class="sc work" id="sWork">
+      <div class="shade" aria-hidden="true"></div>
+      <div class="foot-row">
+        <h2>Kamarádovi <span class="w">i&nbsp;klientovi.</span></h2>
+        <div class="drop" id="drop2">
+          <div class="pn inc"><i class="av mail"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M3.8 7l8.2 6 8.2-6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></i><span><b>Sarah Collins</b>Could you send the updated proposal by&nbsp;Thursday?</span><em>teď</em></div>
+          <div class="pn new"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b>Hi Sarah, of course. You’ll have it by&nbsp;Thursday morning.</span><em>teď</em></div>
+        </div>
         <p class="sub">Pozná, že jde o&nbsp;práci, a&nbsp;odpoví věcně. Klidně anglicky.</p>
       </div>
-      <div class="stack lock-stack">
-        <div class="pn new"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b>Hi Sarah, of course. I’ll send the updated proposal by Thursday morning. Would Wednesday after 2 pm work for a call?</span><em>teď</em></div>
-        <div class="pn inc"><i class="av mail"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M3.8 7l8.2 6 8.2-6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></i><span><b>Sarah Collins</b>Updated proposal: could you send it by Thursday? And do you have time for a quick call this week?</span><em>teď</em></div>
-      </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- zní jako ty: hádanka, kterou zprávu napsal blynkr -->
-  <section class="scene guess" id="jako-ty">
-    <div class="wrap guess-in">
-      <div class="guess-copy">
-        <h2>Zní jako ty. <span class="dim">Poznáš, kterou napsal blynkr?</span></h2>
-        <p class="sub" id="guessHint" aria-live="polite">Klepni na zprávu, o&nbsp;které si myslíš, že ji napsal blynkr.</p>
-      </div>
-      <div class="guess-thr" role="group" aria-label="Hádej, kterou zprávu napsal blynkr">
-        <p class="g them">kdy dorazis?</p>
-        <button class="g me" type="button">uz jsem na ceste xd</button>
-        <button class="g me" type="button">dneska fakt nestiham</button>
-        <p class="g them">a co sobota?</p>
-        <button class="g me ai" type="button">jo klidne, po druhy?<svg class="scribble circ" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M 30 18 C 70 2, 160 4, 188 28 C 204 46, 170 72, 100 75 C 40 78, 6 62, 10 40 C 13 24, 45 12, 95 10 C 120 9, 150 12, 168 18"/></svg></button>
-        <button class="g me" type="button">jasny, napisu ti</button>
-      </div>
+    <!-- víčka: úvodní mrknutí, skoky z menu a závěr -->
+    <div class="lids" id="lids" aria-hidden="true">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path id="lidsP" fill-rule="evenodd" d="M-5 -5H105V105H-5Z"/></svg>
+      <p class="lids-logo"><img src="img/logo.webp" width="320" height="320" alt=""><span>blynkr</span></p>
     </div>
-  </section>
+  </div>
 
-  <!-- komukoliv: pět lidí se zeptá na totéž a každý dostane jinou odpověď -->
-  <section class="scene inbox" data-theme="dark" id="komu" data-nav="kdekoliv">
-    <div class="wrap inbox-in">
-      <div class="inbox-copy">
-        <p class="kick">Stejná zpráva. Jiný člověk.</p>
-        <h2>Komukoliv. <span class="dim">Každému jinak.</span></h2>
-        <p class="sub">Pět lidí se zeptá na totéž. Mámě odepíše jinak než šéfovi a&nbsp;ex jinak než rande.</p>
-      </div>
-      <div class="msgs" aria-label="Ukázka: seznam zpráv">
-        <p class="msgs-h">Zprávy</p>
-        <ul id="msgs">
-          <li data-r="jasně mami, přijedu na oběd"><i class="av">M</i><div><p class="nm"><b>Máma</b><span>21:02</span></p><p class="pv"><span>Máš v sobotu čas?</span></p></div><i class="dot"></i></li>
-          <li data-r="Ano, v sobotu můžu. Pošli mi prosím, v kolik."><i class="av">P</i><div><p class="nm"><b>Petr · práce</b><span>20:47</span></p><p class="pv"><span>Máš v sobotu čas?</span></p></div><i class="dot"></i></li>
-          <li data-r="pro tebe si čas udělám. co máš v plánu?"><i class="av">K</i><div><p class="nm"><b>Kája</b><span>20:31</span></p><p class="pv"><span>Máš v sobotu čas?</span></p></div><i class="dot"></i></li>
-          <li data-r="jo jasne, v kolik a kde?"><i class="av">T</i><div><p class="nm"><b>Tomáš</b><span>19:58</span></p><p class="pv"><span>Máš v sobotu čas?</span></p></div><i class="dot"></i></li>
-          <li data-r="v sobotu nemůžu. měj se"><i class="av">N</i><div><p class="nm"><b>Nikola · ex</b><span>19:12</span></p><p class="pv"><span>Máš v sobotu čas?</span></p></div><i class="dot"></i></li>
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <!-- závěr přes fotku -->
-  <section class="scene end" data-theme="dark" data-nav="zacit" id="zacit">
-    <img class="bg" src="img/foto/f5.webp" width="900" height="1200" alt="" loading="lazy">
-    <div class="tint" aria-hidden="true"></div>
-    <p class="gw gw-end" aria-hidden="true">Podrž. Hotovo.</p>
-    <div class="end-in">
-      <h2>Už nikdy „co mám napsat?“</h2>
-      <p data-a>5 odpovědí zdarma. Přidáš za minutu, bez registrace.</p>
-      <div class="ctas" data-a><a class="btn" href="/navod">Přidat do iPhonu</a><a class="tlink" href="/napsat">Mám Android <span aria-hidden="true">→</span></a></div>
-    </div>
-    <footer class="foot">
-      <a class="brand" href="#top"><img src="img/logo.webp" width="320" height="320" alt="">blynkr</a>
-      <nav aria-label="Patička"><a href="/navod">Návod</a><a href="/napsat">Nahrát screenshot</a><a href="/nastaveni">Nastavení</a></nav>
-    </footer>
-  </section>
+  <!-- zastávky: kam scroll dosedne -->
+  <i class="stop" id="top" data-at="0"></i><i class="stop" id="jak" data-at="1"></i><i class="stop" data-at="2"></i><i class="stop" data-at="3"></i><i class="stop" data-at="4"></i>
+  <i class="stop" id="v-realu" data-at="5"></i><i class="stop" id="kdekoliv" data-at="6"></i><i class="stop" id="prace" data-at="7"></i><i class="stop" id="jako-ty" data-at="8"></i>
+  <i class="stop" id="komu" data-at="9"></i><i class="stop free" data-at="9.4"></i><i class="stop free" data-at="9.8"></i><i class="stop free" data-at="10.2"></i><i class="stop free" data-at="10.6"></i>
+  <i class="stop" id="zacit" data-at="11.6"></i>
 </main>
 
 </body>
