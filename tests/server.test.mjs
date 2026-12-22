@@ -863,11 +863,12 @@ console.log('\n— T: web —');
   // stránky a soubory: projdu všechny odkazy na vlastní soubory
   const raw = (path, headers = {}) => new Promise((done) => http.get(`${base}${path}`, { headers }, (res) => { const b = []; res.on('data', (c) => b.push(c)); res.on('end', () => done({ status: res.statusCode, headers: res.headers, body: Buffer.concat(b) })); }));
   const broken = [], checked = new Set(), inline = [];
-  for (const page of ['/', '/navod', '/napsat', '/ucet', '/nastaveni', '/tohle/tu/neni']) {
+  for (const page of ['/', '/tech', '/tech2', '/navod', '/napsat', '/ucet', '/nastaveni', '/tohle/tu/neni']) {
     const h = await raw(page); const html = h.body.toString();
     ok(`stránka ${page}`, h.status === (page === '/tohle/tu/neni' ? 404 : 200) && /text\/html/.test(h.headers['content-type']) && /default-src 'self'/.test(h.headers['content-security-policy']) && h.headers['strict-transport-security'] && !html.includes('%APP_URL%'), h.headers);
     if (/<[^>]+\sstyle=|<script(?![^>]*\bsrc=)|\son\w+=/.test(html)) inline.push(page);
-    for (const [, url] of html.matchAll(/(?:src|href|srcset)="([^"#][^"]*)"/g)) {
+    const urls = [...html.matchAll(/\s(src|href|srcset)="([^"#][^"]*)"/g)].flatMap(([, attr, v]) => (attr === 'srcset' ? v.split(',').map((s) => s.trim().split(/\s+/)[0]) : [v]));
+    for (const url of urls) {
       const u = new URL(url, `${base}${page}`);
       if (u.origin !== base || checked.has(u.pathname)) continue;
       checked.add(u.pathname);
@@ -880,10 +881,10 @@ console.log('\n— T: web —');
   ok('žádný skript ani styl uvnitř HTML (blokovala by je CSP)', inline.length === 0, inline);
   const home = (await raw('/')).body.toString();
   ok('náhled odkazu má celou adresu', home.includes('https://codepsat.test/icons/nahled.jpg'));
-  const css = home.match(/site\.css\?v=[0-9a-f]{10}/)?.[0];
+  const css = home.match(/[a-z-]+\.css\?v=[0-9a-f]{10}/)?.[0]; // první styl úvodní stránky
   const plain = await raw(`/${css}`), br = await raw(`/${css}`, { 'accept-encoding': 'gzip, br' }), gz = await raw(`/${css}`, { 'accept-encoding': 'gzip' });
   ok('styl: brotli i gzip mají stejný obsah a jsou menší', css && br.headers['content-encoding'] === 'br' && gz.headers['content-encoding'] === 'gzip' && zlib.brotliDecompressSync(br.body).equals(plain.body) && zlib.gunzipSync(gz.body).equals(plain.body) && br.body.length < plain.body.length / 3, [css, br.headers, plain.body.length, br.body.length]);
-  ok('adresa s otiskem se pamatuje napořád, s cizím otiskem ne', /immutable/.test(br.headers['cache-control']) && !/immutable/.test((await raw('/site.css?v=0000000000')).headers['cache-control']));
+  ok('adresa s otiskem se pamatuje napořád, s cizím otiskem ne', /immutable/.test(br.headers['cache-control']) && !/immutable/.test((await raw(`/${css.split('?')[0]}?v=0000000000`)).headers['cache-control']));
   ok('nezměněný soubor → 304', (await raw('/', { 'if-none-match': (await raw('/')).headers.etag })).status === 304);
   for (const p of ['/neni.png', '/.env', '/.git/config', '/..%2fserver.mjs', '/%2e%2e/server.mjs', '/..%2f.env', '/lib/ai.mjs', '/%']) { const h = await raw(p); ok(`${p} → 404`, h.status === 404 && !/import |API_KEY/.test(h.body.toString()), h.status); }
   const { qrSvg } = await import(`${APP}/lib/qr.mjs`);
