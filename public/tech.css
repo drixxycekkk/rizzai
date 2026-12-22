@@ -103,7 +103,10 @@ h2 { font-size: clamp(32px, 3.6vw, 64px); }
 
 /* ---------- obří slova ---------- */
 .giant b, .gw, .word { position: absolute; left: 0; font-weight: 700; letter-spacing: -0.065em; line-height: 0.8; white-space: nowrap; pointer-events: none; will-change: transform; }
-.giant b { left: 50%; bottom: calc(100% - 100vh + 0.1em); bottom: calc(100% - 100svh + 0.1em); color: #fff; font-size: clamp(120px, 20vw, 400px); }
+.giant b { bottom: calc(100% - 100vh + 0.2em); bottom: calc(100% - 100svh + 0.2em); color: #fff; font-size: min(16.8vw, 34svh); font-weight: 800; font-stretch: 125%; letter-spacing: -0.032em; }
+.giant b:nth-child(2) { font-size: min(25vw, 42svh); }
+.giant b:nth-child(3) { font-size: min(21.5vw, 38svh); }
+.giant b:nth-child(4) { font-size: min(12.2vw, 34svh); }
 .gw { bottom: -0.16em; color: #fff; font-size: clamp(110px, 17vw, 340px); }
 .word { top: 0; color: var(--blue); }
 .word br { display: none; }
@@ -216,8 +219,7 @@ canvas, .plane { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
 .cap.now { opacity: 1; transition: opacity 0.24s 0.14s, color 0.4s; }
 .cap h2, .cap p { display: inline; font: inherit; font-stretch: normal; letter-spacing: inherit; }
 .cap p { opacity: 0.6; }
-.cap:nth-child(2) { left: auto; right: var(--side); }
-.cap:nth-child(4) { width: min(24vw, 420px); }
+.cap:nth-child(even) { left: auto; right: var(--side); }
 .night .cap { color: #fff; }
 
 /* ---------- okna s fotkou a hloubkou ---------- */
@@ -362,7 +364,7 @@ canvas, .plane { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
   .hold { --hl: 26px; margin-top: -20px; }
   .hold span { padding: 0 16px; border-radius: 20px; font-size: 15px; }
 
-  .giant b { font-size: 34vw; }
+  .giant { display: none; }
   .gw { font-size: 28vw; }
   .cap, .cap:nth-child(n) { left: var(--side); right: var(--side); top: var(--cy, 68px); width: auto; font-size: min(5vw, 2.9svh); line-height: 1.2; }
 
