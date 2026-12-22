@@ -36,21 +36,26 @@ const claude = http.createServer(async (req, res) => {
   const kase = (img.match(/CASE:([a-z]+);/) || [])[1] || 'ok';
   const data = textRound ? (byChat.get(String(body.messages.at(-1).content).split('\n')[0]) || {}) : mineRound ? (byChat.get(body.messages.at(-2)?.content.split('\n').at(-1)) || {}) : JSON.parse(Buffer.from((img.match(/DATA:([A-Za-z0-9+/=]+);/) || [])[1] || 'e30=', 'base64').toString('utf8'));
   claudeSeen.push({ task, at: Date.now(), path: req.url, model: body.model, fallbacks: body.fallbacks, effort: body.output_config?.effort, fmt: body.output_config?.format?.type, temp: 'temperature' in body, maxTokens: body.max_tokens, system: Array.isArray(body.system) ? body.system.map((s) => s.text).join('') : body.system, thinking: body.thinking, cached: body.system?.[0]?.cache_control ? (body.system[0].cache_control.ttl || '5m') : undefined, roles: body.messages.map((m) => `${m.role}: ${typeof m.content === 'string' ? m.content : ''}`), kase, media: image?.source.media_type, text: parts.find((p) => p.type === 'text')?.text });
+  const newer = body.model === 'claude-sonnet-5-6';
   const msg = (o, stop = 'end_turn') => ({ id: 'msg_x', type: 'message', role: 'assistant', model: body.model, content: [{ type: 'text', text: JSON.stringify(o) }], stop_reason: stop, stop_sequence: null, usage: { input_tokens: 2100, output_tokens: 61 } });
   const send = async (st, o) => {
     if (st !== 200 || !body.stream) { res.writeHead(st, { 'content-type': 'application/json', 'request-id': 'req_x' }); return res.end(JSON.stringify(o)); }
     res.writeHead(200, { 'content-type': 'text/event-stream', 'request-id': 'req_x' });
     const ev = (type, x) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...x })}\n\n`);
     ev('message_start', { message: { ...o, content: [], stop_reason: null } });
-    ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } });
+    // Sonnet 5.6 přemýšlí vždycky: před textem pošle blok s přemýšlením (ve výchozím nastavení prázdný)
+    const index = newer ? 1 : 0;
+    if (newer) { ev('content_block_start', { index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } }); ev('content_block_delta', { index: 0, delta: { type: 'signature_delta', signature: 'x' } }); ev('content_block_stop', { index: 0 }); }
+    ev('content_block_start', { index, content_block: { type: 'text', text: '' } });
     const text = o.content[0].text;
     for (let i = 0; i < text.length; i += 7) {
       if (data.slowTail && text.slice(0, i).includes('"reply":"') && i > text.indexOf('"problem":')) await new Promise((r) => setTimeout(r, data.slowTail));
-      ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: text.slice(i, i + 7) } });
+      ev('content_block_delta', { index, delta: { type: 'text_delta', text: text.slice(i, i + 7) } });
     }
-    ev('content_block_stop', { index: 0 }); ev('message_delta', { delta: { stop_reason: o.stop_reason, stop_sequence: null }, usage: o.usage }); ev('message_stop', {});
+    ev('content_block_stop', { index }); ev('message_delta', { delta: { stop_reason: o.stop_reason, stop_sequence: null }, usage: o.usage }); ev('message_stop', {});
     res.end();
   };
+  if (newer && (['between_tools', 'disabled'].includes(body.thinking?.type) || data.newFail)) return send(400, { type: 'error', error: { type: 'invalid_request_error', message: 'tohle nový model nebere' } });
   const messages = data.messages || [{ from: 'them', text: 'ahoj jak se mas' }];
   if (!mineRound && task === 'reply') byChat.set((data.last || messages).at(-1)?.text, data); // druhé kolo nemá snímek
   if (task === 'read') {
@@ -798,6 +803,29 @@ ok('odpověď s krátkým rozmyšlením a vedle ní rychlé čtení, zadání se
   }
   ok('cena každé odpovědi je v logu', await logged('S', /cena odpovědi: \d+\.\d\d centu/g, 3), logs.S.slice(-600));
   srvS.kill();
+}
+{
+  // přepnutí na Sonnet 5.6 je jen proměnná; podrobně ho zkouší model.test.mjs, tady jde o celou cestu přes server
+  const N = 4185, PW = 'dlouhe-heslo-na-test';
+  const srvN = await start('N', N, { ...stripeEnv, CODEPSAT_FREE: '50', CODEPSAT_THINK: '', CODEPSAT_MODEL: 'claude-sonnet-5-6', CODEPSAT_ADMIN_PASSWORD: PW, CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-n`) });
+  const ask = replyFrom(N);
+  const L = (t) => [{ side: 'vlevo', from: 'them', text: t }];
+  let n = claudeSeen.length;
+  let o = await ask(null, 'ok', { last: L('jdes na to kino?'), vztah: 'rande', tah: 'vtip', reply: 'jo, vem popcorn' });
+  let wrote = claudeSeen.slice(n).filter((x) => x.task !== 'read').map((x) => x.model);
+  ok('Sonnet 5.6 přes celý server: odpověď na jedno volání', o.reply === 'jo, vem popcorn' && wrote.join() === 'claude-sonnet-5-6', [o, wrote]);
+  n = claudeSeen.length;
+  o = await ask(null, 'ok', { last: L('a kdy pujdem?'), vztah: 'kamarad', tah: 'odpovez', reply: 'v patek', newFail: true });
+  wrote = claudeSeen.slice(n).filter((x) => x.task !== 'read').map((x) => x.model);
+  ok('…když ho API odmítne, zkratka dostane odpověď od 5.5 a v logu je proč', o.reply === 'v patek' && wrote.join() === 'claude-sonnet-5-6,claude-sonnet-5-5' && /claude-sonnet-5-6: bad_request .*zaskakuje claude-sonnet-5-5/.test(logs.N), [o, wrote, logs.N.slice(-500)]);
+  const st = await (await fetch(`http://127.0.0.1:${N}/api/status`)).json();
+  ok('…/api/status řekne, který model běží', st.model === 'claude-sonnet-5-6', st);
+  await sleep(2300); // cena se dopočítá až po 2 s
+  const login = await fetch(`http://127.0.0.1:${N}/api/admin/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: PW }) });
+  const { models, spare, cost } = await (await fetch(`http://127.0.0.1:${N}/api/admin?days=7`, { headers: { cookie: login.headers.get('set-cookie').split(';')[0] } })).json();
+  ok('…přehled: rychlost nastaveného modelu i s odpovědí od zálohy, kolikrát zaskočila, cena a jména modelů', models.length === 1 && models[0].model === 'sonnet-5-6' && models[0].n === 2 && models[0].ms > 0 && spare === 1
+    && cost.model === 'claude-sonnet-5-6' && cost.usd > 0 && cost.recent.length === 2 && cost.recent.some((x) => x.models.join() === 'claude-sonnet-5-6') && cost.recent.some((x) => x.models.length === 2), [models, spare, cost]);
+  srvN.kill();
 }
 r = await timed(idR, 'ok', { messages: M('uplne jiny chat tady'), reply: 'nova odpoved', otherDelay: 2000 });
 ok('jiný chat hned potom nečeká na druhou odpověď', r.reply === 'nova odpoved' && r.ms < 1000, r);

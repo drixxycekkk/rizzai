@@ -130,6 +130,9 @@ function bar(label, value, extra, share) {
   li.append(el('span', '', label), b, i);
   return li;
 }
+/** claude-sonnet-5-6 → Sonnet 5.6 */
+const modelName = (m) => { const [name, ...v] = String(m || '').replace('claude-', '').split('-'); return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${v.slice(0, 2).join('.')}`.trim(); };
+const sec = (ms) => `${(ms / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 1, minimumFractionDigits: 1 })}\u00a0s`;
 const money = (n, currency, digits) => new Intl.NumberFormat('cs-CZ', { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
 
 function draw() {
@@ -167,14 +170,17 @@ function draw() {
     return parts.length ? parts.map(([t, x]) => `${t} ${num(x)}×`).join(', ') : 'nikoho';
   };
   const KURZ = 22; // přibližně korun za dolar, jen aby šla cena číst v korunách
-  const kc = (usd) => { const k = usd * KURZ; return k < 1 ? `${(k * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} hal` : `${k.toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} Kč`; };
+  const kc = (usd) => { const k = usd * KURZ; return k < 1 ? `${(k * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })}\u00a0hal` : `${k.toLocaleString('cs-CZ', { maximumFractionDigits: 2 })}\u00a0Kč`; };
   const facts = [
     ['Vrátili se po týdnu', back.z ? `${pct(back.zpet, back.z)} % z ${num(back.z)}` : 'zatím nevíme'],
-    ['Průměrná rychlost odpovědi', data.speed === null ? '–' : `${(data.speed / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} s`],
+    ['Odpovědi teď píše', cost.model ? modelName(cost.model) : '–'],
+    ['Průměrná rychlost odpovědi', data.speed === null ? '–' : sec(data.speed)],
+    ['…podle nastaveného modelu', data.models?.length ? data.models.map((m) => `${modelName(m.model)}: ${sec(m.ms)} (${num(m.n)}×)`).join(', ') : 'zatím nevíme'],
+    ...(data.spare ? [['Zaskočil záložní model', `${num(data.spare)}×`]] : []),
     ['Chyby', data.failed ? `${num(data.failed)}${data.replies ? ` · ${((100 * data.failed) / (data.failed + data.replies)).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} %` : ''}` : 'žádné'],
     ['Cena umělé inteligence (odhad)', cost.usd === null ? `${num(cost.tokens)} tokenů` : `${kc(cost.usd)} (${money(cost.usd, 'USD', 2)})`],
     ['…na jednu odpověď (průměr za období)', cost.perReply === null ? '–' : kc(cost.perReply)],
-    ['Posledních pár odpovědí', cost.recent?.length ? cost.recent.slice(0, 5).map((x) => `${kc(x.usd)}${x.models.some((m) => m.includes('sonnet')) ? ' (Sonnet)' : ''}`).join(', ') : 'zatím žádné od restartu'],
+    ['Posledních pár odpovědí', cost.recent?.length ? cost.recent.slice(0, 5).map((x) => { const also = x.models.filter((m) => m !== cost.model && !m.includes('haiku')); return `${kc(x.usd)}${also.length ? ` (i ${also.map(modelName).join(' a ')})` : ''}`; }).join(', ') : 'zatím žádné od restartu'],
     ['Otevřeli platbu', num(data.checkouts)],
     ['Odpovědi do chatu kamaráda', num(data.friend || 0)],
     ['Zastavily limity', limitsText(data.limits)],

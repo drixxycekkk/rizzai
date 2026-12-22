@@ -85,6 +85,7 @@ let warmLogged = 0; // zahřívání paměti se do logu vypíše jen jednou za h
 // Silnější model i u zkušebních odpovědí zdarma: CODEPSAT_SMART_FREE=0 ho tam vypne (nouzová brzda nákladů), předplatitelé ho mají vždycky.
 const SMART_FREE = process.env.CODEPSAT_SMART_FREE !== '0';
 const ai = await createAI({
+  onSpare: (why) => { stats.hit('zaloha'); log(why); },
   onUsage: (u, model, task, time = {}) => {
     stats.tokens(u, model);
     if (!u) return;
@@ -470,6 +471,7 @@ async function reply(req, res) {
     const how = `${tone}${plan.style?.text ? ', zná styl' : ''}${before.length ? `, ${nth}. návrh` : ''}`;
     stats.hit('odpoved');
     stats.hit('ms', Date.now() - started);
+    stats.speed(ai.model, Date.now() - started);
     stats.hit(`v_${r.email ? 'email' : r.whom || 'nejasne'}`);
     stats.hit(`cesta_${r.route || 'haiku'}`); // podíl Haiku a Sonnetu v přehledu
     if (r.trimmed) stats.hit('orez_prekladu');
