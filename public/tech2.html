@@ -67,22 +67,13 @@
       </div>
     </section>
 
-    <!-- zní jako ty: bílé studio, nápis na zdi a chat před ním -->
+    <!-- zní jako ty: bílé studio, na zdi visí spisovná věta a popadají z ní háčky (kreslí je tech2.js); .typed je náhrada bez WebGL -->
     <canvas class="off" id="paper" aria-hidden="true"></canvas>
     <section class="sc talk" id="sTalk">
-      <div class="talk-in">
-        <div class="talk-head">
-          <h2 class="sign">Zní jako ty.</h2>
-          <p class="sub" id="guessHint" aria-live="polite">Jednu z&nbsp;těch modrých napsal blynkr. Klepni&nbsp;na&nbsp;ni.</p>
-        </div>
-        <div class="bubs" role="group" aria-label="Hádej, kterou zprávu napsal blynkr">
-          <p class="b them">kdy dorazis?</p>
-          <button class="b me" type="button">uz jsem na ceste xd</button>
-          <p class="b them">a co sobota?</p>
-          <button class="b me ai" id="aiB" type="button">jo klidne, po druhy?<i class="tap" aria-hidden="true"><img src="img/logo.webp" width="320" height="320" alt=""></i></button>
-          <p class="b them">super, vezmu i elu</p>
-          <button class="b me" type="button">jasny, tesim se</button>
-        </div>
+      <p class="typed" aria-hidden="true">muzu az vecer xd</p>
+      <div class="foot-row" id="talkIn">
+        <h2>Zní jako ty.</h2>
+        <p class="sub">Píšeš malými, bez háčků a&nbsp;s&nbsp;„xd“? blynkr taky.</p>
       </div>
     </section>
 
@@ -111,9 +102,9 @@
       <img class="frame" id="frame" src="img/iphone.webp" width="888" height="1800" alt="" loading="lazy">
       <div class="screen" id="screen">
         <div class="app" id="app">
-          <div class="who"><i class="back"></i><i class="wa" id="whoI">S</i><span id="whoN">Saša</span></div>
+          <div class="who"><i class="back"></i><i class="wa" id="whoI">S</i><span class="who-n" id="whoN">Saša</span><i class="vid"><svg viewBox="0 0 26 18" width="25" height="17"><rect x="1" y="1" width="16.4" height="16" rx="4.6" fill="#fff"/><path d="M19 7.2 23.6 3.9a.9.9 0 0 1 1.4.7v8.8a.9.9 0 0 1-1.4.7L19 10.8Z" fill="#fff"/></svg></i></div>
           <div class="thr" id="thr"></div>
-          <div class="bar"><i class="plus"></i><p class="field" id="field"><span class="ph-t">iMessage</span></p><i class="send" id="send"></i></div>
+          <div class="bar"><i class="plus"></i><p class="field" id="field"><span class="ph-t">iMessage</span></p><i class="send" id="send"></i><svg class="mic" viewBox="0 0 14 20" width="14" height="20"><rect x="4.1" y="0.8" width="5.8" height="10.6" rx="2.9" fill="#8E8E95"/><path d="M1.4 8.6v.6a5.6 5.6 0 0 0 11.2 0v-.6M7 14.9v3.6M4.4 18.7h5.2" fill="none" stroke="#8E8E95" stroke-width="1.5" stroke-linecap="round"/></svg></div>
           <p class="paste" id="paste">Vložit</p>
         </div>
         <div class="island" id="island"><img src="img/logo.webp" width="320" height="320" alt=""><i class="spin"></i><i class="ok"></i></div>
@@ -209,34 +200,43 @@
 </div>
 
 <!-- pod záběrem: obsah přijede jako list přes stojící plátno, závěr leží pod ním -->
-<div class="more" id="more" data-abc="0123456789Kč">
+<div class="more" id="more" data-abc="0123456789KčZkusto.+">
   <i class="dock" aria-hidden="true"></i>
   <div class="sheet">
 
+  <!-- zkouška: na počítači je chat displej skutečného 3D telefonu (tělo kreslí studio nad ním), na mobilu je přes celou šířku; obří „Zkus to.“ kreslí studio -->
   <section class="part try" id="zkus" aria-labelledby="try-h">
-    <div class="try-l">
-      <div><h2 id="try-h">Zkus to.</h2>
-      <p class="sub">Odepiš <span id="try-to">Kubovi</span> po svém. Na další zprávu už odepíše blynkr, stejně jako ty.</p></div>
+    <div class="try-l" id="try-l">
+      <h2 class="sign" id="try-h">Zkus to.</h2>
+      <p class="try-note" id="try-note" role="status">Klepni na odpověď, nebo napiš vlastní.</p>
       <div class="whos" id="scenes" role="group" aria-label="Komu píšeš"></div>
     </div>
     <div class="chat" id="scene">
-      <p class="chat-who"><i class="av" id="try-i" aria-hidden="true">K</i><span id="with">Kuba</span></p>
-      <div class="log" id="talk" aria-live="polite"><p class="b them">čau, žiješ?</p></div>
-      <div class="act" id="act">
-        <div class="starts" id="starts" role="group" aria-label="Nabídnuté odpovědi"></div>
-        <form class="write" id="write">
-          <input id="try-text" type="text" maxlength="160" placeholder="Napiš to po svém" aria-label="Tvoje zpráva" enterkeyhint="send" autocomplete="off">
-          <button class="go" type="submit" aria-label="Odeslat"></button>
-        </form>
-        <button class="press" id="try-hold" type="button" hidden><span>Podrž a&nbsp;odepíšu</span></button>
-        <div class="write glued" id="glue" aria-hidden="true" hidden><p id="glue-t"></p><i class="go"></i><b class="glue-m" id="glue-m">Vložit</b></div>
-        <div class="after" id="after" hidden>
-          <div class="moods" id="moods" role="group" aria-label="Tón odpovědi"></div>
-          <button class="tlink" id="retry" type="button">Zkusit s&nbsp;jinou zprávou</button>
+      <div class="chat-in" id="try-app">
+        <div class="log" id="talk" aria-live="polite"><p class="b them">čau, žiješ?</p></div>
+        <div class="who"><i class="back"></i><i class="wa" id="try-i" aria-hidden="true">K</i><span class="who-n" id="with">Kuba</span><i class="vid"><svg viewBox="0 0 26 18" width="25" height="17"><rect x="1" y="1" width="16.4" height="16" rx="4.6" fill="currentColor"/><path d="M19 7.2 23.6 3.9a.9.9 0 0 1 1.4.7v8.8a.9.9 0 0 1-1.4.7L19 10.8Z" fill="currentColor"/></svg></i></div>
+        <div class="act" id="act">
+          <div class="starts" id="starts" role="group" aria-label="Nabídnuté odpovědi"></div>
+          <form class="write" id="write">
+            <i class="plus" aria-hidden="true"></i>
+            <input id="try-text" type="text" maxlength="160" placeholder="Napiš to po svém" aria-label="Tvoje zpráva" enterkeyhint="send" autocomplete="off">
+            <button class="go" type="submit" aria-label="Odeslat"></button><svg class="mic" viewBox="0 0 14 20" width="14" height="20"><rect x="4.1" y="0.8" width="5.8" height="10.6" rx="2.9" fill="#8E8E95"/><path d="M1.4 8.6v.6a5.6 5.6 0 0 0 11.2 0v-.6M7 14.9v3.6M4.4 18.7h5.2" fill="none" stroke="#8E8E95" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </form>
+          <button class="press" id="try-hold" type="button" hidden><span>Podrž<em>&nbsp;a&nbsp;odepíšu</em></span><i></i></button>
+          <div class="write glued" id="glue" aria-hidden="true" hidden><i class="plus"></i><p id="glue-t"></p><i class="go"></i><svg class="mic" viewBox="0 0 14 20" width="14" height="20"><rect x="4.1" y="0.8" width="5.8" height="10.6" rx="2.9" fill="#8E8E95"/><path d="M1.4 8.6v.6a5.6 5.6 0 0 0 11.2 0v-.6M7 14.9v3.6M4.4 18.7h5.2" fill="none" stroke="#8E8E95" stroke-width="1.5" stroke-linecap="round"/></svg><b class="glue-m" id="glue-m">Vložit</b></div>
+          <div class="after" id="after" hidden>
+            <div class="moods" id="moods" role="group" aria-label="Tón odpovědi"></div>
+            <button class="tlink" id="retry" type="button">Zkusit s&nbsp;jinou zprávou</button>
+          </div>
         </div>
+        <div class="kb" id="kb" aria-hidden="true"></div>
       </div>
-      <p class="try-note" id="try-note">Klepni na odpověď, nebo napiš vlastní. Nic se neukládá.</p>
+      <div class="island" id="try-isl" aria-hidden="true"><img src="img/logo.webp" width="320" height="320" alt=""><i class="spin"></i><i class="ok"></i></div>
+      <div class="st" id="try-st" aria-hidden="true"><span id="try-clock">21:14</span><svg viewBox="0 0 78 14" width="78" height="14"><g class="sig" fill="currentColor"><rect y="8" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="7" rx="1"/><rect x="10" y="3.5" width="3" height="9.5" rx="1"/><rect x="15" y="1" width="3" height="12" rx="1"/></g><g fill="currentColor"><path d="M33 3.1c2.3 0 4.4.9 6 2.4l1.3-1.4A10.6 10.6 0 0 0 33 1.2c-2.8 0-5.4 1.1-7.3 2.9L27 5.5a8.7 8.7 0 0 1 6-2.4Zm0 4.3c1.2 0 2.3.5 3.1 1.2l1.3-1.4a6.5 6.5 0 0 0-8.8 0l1.3 1.4c.8-.7 1.9-1.2 3.1-1.2Zm0 5.6 2-2.1a2.9 2.9 0 0 0-4 0l2 2.1Z"/><rect x="50.2" y="2.7" width="17.6" height="8.6" rx="2.2"/><path d="M73 5v4c.9-.3 1.5-1.1 1.5-2S73.9 5.3 73 5Z" opacity=".5"/></g><rect x="48.5" y="1" width="23" height="12" rx="3.8" fill="none" stroke="currentColor" stroke-opacity=".4"/></svg></div>
+      <i class="homebar"></i>
+      <div class="flash" id="try-flash"></div>
     </div>
+    <div class="lift" id="try-lift" aria-hidden="true"><div class="ntf" id="try-ntf"><img src="img/logo.webp" width="320" height="320" alt=""><p><b>blynkr · Zkopírováno</b><span id="try-ntf-t"></span></p></div></div>
   </section>
 
   <section class="part lang" id="jazyky" aria-labelledby="lang-h">
@@ -248,9 +248,9 @@
     <p class="sub">Napiš nebo nadiktuj do pole česky, co chceš říct, a&nbsp;podrž tlačítko. Umí i&nbsp;slovensky a&nbsp;další jazyky a&nbsp;pořád to zní jako ty.</p>
   </section>
 
-  <!-- studio podruhé: detail tlačítka a cena; kreslí ho stejné plátno jako záběr nahoře -->
-  <section class="studio" id="studio" aria-label="Jak ho přidat a kolik stojí">
-    <i class="at" id="pridat"></i><i class="at at2" id="cena"></i>
+  <!-- studio podruhé: detail tlačítka, cena a pozvánka; kreslí ho stejné plátno jako záběr nahoře, čísla stojí na zemi a kód svítí na displeji 3D telefonu -->
+  <section class="studio" id="studio" aria-label="Jak ho přidat, kolik stojí a jak pozvat kamaráda">
+    <i class="at" id="pridat"></i><i class="at at2" id="cena"></i><i class="at at3" id="pozvi"></i>
     <div class="pin" id="pin">
       <img class="still" src="img/akcni.webp" width="1600" height="1000" alt="Akční tlačítko na boku iPhonu, hned nad hlasitostí" loading="lazy" decoding="async">
       <p class="tag" id="tag" aria-hidden="true"><span>Akční tlačítko</span><i></i></p>
@@ -265,21 +265,34 @@
         <div class="cost"><p class="num" id="n0">0&nbsp;Kč</p><p class="sub" id="price-free">Prvních 5&nbsp;odpovědí. Bez registrace a&nbsp;bez karty.</p></div>
         <div class="cost" id="price" hidden><p class="num" id="n1"></p><p class="sub"><span id="price-unit"></span>. <span id="price-plus">Odpověď pokaždé, když ji potřebuješ.</span></p></div>
       </div>
+      <div class="st-t" id="stC" data-inv hidden>
+        <div class="inv-t">
+          <h2>Pozvi kamaráda.</h2>
+          <p class="sub"><span id="inv-n">Ty dostaneš 10&nbsp;odpovědí zdarma, kamarád 5&nbsp;navíc.</span> <span id="inv-off">S&nbsp;předplatným máš k&nbsp;tomu 50&nbsp;% slevu na další platbu.</span></p>
+          <button class="btn" id="inv-send" type="button">Poslat odkaz</button>
+          <p class="tiny" id="inv-state" role="status">Tenhle kód otevře web. Svoji pozvánku s&nbsp;odměnou najdeš v&nbsp;nastavení: podrž tlačítko na ploše.</p>
+        </div>
+        <div class="cost gain" aria-hidden="true"><p class="sub">Odpovědi zdarma pro&nbsp;tebe.</p></div>
+        <div class="cost gain" aria-hidden="true"><p class="sub">A&nbsp;navíc pro kamaráda.</p></div>
+      </div>
+      <div class="qr" id="qrS">
+        <div class="st" aria-hidden="true"><span id="qr-clock">21:14</span><svg viewBox="0 0 78 14" width="78" height="14"><g class="sig" fill="currentColor"><rect y="8" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="7" rx="1"/><rect x="10" y="3.5" width="3" height="9.5" rx="1"/><rect x="15" y="1" width="3" height="12" rx="1"/></g><g fill="currentColor"><path d="M33 3.1c2.3 0 4.4.9 6 2.4l1.3-1.4A10.6 10.6 0 0 0 33 1.2c-2.8 0-5.4 1.1-7.3 2.9L27 5.5a8.7 8.7 0 0 1 6-2.4Zm0 4.3c1.2 0 2.3.5 3.1 1.2l1.3-1.4a6.5 6.5 0 0 0-8.8 0l1.3 1.4c.8-.7 1.9-1.2 3.1-1.2Zm0 5.6 2-2.1a2.9 2.9 0 0 0-4 0l2 2.1Z"/><rect x="50.2" y="2.7" width="17.6" height="8.6" rx="2.2"/><path d="M73 5v4c.9-.3 1.5-1.1 1.5-2S73.9 5.3 73 5Z" opacity=".5"/></g><rect x="48.5" y="1" width="23" height="12" rx="3.8" fill="none" stroke="currentColor" stroke-opacity=".4"/></svg></div>
+        <p class="qr-h">Namiř sem foťák.</p>
+        <div class="code"><img id="inv-qr" width="240" height="240" alt="QR kód blynkr"><img class="code-l" src="img/logo.webp" width="320" height="320" alt="" loading="lazy"></div>
+        <p class="qr-b" aria-hidden="true">blynkr</p>
+        <div class="island" aria-hidden="true"></div>
+        <i class="homebar"></i>
+      </div>
     </div>
-  </section>
-
-  <section class="part inv" id="pozvi" aria-labelledby="inv-h" hidden>
-    <div>
-      <h2 id="inv-h">Pozvi kamaráda.</h2>
-      <p class="sub" id="inv-p">Ty dostaneš 10&nbsp;odpovědí zdarma, kamarád 5&nbsp;navíc. S&nbsp;předplatným máš k&nbsp;tomu 50&nbsp;% slevu na další platbu.</p>
-      <button class="btn" id="inv-send" type="button">Poslat odkaz</button>
-      <p class="tiny" id="inv-state" role="status">Tenhle kód otevře web. Svoji pozvánku s&nbsp;odměnou najdeš v&nbsp;nastavení: podrž tlačítko na ploše.</p>
-    </div>
-    <div class="code"><img id="inv-qr" width="240" height="240" alt="QR kód blynkr"><img class="code-l" src="img/logo.webp" width="320" height="320" alt="" loading="lazy"></div>
   </section>
 
   <section class="part faq" id="otazky" aria-labelledby="faq-h">
-    <h2 id="faq-h">Otázky.</h2>
+    <h2 id="faq-h">Zeptej se.</h2>
+    <!-- s JavaScriptem je z otázek chat: klepneš na bublinu, odletí a blynkr odpoví; texty bere ze seznamu pod tím, bez skriptu se rozklikává ten -->
+    <div class="ask" id="ask" hidden>
+      <div class="ask-qs" id="askQ" role="group" aria-label="Otázky"></div>
+      <div class="ask-c"><div class="ask-size" id="askS" aria-hidden="true"></div><div class="ask-log" id="askL" aria-live="polite"></div></div>
+    </div>
     <div class="qas" id="qas">
       <details class="qa"><summary><span class="b them">Na co všechno umí odepsat?</span></summary><div class="qa-a"><div class="b me"><p>Na chat, e‑mail, SMS, poptávku, inzerát, komentář i&nbsp;recenzi. Pozná, komu píšeš: s&nbsp;kamarádem mluví uvolněně, zákazníkovi slušně. Cenu ani termín za tebe nikdy neslíbí.</p></div></div></details>
       <details class="qa"><summary><span class="b them">Co když mi návrh nesedne?</span></summary><div class="qa-a"><div class="b me"><p>Podrž tlačítko znovu. Přijde jiný nápad, ne ta samá věta jinak.</p></div></div></details>
