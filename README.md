@@ -48,11 +48,11 @@ Bez Stripu je placení vypnuté a všechno je zdarma (jen se stropy). Se Stripem
 
 ## Jak to funguje
 
-1. Zkratka hned po podržení pořídí snímek obrazovky a převede ho na JPEG o šířce 800 px. Pak načte své číslo ze souboru `codepsat.txt` ve složce Zkratky. Napoprvé tam žádné není.
-2. Snímek pošle na `POST /api/reply`. Číslo zkratky jde v hlavičce `X-Codepsat-Id` a verze zkratky v `X-Codepsat-Verze`.
+1. Zkratka hned po podržení pořídí snímek obrazovky a převede ho na JPEG o šířce 800 px. Pak načte své číslo ze souboru `blynkr.txt` ve složce Zkratky. Napoprvé tam žádné není.
+2. Snímek pošle na `POST /api/reply`. Číslo zkratky jde v hlavičce `X-Codepsat-Id`, číslo ze starší zkratky codepsat v `X-Codepsat-Stare-Id` a verze zkratky v `X-Codepsat-Verze`.
 3. Server ověří, že zkratka má ještě odpovědi zdarma nebo předplatné, a pošle snímek Claude Haiku 5.5 (nízké úsilí, strukturovaný výstup). Model nejdřív vypíše posledních 5 zpráv a u každé, kdo ji poslal, pak od koho je ta poslední, a teprve potom píše odpověď, aby si nepletl strany. Háčky, první písmeno, tečku na konci a emoji nakonec srovná `lib/fit.mjs` podle vlastních zpráv člověka. K tomu dostane tón z nastavení a to, co se codepsat o stylu člověka naučil dřív.
 4. Zkratka odpověď zkopíruje, zavibruje a ukáže oznámení. Nadpis posílá server, třeba „Zkopírováno · zbývají 3 zdarma“. Když se odpověď nepovede, ukáže důvod. Když došly odpovědi zdarma, nebo když na obrazovce není chat (třeba plocha), otevře nastavení.
-5. Napoprvé server pošle nové číslo zkratky a ta si ho uloží do `codepsat.txt`. Server si z čísla ukládá jen otisk SHA-256.
+5. Napoprvé server pošle nové číslo zkratky (nebo převezme to ze starší) a zkratka si ho uloží do `blynkr.txt`. Server si z čísla ukládá jen otisk SHA-256.
 6. Teprve po odeslání odpovědi začne na pozadí přepis a učení, takže na ně nikdo nečeká.
 
 Když člověk podrží tlačítko do 3 minut znovu, server nejdřív bez AI porovná obrazovku s minulou (`lib/screen.mjs`: mřížka jasu ze středu snímku, bez stavové lišty, oznámení a pole pro psaní). Když je stejná, snímek se znovu nečte: jiný nápad se napíše jen z textu, který se přečetl minule, takže se nemůže splést s vloženou odpovědí v poli ani s oznámením a je levný. Když se obrazovka liší (jiný chat, nová zpráva, posun), čte se snímek normálně a krátce po návrhu se píšou dvě odpovědi naráz, běžná a s jiným nápadem; vybere se podle toho, jestli je na snímku pořád stejný chat. Poslední chat, jeho rozbor a 3 návrhy jsou jen v paměti.
@@ -81,8 +81,8 @@ Běží jen se zapnutým placením a jen u zkratek verze 3 a novějších (`LEAR
 
 1. **Přepis** (`lib/learning.mjs`, zadání `READ`): model přepíše celý chat ze snímku do textu a u každé zprávy určí, kdo ji poslal. Snímek se pak zahodí.
 2. **Bez osobních údajů:** z přepisu se smažou jména, telefony, e-maily, odkazy a profily. Když model chat označí jako citlivý (zdraví, sex, peníze, víra, politika, někdo mladší 18 let), neuloží se vůbec nic.
-3. **Co člověk nakonec poslal:** z dalšího snímku stejného chatu se pozná, jestli návrh poslal (`sent`), upravil (`edited`), nebo napsal něco jiného (`own`).
-4. **Styl:** po 8 vlastních zprávách člověka vznikne krátký popis, jak píše, a po každých dalších 10 se obnoví. Když si návrhy upravuje, počítá se i s tím. Popis a posledních pár jeho zpráv dostane model ke každé další odpovědi. Návrhy codepsatu mezi jeho zprávy nepatří, ať se AI neučí sama od sebe.
+3. **Co člověk nakonec poslal:** z dalšího snímku stejného chatu se pozná, jestli návrh poslal (`sent`), upravil (`edited`), nebo napsal něco jiného (`own`). Když si ve stejném chatu řekne o další návrh, ten předchozí je odmítnutý (`again`); snímek se kvůli tomu znovu nečte. Ke každému návrhu se uloží i rozbor (`info`): jak AI chat pochopila, kolikátý návrh to byl, kudy šel a za jak dlouho.
+4. **Styl:** po 8 vlastních zprávách člověka vznikne krátký popis, jak píše, a po každých dalších 10 se obnoví. Je v něm i to, co na návrzích mění nebo odmítá. K tomu server spočítá zvyky v číslech (`lib/habits.mjs`: délka, čárky, emoji, smích) a zprávy kamarádům drží zvlášť od těch do práce. Tohle všechno a pár ukázek dostane model ke každé další odpovědi. Návrhy codepsatu mezi jeho zprávy nepatří, ať se AI neučí sama od sebe.
 5. **Vypnutí:** v nastavení. Smaže přepisy i naučený styl. Jinak se přepisy smažou samy po roce (`CODEPSAT_CHAT_DAYS`).
 
 Model se tím nepřetrénuje, Claude zůstává stejný pro všechny. Zlepšuje se to, co k chatu dostane: popis stylu konkrétního člověka a lepší zadání. Na zadání je pohled `codepsat_prehled` v Supabase: po týdnech ukazuje, kolik návrhů lidi poslali, kolik si jich upravili a jestli sedělo, kdo co napsal. Po úpravě zadání změň `PROMPT_VERSION`, ukládá se ke každému přepisu.
@@ -101,12 +101,13 @@ Cena v kódu není. Mění se ve Stripu (nová cena → nové `STRIPE_PRICE`).
 
 ## API
 
-`POST /api/reply`: v těle obrázek (PNG, JPEG, WebP nebo GIF). Bere ho přímo, jako multipart, nebo jako JSON s base64 pod klíčem `image`. Volitelně hlavičky `X-Codepsat-Id` s číslem zkratky a `X-Codepsat-Verze` s její verzí (od verze 3 se zapne učení). Odpovídá vždycky **200**, aby zkratka uměla ukázat i chybu:
+`POST /api/reply`: v těle obrázek (PNG, JPEG, WebP nebo GIF). Bere ho přímo, jako multipart, nebo jako JSON s base64 pod klíčem `image`. Volitelně hlavičky `X-Codepsat-Id` s číslem zkratky, `X-Codepsat-Stare-Id` s číslem ze starší zkratky a `X-Codepsat-Verze` s její verzí (od verze 3 se zapne učení). Odpovídá vždycky **200**, aby zkratka uměla ukázat i chybu:
 
 - povedlo se: `{"title": "Zkopírováno · zbývají 4 zdarma", "reply": "…"}`
 - nepovedlo se: `{"title": "Odpověď se nepovedla", "message": "…", "error": "kód"}` (pole `reply` chybí)
 - došly odpovědi zdarma: navíc `"url": "https://…/ucet#t=…"` (se zapnutým placením i u `unreadable`, s `?z=plocha`)
 - zkratka ještě nemá číslo: navíc `"id": "…"`, které si má uložit
+- zkratka verze 4 a na Railway je `CODEPSAT_SERVER_URL`: navíc `"server": "https://…"`, kam se má zkratka přestěhovat (viz [zkratka-iphone.md](zkratka-iphone.md))
 - `left` u povedené odpovědi: kolik odpovědí zdarma zbývá (`null` = předplatné). Čte ho `/napsat`, zkratka ne.
 
 Hlavička `X-Codepsat-Siroky: 1` řekne, že snímek je z počítače (chat může být jen v části okna). Posílá ji `/napsat`.

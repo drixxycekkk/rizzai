@@ -66,8 +66,10 @@ function talk(r) {
   const row = (t, d, cls = '') => { const x = el('div'); x.append(el('dt', '', t), el('dd', cls, d)); dl.append(x); };
   row('codepsat navrhl', r.reply || '–', 'ours');
   if (r.outcome === 'sent') row('Uživatel poslal', 'Přesně tohle');
+  else if (r.outcome === 'again') row('Uživatel chtěl jiný návrh', r.sent ? `Nakonec poslal: ${r.sent}` : 'Podržel tlačítko znovu a návrh neposlal');
   else if (r.sent) row(r.outcome === 'edited' ? 'Uživatel si to upravil' : 'Uživatel napsal něco jiného', r.sent);
   else row('Uživatel poslal', 'Zatím nevíme. Pozná se to z dalšího podržení ve stejném chatu.');
+  if (r.why) row('Jak AI chat pochopila', r.why);
   body.append(lines, dl);
   li.append(meta, body);
   return li;
@@ -154,10 +156,16 @@ function draw() {
   const all = whom.reduce((a, x) => a + x.n, 0);
   $('whom').replaceChildren(...(whom.length ? whom.map((x) => bar(x.label, `${pct(x.n, all)} %`, `· ${num(x.n)}`, x.n / whom[0].n)) : [el('li', '', 'Zatím žádné odpovědi.')]));
 
-  const known = fit.sent + fit.edited + fit.own;
-  $('fit').replaceChildren(...[['Poslali beze změny', fit.sent], ['Upravili si ho', fit.edited], ['Napsali něco jiného', fit.own]].map(([l, n]) => bar(l, `${pct(n, known)} %`, `· ${num(n)}`, known ? n / known : 0)));
+  const again = fit.again || 0; // starší databáze to ještě nepočítá
+  const known = fit.sent + fit.edited + fit.own + again;
+  $('fit').replaceChildren(...[['Poslali beze změny', fit.sent], ['Upravili si ho', fit.edited], ['Napsali něco jiného', fit.own], ['Chtěli jiný návrh', again]].map(([l, n]) => bar(l, `${pct(n, known)} %`, `· ${num(n)}`, known ? n / known : 0)));
   $('fit-note').textContent = known ? `Víme to u ${num(known)} návrhů. Pozná se to, jen když člověk podrží tlačítko ve stejném chatu znovu a má zapnuté učení.` : 'Zatím to nevíme u žádného návrhu. Pozná se to, až někdo podrží tlačítko ve stejném chatu znovu.';
 
+  // kolikrát ochrana proti zneužití někoho zastavila; v Railway jdou limity zvednout (CODEPSAT_DAILY_CAP, CODEPSAT_PER_IP…)
+  const limitsText = (l) => {
+    const parts = l ? [['denní strop', l.den], ['hodinový strop', l.hodina], ['moc z jedné sítě', l.sit], ['předplatitel nad denní limit', l.predplatne], ['nastavení', l.nastaveni]].filter(([, x]) => x) : [];
+    return parts.length ? parts.map(([t, x]) => `${t} ${num(x)}×`).join(', ') : 'nikoho';
+  };
   const KURZ = 22; // přibližně korun za dolar, jen aby šla cena číst v korunách
   const kc = (usd) => { const k = usd * KURZ; return k < 1 ? `${(k * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} hal` : `${k.toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} Kč`; };
   const facts = [
@@ -168,11 +176,13 @@ function draw() {
     ['…na jednu odpověď (průměr za období)', cost.perReply === null ? '–' : kc(cost.perReply)],
     ['Posledních pár odpovědí', cost.recent?.length ? cost.recent.slice(0, 5).map((x) => `${kc(x.usd)}${x.models.some((m) => m.includes('sonnet')) ? ' (Sonnet)' : ''}`).join(', ') : 'zatím žádné od restartu'],
     ['Otevřeli platbu', num(data.checkouts)],
+    ['Odpovědi do chatu kamaráda', num(data.friend || 0)],
+    ['Zastavily limity', limitsText(data.limits)],
     ['Přišli na pozvánku', `${num(invites.prislo)}${invites.prislo ? `, odměněno ${num(invites.odmeneno)}` : ''}`],
   ];
   $('facts').replaceChildren(...facts.map(([t, v]) => { const d = el('div'); d.append(el('dt', '', t), el('dd', '', v)); return d; }));
   $('errors').hidden = !data.errors.length;
-  const WHY = { timeout: 'AI psala moc dlouho', databaze: 'databáze neodpověděla', stripe: 'nešla otevřít platba', auth: 'klíč k AI neplatí', rate_limit: 'moc požadavků na AI', refusal: 'AI chat odmítla', network: 'AI nejde dosáhnout', api: 'chyba na straně AI', bad_request: 'AI nevzala požadavek (nebo došel kredit)', truncated: 'odpověď se nevešla', bad_json: 'AI vrátila nesmysl' };
+  const WHY = { timeout: 'AI psala moc dlouho', databaze: 'databáze neodpověděla', stripe: 'nešla otevřít platba', auth: 'klíč k AI neplatí', rate_limit: 'moc požadavků na AI', refusal: 'AI chat odmítla', network: 'AI nejde dosáhnout', api: 'chyba na straně AI', bad_request: 'AI nevzala požadavek (nebo došel kredit)', truncated: 'odpověď se nevešla', bad_json: 'AI vrátila nesmysl', prazdna: 'AI nic nenapsala', internal: 'chyba serveru', stripe_podpis: 'webhook ze Stripu má špatný podpis (STRIPE_WEBHOOK_SECRET)' };
   $('errs').replaceChildren(...data.errors.map((e) => { const li = el('li'); li.append(el('span', '', WHY[e.code] || e.code), el('span', '', new Date(e.at).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }))); return li; }));
 }
 

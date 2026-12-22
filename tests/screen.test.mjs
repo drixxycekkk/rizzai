@@ -29,6 +29,7 @@ ok('PNG a jiné formáty se neporovnávají (null)', fingerprint(Buffer.from('x'
 ok('stejný chat, jiná komprese → stejný', sameScreen(base, fp(screen(chatA), 55)));
 ok('jiné hodiny ve stavové liště → stejný', sameScreen(base, fp(screen(chatA, (r) => r(10, 8, 90, 30, 0)))));
 ok('oznámení přes horní lištu → stejný', sameScreen(base, fp(screen(chatA, (r) => r(8, 0, 392, 70, 80)))));
+ok('dvě oznámení pod sebou, skoro pětina obrazovky (i blynkr z minulého podržení) → stejný', sameScreen(base, fp(screen(chatA, (r) => r(8, 0, 392, 160, 80)))));
 ok('vložený text v poli pro psaní → stejný', sameScreen(base, fp(screen(chatA, (r) => r(30, 760, 330, 790, 20)))));
 ok('jiný chat se stejným rozložením → jiný', !sameScreen(base, fp(screen([['L', 150, 3], ['R', 220, 5], ['L', 290, 4], ['R', 360, 6], ['L', 430, 2]]))));
 ok('přibyla nová zpráva → jiný', !sameScreen(base, fp(screen([...chatA, ['R', 500, 3]]))));

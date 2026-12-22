@@ -44,13 +44,15 @@ create table if not exists public.codepsat_chats (
   chat text not null,                     -- přepis, na každém řádku jedna zpráva: „já: …“ nebo „protějšek: …“
   reply text,                             -- co codepsat navrhl
   sent text,                              -- co pak člověk opravdu poslal (pozná se z dalšího snímku stejného chatu)
-  outcome text,                           -- sent = poslal návrh, edited = upravil si ho, own = napsal něco jiného, prázdné = nevíme
+  outcome text,                           -- sent = poslal návrh, edited = upravil si ho, own = napsal něco jiného, again = chtěl jiný návrh, prázdné = nevíme
   tone text,                              -- zvolený tón
   sides_ok boolean,                       -- sedělo rychlé čtení „kdo co napsal“ s pečlivým přepisem
   model text,
   prompt text                             -- verze zadání (lib/prompt.mjs)
 );
 alter table public.codepsat_chats add column if not exists whom text; -- komu se píše (kamarad, rande, prace, obchod…), pozná to AI
+-- jak AI chat pochopila a kudy odpověď šla: situace, tah, odkud, jazyk, na_rade, kolikátý návrh to byl, cesta, ms, verze zkratky
+alter table public.codepsat_chats add column if not exists info jsonb;
 create index if not exists codepsat_chats_phone on public.codepsat_chats (phone, created_at desc);
 create index if not exists codepsat_chats_created on public.codepsat_chats (created_at);
 alter table public.codepsat_chats enable row level security;
@@ -62,12 +64,13 @@ create or replace view public.codepsat_prehled with (security_invoker = true) as
 select
   date_trunc('week', created_at)::date as tyden_od,
   count(*) as chatu,
-  count(outcome) as vime_co_poslali,
+  count(*) filter (where outcome in ('sent', 'edited', 'own')) as vime_co_poslali,
   count(*) filter (where outcome = 'sent') as poslali_navrh,
   count(*) filter (where outcome = 'edited') as upravili_si_ho,
   count(*) filter (where outcome = 'own') as napsali_neco_jineho,
-  round(100.0 * count(*) filter (where outcome in ('sent', 'edited')) / nullif(count(outcome), 0)) as pouzili_navrh_procent,
-  round(100.0 * count(*) filter (where sides_ok) / nullif(count(sides_ok), 0)) as kdo_co_napsal_sedi_procent
+  round(100.0 * count(*) filter (where outcome in ('sent', 'edited')) / nullif(count(*) filter (where outcome in ('sent', 'edited', 'own')), 0)) as pouzili_navrh_procent,
+  round(100.0 * count(*) filter (where sides_ok) / nullif(count(sides_ok), 0)) as kdo_co_napsal_sedi_procent,
+  count(*) filter (where outcome = 'again') as chteli_jiny_navrh
 from public.codepsat_chats
 group by 1
 order by 1 desc;
@@ -230,7 +233,8 @@ as $$
     'navrhy', (select jsonb_build_object(
       'sent', count(*) filter (where outcome = 'sent'),
       'edited', count(*) filter (where outcome = 'edited'),
-      'own', count(*) filter (where outcome = 'own')) from public.codepsat_chats, mez where (created_at at time zone 'Europe/Prague')::date >= mez.od),
+      'own', count(*) filter (where outcome = 'own'),
+      'again', count(*) filter (where outcome = 'again')) from public.codepsat_chats, mez where (created_at at time zone 'Europe/Prague')::date >= mez.od),
     'pozvanky', (select jsonb_build_object('prislo', count(*) filter (where invited_by is not null), 'odmeneno', count(*) filter (where invite_paid)) from lide)
   );
 $$;

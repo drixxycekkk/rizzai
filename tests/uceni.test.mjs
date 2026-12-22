@@ -1,0 +1,240 @@
+// Učení z chatů: co se z podržení pozná, co se zapamatuje a jak se to dostane k AI. AI i úložiště jsou tu napodobeniny v paměti.
+process.env.CODEPSAT_LEARN_RETRY = '30';
+const { createLearning, outcomeOf, resolve, replay, grow, casesOf, maskMore, similarity, toText, newSince } = await import('../lib/learning.mjs');
+const { ownMessages, habits, examples, usualMax } = await import('../lib/habits.mjs');
+const { replyRequest, styleRequest, textTurns, mineTurns, STYLE } = await import('../lib/prompt.mjs');
+const { fit, langOf } = await import('../lib/fit.mjs');
+
+let bad = 0;
+const ok = (label, cond, extra) => { if (!cond) bad += 1; console.log(cond ? 'ok   ' : 'CHYBA', label, cond ? '' : JSON.stringify(extra)?.slice(0, 600)); };
+const me = (text) => ({ from: 'me', text });
+const them = (text) => ({ from: 'them', text });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- co se stalo s návrhem ----------
+{
+  const chat = [me('asi nic moc dneska'), them('nechces nekam zajit vecer?')];
+  const row = (reply, more = {}) => ({ reply, messages: chat, outcome: null, sent: null, ...more });
+  let a = row('jasne, v osm u kina?');
+  let r = resolve([a], chat);
+  ok('chat se nezměnil a chce další návrh → again', r.length === 1 && r[0].row === a && r[0].outcome === 'again' && r[0].sent === null, r);
+  ok('…podruhé už se totéž nehlásí', resolve([row('x', { outcome: 'again' })], chat).length === 0);
+
+  a = row('jasne, v osm u kina?', { outcome: 'again' });
+  let b = row('a co zajit nekam na pivo?');
+  const later = [...chat, me('A co zajít někam na pivo'), them('jo to muzem')];
+  r = resolve([b, a], later);
+  ok('poslal druhý návrh: druhý je sent, první again i s tím, co poslal', r.find((x) => x.row === b)?.outcome === 'sent' && r.find((x) => x.row === a)?.outcome === 'again' && r.find((x) => x.row === a).sent === 'A co zajít někam na pivo', r.map((x) => [x.row.reply, x.outcome, x.sent]));
+  r = resolve([b, a], [...chat, me('jasne v osm u kina'), them('ok')]);
+  ok('vrátil se k prvnímu návrhu: sent má první', r.find((x) => x.row === a)?.outcome === 'sent' && r.find((x) => x.row === b)?.outcome === 'again', r.map((x) => [x.row.reply, x.outcome]));
+  r = resolve([b, a], [...chat, me('dneska fakt nestiham'), them('skoda')]);
+  ok('nepoužil žádný: „napsal něco jiného“ má ten poslední, starší jen again', r.find((x) => x.row === b)?.outcome === 'own' && r.find((x) => x.row === a)?.outcome === 'again', r.map((x) => [x.row.reply, x.outcome]));
+  ok('psal jen ten druhý → nevíme nic', resolve([row('x y z')], [...chat, them('hele?')]).length === 0);
+  const pes = [me('uni tohle valina?'), them('nee valina umi vysavat a tak')];
+  ok('jméno smazané jen v jednom přepisu: pořád stejný chat', newSince(pes, [me('uni tohle [jméno]?'), them('nee [jméno] umi vysavat a tak'), me('haha')])?.length === 1);
+  ok('…ale jiná zpráva se s ním nesplete', newSince(pes, [me('kde je [jméno]?'), them('nee [jméno] neumi vubec nic')]) === null && newSince([them('ahoj')], [them('[jméno]')]) === null);
+  ok('fotka přepsaná jednou jako [fotka] a podruhé jako [příspěvek] je pořád ta samá', newSince([me('could be us but u playin'), them('[gif]')], [me('could be us but u playin'), them('[fotka]')])?.length === 0);
+  ok('…druhá fotka za ní se pozná jako nová', newSince([me('could be us but u playin'), them('[gif]')], [me('could be us but u playin'), them('[fotka]'), them('[fotka]')])?.length === 1);
+  ok('jiný chat → nic', resolve([row('x y z')], [them('uplne jina konverzace tady'), me('moje jina zprava tam')]).length === 0);
+  ok('hotový osud se nepřepisuje', resolve([row('x', { outcome: 'own', sent: 'y' })], [...chat, me('x')]).length === 0);
+
+  ok('návrh poslaný s fotkou je pořád sent', outcomeOf('tady to mas', [me('[fotka]'), me('tady to mas')]).outcome === 'sent');
+  ok('návrh ve dvou bublinách je sent', outcomeOf('jo jasne, v osm u kina', [me('jo jasne'), me('v osm u kina')]).outcome === 'sent');
+  ok('pozdrav navíc před návrhem nevadí', outcomeOf('v osm u kina jak vzdycky', [me('cus'), me('v osm u kina jak vzdycky')]).outcome === 'sent');
+  ok('jen nálepka = napsal něco jiného', outcomeOf('tak jo', [me('[nálepka]')]).outcome === 'own');
+  ok('podobnost: moc rozdílná délka se nepočítá', similarity('ahoj', 'ahoj jak se dneska mas', { min: 0.8 }) === 0 && similarity('ahoj', 'Áhoj!') === 1);
+}
+
+// ---------- co se zapamatuje ----------
+{
+  const chat = [them('kam pujdem'), me('nekam ven asi')];
+  let s = grow(null, [...chat, me('jasne v osm u kina'), me('😭😭')], 'kamarad', [{ reply: 'jasne, v osm u kina?' }]);
+  ok('naše návrhy mezi jeho zprávy nepatří, samotné emoji ano', JSON.stringify(s.zpravy) === JSON.stringify([{ k: 'kamarad', t: 'nekam ven asi' }, { k: 'kamarad', t: '😭😭' }]) && s.fresh === 2, s);
+  s = grow(null, [me('jasne v osm u kina a vem i petra')], null, [{ reply: 'jasne, v osm u kina' }]);
+  ok('náš návrh s něčím navíc taky ne', s.zpravy.length === 0, s);
+  s = grow(null, [me('jo jasne'), me('v osm')], null, [{ reply: 'jo jasne, v osm', outcome: 'sent', sent: 'jo jasne v osm' }]);
+  ok('návrh poslaný po kouskách taky ne', s.zpravy.length === 0, s);
+  s = grow(null, [them('jdes?'), me('jj jasny')], null, [{ reply: 'jj jasny', messages: [them('uplne jiny chat s nekym'), me('o necem jinem')] }]);
+  ok('krátké „jj jasny“ v jiném chatu si napsal sám', s.zpravy.length === 1, s);
+  s = grow(grow(null, [me('jasne v osm u kina')], null, [{ reply: 'jasne, v osm u kina?' }]), [me('jasne v osm u kina'), me('uz se tesim')], null, [{ reply: 'neco uplne jineho' }]);
+  ok('naši odeslanou větu pozná i po čase, kdy už návrh mezi posledními není', JSON.stringify(s.zpravy.map((m) => m.t)) === '["uz se tesim"]', s);
+  s = grow({ zpravy: [{ k: null, t: 'nekam ven asi' }], fresh: 0 }, chat, 'rande', []);
+  ok('když se vztah pozná později, doplní se', s.zpravy.length === 1 && s.zpravy[0].k === 'rande' && s.fresh === 0, s);
+  s = { zpravy: [] };
+  s = grow(s, [me('dobry den poslu to zitra')], 'prace', []);
+  for (let i = 0; i < 200; i += 1) s = grow(s, [me(`zprava cislo ${i}`)], i % 2 ? 'kamarad' : 'rande', []);
+  ok('zprávy kamarádům nevytlačí ty z práce a záznam neroste donekonečna', s.zpravy.length === 81 && s.zpravy[0].k === 'prace' && s.zpravy.at(-1).t === 'zprava cislo 199' && s.samples.length === 40, s.zpravy.length);
+  s = grow({ samples: ['stara zprava'], text: 'Píšeš krátce.', fresh: 3 }, [me('nova zprava tady')], 'kamarad', []);
+  ok('starší záznam (jen samples) se převede a nic neztratí', s.zpravy.length === 2 && s.zpravy[0].t === 'stara zprava' && s.text === 'Píšeš krátce.' && s.fresh === 4, s);
+}
+
+// ---------- přepočítání starších chatů ----------
+{
+  const c1 = [me('asi nic moc dneska'), them('nechces nekam zajit vecer?')];
+  const c2 = [...c1, me('Jasně, v osm u kina'), them('platí')];
+  const c3 = [...c2, me('uz se tesim na popcorn'), them('ja taky')];
+  const rows = [
+    { id: 1, messages: c1, whom: 'kamarad', reply: 'a co pivo?', outcome: null, sent: null },
+    { id: 2, messages: c1, whom: 'kamarad', reply: 'jasne, v osm u kina?', outcome: 'own', sent: 'neco spatne' },
+    { id: 3, messages: c2, whom: 'kamarad', reply: 'super', outcome: null, sent: null },
+    { id: 4, messages: c3, whom: 'kamarad', reply: 'vezmu slany', outcome: 'sent', sent: 'vezmu slany' },
+  ];
+  const r = await replay(rows);
+  const by = Object.fromEntries(r.changes.map((c) => [c.id, c]));
+  ok('zpětně se pozná odmítnutý návrh i ten poslaný', by[1]?.outcome === 'again' && by[2]?.outcome === 'sent' && by[2].sent === 'Jasně, v osm u kina' && by[3]?.outcome === 'own', r.changes);
+  ok('co už z chatů poznat nejde, zůstane, jak bylo', !by[4] && r.rows[3].outcome === 'sent', r.rows[3]);
+  ok('z ukázek zmizí naše věty a jeho zůstanou', JSON.stringify(r.style.zpravy.map((m) => m.t)) === JSON.stringify(['asi nic moc dneska', 'uz se tesim na popcorn']), r.style.zpravy);
+}
+
+// ---------- jména ----------
+{
+  const names = ['Honza', 'Petra Nováková', 'Marek', 'Eva', 'Zuzka'];
+  const cases = { 'čau Honzo, piš Markovi': 'čau [jméno], piš [jméno]', 'viděl jsem Evu a Zuzce volal Petře Novákové': 'viděl jsem [jméno] a [jméno] volal [jméno] [jméno]', 'v pět u kina, je to event': 'v pět u kina, je to event', 'pošli to na 777 123 456': 'pošli to na [číslo]' };
+  for (const [a, b] of Object.entries(cases)) ok(`jména v jiném tvaru: ${b}`, maskMore(a, names) === b, maskMore(a, names));
+}
+
+// ---------- zvyky v číslech ----------
+const FRIEND = ['uz jedu domu a nestiham to', 'jj', 'ty jo to je hustý vole', 'nevim jestli to dneska stihnu', 'kdyz prijdes tak mi napis', 'mam ted hodne prace doma', 'proc jsi mi to nerekl driv', 'dneska vecer hrajem u nas', 'ok', 'to je uplne stejny jako vcera', 'kup mi cestou rohliky', 'asi to nechame na zitra', 'ja uz jsem tam byl', 'musim jeste vyvencit psa', 'nn', 'zitra uz mam volno', '😭😭', 'nekde to tu bude'];
+const WORK = ['Dobrý den, podklady pošlu zítra dopoledne.', 'Děkuji, v pondělí se Vám ozvu.', 'Dobrý den, faktura je v příloze.'];
+const LEARNED = { v: 2, zpravy: [...FRIEND.map((t) => ({ k: 'kamarad', t })), ...WORK.map((t) => ({ k: 'prace', t }))], text: 'Píšeš krátce a malými písmeny.', navrhy: 'Návrhy zkracuješ.', gender: 'muz' };
+{
+  const h = habits(ownMessages(LEARNED));
+  ok('zvyky: délka, písmena, háčky, čárky, začátek, smích, otázky', /obvykle \d až \d slov/.test(h) && h.includes('začíná malým písmenem') && h.includes('bez háčků') && h.includes('čárky ve větě nepíše') && h.includes('nezačíná slovy') && h.includes('„haha“ ani „xd“ nepíše') && h.includes('otázku na konec přidává málokdy'), h);
+  ok('…z pár zpráv se nic netvrdí', habits(FRIEND.slice(0, 5)) === '' && usualMax(FRIEND.slice(0, 5)) === null);
+  ok('…smích a emoji i s tím, jak často', /směje se v každé druhé zprávě \(„hh“\)/.test(habits(['to je fakt hh', 'jasny jdu na to', 'hh nevim', 'uz letim domu', 'hhh dobry', 'kde jsi', 'hh jj', 'zitra v pet'])), habits(['to je fakt hh', 'jasny jdu na to', 'hh nevim', 'uz letim domu', 'hhh dobry', 'kde jsi', 'hh jj', 'zitra v pet']));
+  ok('kamarádi a práce se nemíchají', ownMessages(LEARNED).length === FRIEND.length && ownMessages(LEARNED, 'obchod').length === 3 && ownMessages(LEARNED, 'rande').length === FRIEND.length);
+  ok('ukázky: nejvýš pár jednoslovných, nejnovější nakonec', examples(FRIEND, 8).length === 8 && examples(FRIEND, 8).at(-1) === 'nekde to tu bude' && examples(FRIEND, 8).filter((t) => !t.includes(' ')).length <= 2, examples(FRIEND, 8));
+}
+
+// ---------- co dostane AI ----------
+{
+  const q = replyRequest({ style: LEARNED });
+  ok('snímek: popis, čísla, co na návrzích mění, ukázky i to, jak píše do práce', ['Takhle uživatel obvykle píše', 'Spočítané z jeho zpráv: obvykle', 'Návrhy zkracuješ.', 'v mužském rodě', '- „nekde to tu bude“', 'Do práce, zákazníkům a cizím lidem píše takhle:\n- „Dobrý den, podklady pošlu zítra dopoledne.“', 'drž se snímku'].every((x) => q.includes(x)), q);
+  const friend = replyRequest({ style: LEARNED, mine: true, whom: 'kamarad' });
+  ok('kamarádovi: žádné ukázky z práce', friend.includes('„nekde to tu bude“') && !friend.includes('Dobrý den'), friend);
+  const work = replyRequest({ style: LEARNED, mine: true, whom: 'obchod' });
+  ok('zákazníkovi: žádné zprávy kamarádům ani jejich čísla', work.includes('„Děkuji, v pondělí se Vám ozvu.“') && !work.includes('rohliky') && !work.includes('bez háčků'), work);
+  const only = { ...LEARNED, zpravy: LEARNED.zpravy.filter((m) => m.k === 'kamarad') };
+  ok('do práce ještě nepsal: řekne se, že má být slušně', /piš slušně a s háčky/.test(replyRequest({ style: only, mine: true, whom: 'prace' })) && !replyRequest({ style: only, mine: true, whom: 'prace' }).includes('rohliky'));
+  ok('ukázky pomáhají už od třetí zprávy, popis být nemusí', replyRequest({ style: { zpravy: FRIEND.slice(0, 4).map((t) => ({ k: null, t })) } }).includes('Ukázky jeho zpráv') && !replyRequest({ style: { zpravy: FRIEND.slice(0, 2).map((t) => ({ k: null, t })) } }).includes('Ukázky'));
+  ok('nikdo naučený: zadání jako dřív', replyRequest({}) === 'Napiš, co mám odepsat.' && replyRequest({ style: null, mine: true }) === '');
+  const last = [me('jj'), them('co delas?')];
+  ok('nejvýš tolik slov, kolik sám píše', /nejvýš 6 slov/.test(textTurns(last, { vztah: 'kamarad', lang: 'cz' }, '', 6).at(-1).content) && /nejvýš 8 slov/.test(mineTurns([them('a'), me('jj')], '', 'cs', 'kamarad', 8).at(-1).content));
+  ok('jazyk „cz“ je čeština, ne cizí jazyk', langOf('cz') === 'cs' && langOf('Czech') === 'cs' && langOf('slk') === 'sk' && langOf('en-US') === 'en' && !/jazyk/.test(textTurns(last, { lang: 'cz' }, '').at(-1).content) && !/Jazyk/.test(mineTurns([them('a'), me('jj')], '', 'CZ').at(-1).content) && /jazyk: en/.test(textTurns(last, { lang: 'English' }, '').at(-1).content));
+
+  const cases = casesOf([
+    { reply: 'jo jasne, v osm?', outcome: 'edited', sent: 'v osm', messages: [them('kdy prijdes')] }, { reply: 'super', outcome: 'sent', sent: 'super', messages: [them('platí')] },
+    { reply: 'nevime nic', outcome: null, sent: null, messages: [] }, { reply: 'a co pivo?', outcome: 'again', sent: null, messages: [them('kam jdem')] }, { reply: 'hahaha', outcome: 'own', sent: '[nálepka]', messages: [them('x')] },
+  ]);
+  ok('do popisu stylu jdou známé osudy návrhů, neznámé a samotné nálepky ne', cases.length === 3, cases);
+  const sr = styleRequest({ messages: LEARNED.zpravy, cases });
+  ok('…zvlášť kamarádi, zvlášť práce, a co s návrhy udělal', /kamarádům, rodině a na rande:\n- „uz jedu/.test(sr) && /zákazníkům a cizím lidem:\n- „Dobrý den/.test(sr) && sr.includes('na „kdy prijdes“ AI navrhla „jo jasne, v osm?“: upravil na „v osm“') && sr.includes('AI navrhla „super“: poslal beze změny') && sr.includes('AI navrhla „a co pivo?“: chtěl jiný'), sr);
+  ok('…schéma chce i to, co na návrzích mění', STYLE.schema.required.includes('navrhy'));
+}
+
+// ---------- poslední úprava odpovědi ----------
+{
+  const own = ownMessages(LEARNED);
+  const f = (want, reply, samples = own, lang = 'cs') => { const g = fit(reply, [], samples, lang); ok(`úprava: ${reply} → ${want}`, g === want, g); };
+  f('platim pivem plot je odolny ja taky', 'platím pivem, plot je odolný, já taky');
+  f('to je smula', 'tak to je smůla');
+  f('ne, prijdu az v osm', 'ne, přijdu až v osm');
+  f('tak se stav vecer', 'Tak se stav večer');
+  f('bude to 1,5 hodiny asi', 'bude to 1,5 hodiny, asi');
+  f('Dobrý den, ano, v pondělí to bude hotové.', 'Dobrý den, ano, v pondělí to bude hotové.', ownMessages(LEARNED, 'prace'));
+  f('Dobrý den, ano, v pondělí to bude hotové.', 'Dobrý den, ano, v pondělí to bude hotové.', ownMessages({ zpravy: FRIEND.map((t) => ({ k: 'kamarad', t })) }, 'obchod'));
+}
+
+// ---------- celé učení ----------
+function world({ row = {}, read, style } = {}) {
+  const phone = { learn: true, style: null, ...row };
+  const chats = []; const logs = []; const seen = { read: 0, style: [] };
+  const phones = {
+    get: async () => structuredClone(phone), set: async (id, f) => { Object.assign(phone, structuredClone(f)); },
+    chats: {
+      recent: async (id, n) => structuredClone(chats.slice(-n).reverse()), add: async (c) => { chats.push(structuredClone({ id: chats.length + 1, sent: null, outcome: null, ...c })); },
+      update: async (id, f) => { Object.assign(chats.find((c) => c.id === id), f); }, clear: async () => { chats.length = 0; }, purge: async () => {},
+    },
+  };
+  const ai = {
+    model: 'claude-haiku-5-5',
+    read: async (x) => { seen.read += 1; return { kind: 'chat', app: 'instagram', names: [], private: false, ...(await read(x, seen.read)) }; },
+    style: async (x) => { seen.style.push(structuredClone(x)); return style || { text: 'Píšeš krátce.', navrhy: 'Návrhy zkracuješ.', gender: 'muz' }; },
+  };
+  const L = createLearning({ ai, phones, log: (x) => logs.push(x), days: 0 });
+  return { L, phone, chats, logs, seen, hold: async (job) => { L.observe({ phone: 'p', ...job }); await L.drain(); } };
+}
+{
+  let chat = [me('asi nic moc dneska'), them('nechces nekam zajit vecer s Honzou?')];
+  const w = world({ read: async () => ({ messages: chat, names: ['Honzou', 'Honza'] }) });
+  await w.hold({ id: 1, reply: 'jasne, v osm u kina?', nth: 1, route: 'sonnet', model: 'claude-sonnet-5-5', ms: 3100, version: 4, info: { situace: '„nechces zajit“ pozvání s Honzou', tah: 'zeptej_se', odkud: 'vi_jen_uzivatel', lang: 'cz', turn: 'them', rozepsano: 'tajny text', pauza: 'ne' }, whom: 'kamarad' });
+  await w.hold({ id: 1, reply: 'a co zajit s Honzíkem na pivo?', nth: 2, whom: 'kamarad' });
+  ok('další návrh na stejné obrazovce se uloží a snímek se kvůli němu nečte znovu', w.chats.length === 2 && w.seen.read === 1 && w.chats[1].chat === w.chats[0].chat, [w.chats, w.seen.read]);
+  ok('…první je označený jako odmítnutý', w.chats[0].outcome === 'again' && w.chats[1].outcome === null, w.chats.map((c) => c.outcome));
+  ok('…jméno v jiném tvaru se smaže', w.chats[1].reply === 'a co zajit s [jméno] na pivo?', w.chats[1].reply);
+  const i = w.chats[0].info;
+  ok('rozbor: jak to AI pochopila, kudy a jak rychle, bez jmen a bez rozepsaného textu', i.situace === '„nechces zajit“ pozvání s [jméno]' && i.tah === 'zeptej_se' && i.odkud === 'vi_jen_uzivatel' && i.jazyk === 'cs' && i.navrh === 1 && i.cesta === 'sonnet' && i.ms === 3100 && i.zkratka === 4 && i.rozepsano === true && !('pauza' in i) && !/tajny|Honz/.test(JSON.stringify(w.chats)), i);
+  ok('…a model, který odpověď opravdu napsal', w.chats[0].model === 'claude-sonnet-5-5' && w.chats[1].model === 'claude-haiku-5-5');
+  chat = [...chat, me('a co zajit na pivo'), them('jo to muzem')];
+  await w.hold({ id: 2, reply: 'tak v osm' });
+  ok('poslal druhý návrh: nic z toho se nenaučí jako jeho styl', w.chats[1].outcome === 'edited' || w.chats[1].outcome === 'sent', w.chats.map((c) => [c.reply, c.outcome]));
+  ok('…v ukázkách je jen to, co napsal sám', JSON.stringify(w.phone.style.zpravy.map((m) => m.t)) === JSON.stringify(['asi nic moc dneska']), w.phone.style.zpravy);
+  ok('komu píše, se u stejného chatu doplní z minula', w.chats[2].whom === 'kamarad', w.chats[2].whom);
+  ok('v logu není text chatu', !/pivo|kina|nechces|Honz/.test(w.logs.join('\n')), w.logs);
+}
+{
+  const w = world({ read: async () => ({ messages: [me('tajne zdravi'), them('co je ti')], private: true }) });
+  await w.hold({ id: 1, reply: 'to je mi lito' });
+  await w.hold({ id: 1, reply: 'drz se' });
+  ok('citlivý chat: neuloží se ani další návrh a snímek se nečte dvakrát', w.chats.length === 0 && w.seen.read === 1 && !w.phone.style, [w.chats, w.logs]);
+}
+{
+  const w = world({ read: async (x, n) => { if (n === 1) throw Object.assign(new Error('moc'), { code: 'rate_limit' }); return { messages: [me('ahoj jak je'), them('dobry')] }; } });
+  await w.hold({ id: 1, reply: 'super' });
+  ok('když je AI chvilku přetížená, přepis se zkusí znovu a neztratí se', w.chats.length === 1 && w.seen.read === 2, w.logs);
+  const x = world({ read: async () => { throw Object.assign(new Error('spatne'), { code: 'bad_request' }); } });
+  await x.hold({ id: 1, reply: 'super' });
+  ok('…chybný požadavek se neopakuje', x.seen.read === 1 && x.chats.length === 0 && /učení chyba: spatne/.test(x.logs.join()), x.logs);
+  const y = world({ read: async (j, n) => { if (n === 1) throw Object.assign(new Error('spatne'), { code: 'bad_request' }); return { messages: [me('ahoj jak je'), them('dobry')] }; } });
+  await y.hold({ id: 1, reply: 'super' }); await y.hold({ id: 1, reply: 'to rad slysim' });
+  ok('…když se první přepis nepovedl, další návrh si snímek přečte sám', y.chats.length === 1 && y.seen.read === 2);
+}
+{
+  // starší záznam: v ukázkách naše věta, osudy návrhů chybí
+  const w = world({ row: { style: { samples: ['asi nic moc dneska', 'v osm u kina jak vzdycky'], text: 'Starý popis.', gender: 'muz', fresh: 2 } }, read: async () => ({ messages: [them('uplne jiny chat dneska'), me('jeste nevim co bude')] }) });
+  const c1 = [me('asi nic moc dneska'), them('nechces nekam zajit vecer?')];
+  const texts = ['uz jedu domu a nestiham', 'kup mi cestou rohliky', 'zitra uz mam volno', 'musim jeste vyvencit psa', 'nekde to tu bude', 'proc jsi to nerekl', 'dneska hrajem u nas', 'to je jako vcera', 'asi to nechame byt'];
+  const add = (messages, reply, more) => w.chats.push({ id: w.chats.length + 1, chat: toText(messages), reply, whom: 'kamarad', outcome: null, sent: null, ...more });
+  add(c1, 'a co pivo?'); add(c1, 'v osm u kina jak vzdycky?');
+  add([...c1, me('v osm u kina jak vzdycky'), them('platí')], 'super');
+  for (const t of texts) add([them(`zprava k tomu ${t}`), me(t)], 'nic');
+  await w.hold({ id: 7, reply: 'uvidime' });
+  ok('starší záznam se jednou přepočítá ze všech uložených chatů', w.phone.style.v === 2 && !w.phone.style.zpravy.some((m) => /kina/.test(m.t)) && w.phone.style.zpravy.length === 11 && w.chats[0].outcome === 'again' && w.chats[1].outcome === 'sent', [w.phone.style, w.chats.slice(0, 3)]);
+  ok('…a popis stylu se rovnou napíše znovu, i s tím, co na návrzích mění', w.seen.style.length === 1 && w.phone.style.text === 'Píšeš krátce.' && w.phone.style.navrhy === 'Návrhy zkracuješ.' && w.phone.style.fresh === 0 && w.seen.style[0].cases.length === 2, w.seen.style[0]?.cases);
+  await w.hold({ id: 8, reply: 'dobry' });
+  ok('…podruhé už ne', w.logs.filter((x) => /přepočítaný/.test(x)).length === 1, w.logs);
+}
+{
+  let n = 0;
+  const texts = ['uz jedu domu a nestiham', 'kup mi cestou rohliky', 'zitra uz mam volno', 'musim jeste vyvencit psa', 'nekde to tu bude', 'proc jsi to nerekl', 'dneska hrajem u nas', 'asi to nechame byt'];
+  const w = world({ read: async () => { n += 1; return { messages: [them(`${texts[n - 1].split('').reverse().join('')} ze?`), me(texts[n - 1])] }; } });
+  for (let i = 1; i <= 8; i += 1) await w.hold({ id: i, reply: 'x' });
+  ok('první popis stylu po 8 vlastních zprávách', w.seen.style.length === 1 && w.phone.style.fresh === 0);
+  for (let i = 1; i <= 10; i += 1) await w.hold({ id: 8, reply: `navrh ${i}` });
+  ok('i odmítnuté návrhy popis stylu časem obnoví', w.seen.style.length === 2 && w.seen.style[1].cases.length === 10, [w.seen.style.length, w.phone.style.fresh]);
+}
+{
+  const w = world({ read: async () => { await sleep(40); return { messages: [me('rozdelana zprava'), them('hm')] }; } });
+  w.L.observe({ phone: 'p', id: 1, reply: 'a' });
+  await sleep(10);
+  w.L.observe({ phone: 'p', id: 1, reply: 'b' });
+  await w.L.forget('p');
+  await w.L.drain(); await sleep(20);
+  ok('vypnutí uprostřed: nezůstane přepis ani další návrh', w.chats.length === 0 && w.phone.style === null, [w.chats, w.phone]);
+  w.phone.learn = true;
+  await w.hold({ id: 1, reply: 'c' });
+  ok('…a po zapnutí se čte znovu, z paměti nic nezbylo', w.seen.read >= 2 && w.chats.length === 1, w.seen.read);
+}
+
+console.log(bad ? `\nneshod ${bad}` : '\nučení v pořádku');
+process.exit(bad ? 1 : 0);

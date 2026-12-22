@@ -165,12 +165,12 @@ function renderInvite(i, over) {
   const got = [];
   if (i.claimed) got.push(`Od kamaráda máš ${i.friend} ${odpovedi(i.friend)} navíc.`);
   if (i.done) got.push(`Díky tobě ${i.done === 1 ? 'už píše' : i.done < 5 ? 'už píšou' : 'už píše'} ${i.done} ${kamaradi(i.done)}.`);
-  if (i.waiting) got.push(`Čeká se na ${i.waiting === 1 ? 'jednoho, až dostane' : `${i.waiting}, až dostanou`} ${i.after} odpovědi.`);
-  if (!got.length) got.push(`Odměnu dostaneš, až bude mít kamarád ${i.after} odpovědi. Platí nejvýš pro ${i.max} lidí.`);
+  if (i.waiting) got.push(`Čeká se na ${i.waiting === 1 ? 'jednoho, až dostane' : `${i.waiting}, až dostanou`} ${i.after} ${odpovedi(i.after)}.`);
+  if (!got.length) got.push(`Odměnu dostaneš, až bude mít kamarád ${i.after} ${odpovedi(i.after)}. Platí nejvýš pro ${i.max} lidí.`);
   $('inv-state').textContent = nbsp(got.join(' '));
 }
 $('inv-send').addEventListener('click', async () => {
-  const text = `Nevíš, co odepsat? codepsat to napíše tak, jak píšeš ty. Ode mě máš ${invite.friend} odpovědí navíc.`;
+  const text = `Nevíš, co odepsat? codepsat to napíše tak, jak píšeš ty. Ode mě máš ${invite.friend} ${odpovedi(invite.friend)} navíc.`;
   if (navigator.share) { try { await navigator.share({ text, url: invite.url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(invite.url); $('inv-send').textContent = 'Odkaz je zkopírovaný'; setTimeout(() => { $('inv-send').textContent = 'Poslat odkaz'; }, 2500); } catch { $('inv-state').textContent = invite.url; }
 });

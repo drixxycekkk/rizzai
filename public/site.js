@@ -292,7 +292,7 @@ again();
 // ---------- pozvánka ----------
 /** Kdo už v tomhle prohlížeči otevřel nastavení, má tu rovnou svůj kód. Ostatním QR kód otevře web. */
 async function invite(terms) {
-  $('inv-p').textContent = `Ty dostaneš ${terms.me}\u00a0odpovědí zdarma, kamarád ${terms.friend}\u00a0navíc.${terms.off ? ` S\u00a0předplatným máš k\u00a0tomu ${terms.off}\u00a0% slevu na další platbu.` : ''}`;
+  $('inv-p').textContent = `Ty dostaneš ${terms.me}\u00a0${odpovedi(terms.me)} zdarma, kamarád ${terms.friend}\u00a0navíc.${terms.off ? ` S\u00a0předplatným máš k\u00a0tomu ${terms.off}\u00a0% slevu na další platbu.` : ''}`;
   let mine = null;
   try {
     const post = (url, o) => fetch(url, { method: 'POST', ...o }).then((r) => (r.ok ? r.json() : null));
