@@ -556,7 +556,8 @@ ok('přepis: nízké úsilí, stejný snímek, v zadání je i navržená odpov�
   c = claudeSeen.length;
   await e3(id, 'ok', chat);
   two = claudeSeen.slice(c).filter((y) => y.task === 'text');
-  ok('třetí podržení zná oba předchozí návrhy', two.length === 1 && two[0].roles.at(-1).includes('prvni navrh') && two[0].roles.at(-1).includes('uplne jiny napad'), two);
+  ok('třetí podržení zná oba předchozí návrhy', two[0].roles.at(-1).includes('prvni navrh') && two[0].roles.at(-1).includes('uplne jiny napad'), two);
+  ok('…a když AI vrátí zase to samé, kontrola si jednou řekne o jiné', two.length === 2 && two[1].roles.at(-1).includes('Je skoro stejný'), two.map((y) => y.roles.at(-1)));
   x = await e3(id, 'ok', { messages: [them('posli mi prosim ten soubor'), me('hned to bude')], reply: 'uz to letim poslat', other: 'SMES' });
   ok('jiný chat hned potom: běžná odpověď, žádná směs', x.reply === 'uz to letim poslat', x);
   x = await e3(id, 'ok', { messages: [them('posli mi prosim ten soubor'), me('hned to bude'), them('diky, uz to mam')], reply: 'neni zac', other: 'SMES' });

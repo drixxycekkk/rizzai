@@ -33,7 +33,7 @@ t('těším se...','těším se...',['píšu ti']);
 }
 
 {
-  const { promises, safer } = await import('../lib/fit.mjs');
+  const { promises } = await import('../lib/fit.mjs');
   let zle = 0; const c = (want, ...a) => { const g = promises(...a); if (g !== want) { zle++; console.log('CHYBA pojistka', g, a[0]); } };
   c(true, 'Mám ho ještě, kdy ho potřebuješ?', 'nemáš ještě ten stan?', []);
   c(true, 'Dobrý den, děkuji. Vyhovoval by nám čtvrtek dopoledne, prosím.', 'můžu ve čtvrtek nebo v pátek dopoledne. Co Vám vyhovuje?', []);
@@ -42,9 +42,10 @@ t('těším se...','těším se...',['píšu ti']);
   c(false, 'radši čtvrtek, ať to nevisí', 'Co úterý večer, nebo čtvrtek?', []);
   c(false, 'mám ho doma', 'máš ten stan?', ['mam ho doma']);
   c(false, 'Podívám se, kolik můžu přidat.', 'Kolik dáš ty?', []);
-  const s = safer('Mám ho ještě, kdy?', ['Mám ho ještě, kdy?', 'mrknu, jestli ho ještě mám. na kdy?'], 'nemáš ještě ten stan?', []);
-  if (s !== 'mrknu, jestli ho ještě mám. na kdy?') { zle++; console.log('CHYBA safer', s); }
-  if (safer('mám ho', ['mám ho', 'jo mám'], 'máš ho?', []) !== 'mám ho') { zle++; console.log('CHYBA safer bez náhrady'); }
+  c(true, 'nemůžu, už něco mám', 'pomůžeš mi v sobotu?', []);
+  c(true, 'nemám čas', 'pomůžeš mi v sobotu?', []);
+  c(false, 'nemám čas', 'pomůžeš mi v sobotu?', ['nemam cas cely vikend']);
+  c(true, 'yeah i can bring it', 'can you bring the tent?', []);
   console.log(zle ? `${zle} CHYB pojistky` : 'pojistka v pořádku');
 }
 

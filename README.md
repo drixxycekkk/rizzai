@@ -148,7 +148,8 @@ Další adresy:
 | `CODEPSAT_EFFORT` | `low` | úsilí modelu; vyšší je pomalejší a dražší |
 | `CODEPSAT_THINK` | vypnuté | `1` = vedle rychlé odpovědi poběží i ta s rozmyšlením předem (lepší, ale s příručkou trvá přes 10 s) |
 | `CODEPSAT_WAIT` | `4500` | kolik milisekund nejvýš čekat na odpověď s rozmyšlením, pak odejde ta rychlá |
-| `CODEPSAT_SLOW` | `5000` | jen Sonnet 5.6 a novější: když do téhle doby (ms) nezačne psát, dostane tentýž chat i Sonnet 5.5 a platí, co je dřív hotové |
+| `CODEPSAT_CHECK` | zapnutá | `0` vypne kontrolu hotové odpovědi (`lib/check.mjs`): slib za uživatele, opakování, prázdná reakce, strojová fráze a moc dlouhý text se jednou napíšou znovu |
+| `CODEPSAT_SLOW` | `3000` | jen Sonnet 5.6 a novější: když do téhle doby (ms) nezačne psát, dostane tentýž chat i Sonnet 5.5 a platí, co je dřív hotové |
 | `STRIPE_SECRET_KEY` | – | tajný klíč Stripe; bez něj, ceny a webhooku je placení vypnuté |
 | `STRIPE_PRICE` | – | ID ceny předplatného (`price_…`) |
 | `STRIPE_WEBHOOK_SECRET` | – | podpisový klíč webhooku (`whsec_…`) |
@@ -189,12 +190,13 @@ server.mjs          server: web, API, odpovědi zdarma, denní stropy
 lib/ai.mjs          volání Claude API: odpověď, přepis, styl, chyby
 lib/prompt.mjs      zadání pro model a tvar toho, co vrací
 lib/fit.mjs         srovná odpověď podle toho, jak člověk píše (háčky, velká písmena, tečka, emoji)
+lib/check.mjs       kontrola hotové odpovědi a důvod pro jednu opravu
 lib/learning.mjs    učení na pozadí: přepis, mazání jmen, co člověk poslal, styl
 lib/image.mjs       vytažení obrázku z požadavku a kontrola formátu
 lib/ids.mjs         číslo zkratky, jeho otisk a podepsané odkazy na nastavení
 lib/phones.mjs      počty odpovědí, nastavení, předplatné a přepisy (Supabase, nebo soubory)
 lib/tones.mjs       tóny odpovědí a pokyny pro model
-lib/mozek/          příručka od Opusu, podle které Haiku odpovídá (odpoved.md, a dalsi.md, když naposled psal uživatel)
+lib/mozek/          příručka od Opusu, podle které Haiku odpovídá (odpoved.md)
 lib/billing.mjs     Stripe: cena, platba, portál, webhooky
 lib/try.mjs         vyzkoušení na úvodu: připravená odpověď, když AI zrovna nejde
 lib/assets.mjs      soubory webu: komprese, otisky v adresách (dlouhá cache), bezpečnostní hlavičky
@@ -217,7 +219,7 @@ Cena za token je stejná, ale tenhle model přemýšlí před každou odpovědí
 
 - chce nejnižší úsilí a co nejmíň přemýšlení a nechá na něj místo v limitu,
 - nepoužije odpověď, která nedodržela tvar,
-- pošle tentýž chat Sonnetu 5.5, když nový model vrátí chybu nebo do 5 s nezačne psát. Odmítnutý chat jinam neposílá.
+- pošle tentýž chat Sonnetu 5.5, když nový model vrátí chybu nebo do 3 s nezačne psát. Odmítnutý chat jinam neposílá.
 
 Překlep v názvu modelu nebo model, ke kterému účet nemá přístup, odpovědi taky nezastaví: píše Sonnet 5.5 a důvod je v logu.
 

@@ -477,9 +477,11 @@ async function reply(req, res) {
     stats.hit(`v_${r.email ? 'email' : r.whom || 'nejasne'}`);
     stats.hit(`cesta_${r.route || 'haiku'}`); // podíl Haiku a Sonnetu v přehledu
     if (r.trimmed) stats.hit('orez_prekladu');
+    if (r.fixed) stats.hit(`oprava_${r.fixed}`); // kontrola našla chybu a druhý pokus ji nemá (lib/check.mjs)
+    if (r.flaw) stats.hit(`vada_${r.flaw}`); // chyba zůstala: oprava se nepovedla nebo na ni nebyl čas
     // cena až po chvilce: zastavená volání se dopočítají, až doběhnou
     if (r.spent) setTimeout(() => log(`cena odpovědi: ${(stats.replyCost(r.spent) * 100).toFixed(2)} centu`), 2000).unref();
-    log(`odpověď ok ${Date.now() - started} ms, cesta ${r.route}${r.trimmed ? ', překlad oříznut' : ''}, ${Math.round(image.length / 1024)} kB → ${Math.round(small.data.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
+    log(`odpověď ok ${Date.now() - started} ms, cesta ${r.route}${r.fixed ? `, opraveno: ${r.fixed}` : r.flaw ? `, neopraveno: ${r.flaw}` : ''}${r.trimmed ? ', překlad oříznut' : ''}, ${Math.round(image.length / 1024)} kB → ${Math.round(small.data.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
     let title = r.foreign ? okTitle(plan.left, 'Ať kamarád odepíše', ':') : okTitle(plan.left, before.length ? 'Jiná odpověď' : 'Zkopírováno');
     if (r.foreign) stats.hit('pro_kamarada');
     // úplně první odpověď: ať každý ví, že jiný návrh je jen o podržení dál
@@ -491,7 +493,7 @@ async function reply(req, res) {
     sendJSON(res, 200, { ...extra, title, reply: r.reply, left: plan.left });
     const ms = Date.now() - started;
     const id = read || (reads += 1);
-    shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now(), fp, info: r.info, nth, read: id, full: read ? shown.get(phone)?.full : null });
+    shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-6), at: Date.now(), fp, info: r.info, nth, read: id, full: read ? shown.get(phone)?.full : null });
     if (!r.foreign) remember(phone, r.used); // odpověď za kamaráda o tomhle člověku nic neříká
     // přepis do textu a učení až teď, ať na ně nikdo nečeká
     // E-maily se neukládají vůbec: jsou v nich jména, firmy a podpisy a styl chatů by jen popletly.

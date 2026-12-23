@@ -15,6 +15,7 @@ export const SCENES = {
       humor: 'Jestli mě tam někdo donese, tak jo.',
       short: 'Možná, dám vědět.',
       warm: 'To zní dobře, dlouho jsme nikde nebyli. Dám ti vědět.',
+      sad: 'Asi by mi to prospělo. Kam se jde?',
     },
   },
   rande: {
@@ -67,6 +68,7 @@ export const SCENES = {
       humor: 'Záleží, jestli bude řízek.',
       short: 'Ještě nevím, dám vědět.',
       warm: 'To by bylo hezké, dlouho jsme se neviděli. Dám ti vědět.',
+      sad: 'Bylo by hezké tě vidět. Dám ti vědět.',
     },
   },
   bazar: {

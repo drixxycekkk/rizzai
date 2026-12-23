@@ -22,8 +22,8 @@ const seen = []; const warm = [];
 const taskOf = (p) => (p.za_uzivatele ? 'text' : p.kdo ? 'mine' : p.names ? 'read' : p.last ? 'reply' : p.style ? 'style' : 'try');
 const answers = {
   // konec chatu je text: řádek na bublinu, na začátku strana
-  reply: () => ({ kind: 'chat', cizi: scene.cizi || 'ne', last: scene.last.map((m) => `${m.side === 'vpravo' ? 'P' : 'L'}: ${m.text}`).join('\n'), lang: 'cs', rozepsano: scene.rozepsano || '', podvod: scene.podvod || 'ne', pauza: scene.pauza || 'ne', vztah: scene.vztah || 'kamarad', situace: 's', odkud: 'nic_nechce', tah: 'zareaguj', reply: scene.reply, problem: '' }),
-  text: () => ({ za_uzivatele: 'nic', reply: scene.second }),
+  reply: () => ({ kind: 'chat', cizi: scene.cizi || 'ne', last: scene.last.map((m) => `${m.side === 'vpravo' ? 'P' : 'L'}: ${m.text}`).join('\n'), lang: 'cs', rozepsano: scene.rozepsano || '', podvod: scene.podvod || 'ne', pauza: scene.pauza || 'ne', vztah: scene.vztah || 'kamarad', situace: 's', odkud: scene.odkud || 'nic_nechce', tah: scene.tah || 'zareaguj', reply: scene.reply, problem: '' }),
+  text: () => ({ za_uzivatele: 'nic', reply: Array.isArray(scene.second) ? scene.second.shift() : scene.second }),
   mine: () => ({ kdo: 'ja', reply: scene.second }),
   read: () => ({ kind: 'chat', app: 'instagram', messages: scene.last, names: [], private: false }),
   try: () => ({ reply: scene.reply }),
@@ -197,6 +197,41 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   ok('…a když už velký byl, čte se jednou', r.out.foreign && pics(r) === 'AAAA', [r.out, pics(r)]);
   const note = (info) => textTurns(L('posli mi kod z sms'), { vztah: 'cizi', ...info }, '').at(-1).content;
   ok('jiný nápad u podvodu: ví, že má jen odmítnout', /podvod: jen krátce a slušně odmítni/.test(note({ podvod: 'ano' })) && !/podvod/.test(note({ podvod: 'ne' })), note({ podvod: 'ano' }));
+}
+
+// ---------- kontrola hotové odpovědi ----------
+{
+  const { ai } = await brain({ CODEPSAT_MODEL: NEW });
+  const tasks = (r) => r.asked.map((x) => x.task).join();
+  const ASK = { last: L('cau', '>no nazdar', 'pomuzes mi v sobotu s nabytkem?'), odkud: 'vi_jen_uzivatel', tah: 'zeptej_se' };
+  let r = await hold(ai, { ...ASK, reply: 'prijdu a vezmu auto', second: 'a na jak dlouho to vidis?' });
+  await sleep(50); // cena se dopíše chvilku po odpovědi
+  ok('slib za uživatele: jednou se napíše znovu, i s důvodem', r.out.reply === 'a na jak dlouho to vidis?' && r.out.fixed === 'slib' && r.out.route === 'sonnet-oprava' && tasks(r) === 'reply,text' && /neprošel kontrolou: „prijdu a vezmu auto“/.test(r.asked[1].body.messages.at(-1).content) && r.out.spent.length === 2, [r.out, tasks(r)]);
+  ok('…oprava snímek znovu neposílá', r.asked[1].body.messages.every((m) => typeof m.content === 'string'));
+  r = await hold(ai, { ...ASK, reply: 'nemuzu, neco mam', second: 'nestiham to' });
+  ok('…když je špatně i druhý pokus, zůstane první a ví se to', r.out.reply === 'nemuzu, neco mam' && r.out.flaw === 'slib' && !r.out.fixed && tasks(r) === 'reply,text', r.out);
+  r = await hold(ai, { ...ASK, reply: 'prijdu', rozepsano: 'prijdu' });
+  ok('…co uživatel sám rozepsal, se nekontroluje', r.out.reply === 'prijdu' && tasks(r) === 'reply', [r.out, tasks(r)]);
+  r = await hold(ai, { last: L('dneska jsem konecne udelala ridicak'), reply: 'to je fakt tuff', second: 'gratuluju, kdy me svezes?' });
+  ok('prázdná reakce se napíše znovu', r.out.reply === 'gratuluju, kdy me svezes?' && r.out.fixed === 'prazdne', r.out);
+  const slang = { recent: [{ words: ['tuff'] }, { words: ['tuff'] }] };
+  r = await hold(ai, { last: L('koupil jsem si novy boty'), reply: 'ty boty musi bejt tuff', second: 'a jakou barvu?' }, slang);
+  ok('zakázané slovo, které AI stejně napsala, projde druhým pokusem', r.out.reply === 'a jakou barvu?' && r.out.fixed === 'slovo' && /„tuff“/.test(r.asked[1].body.messages.at(-1).content), r.out);
+  const first = await hold(ai, {});
+  r = await hold(ai, { second: ['Jo, kam?', 'a co kino?'] }, { seen: { last: first.out.last, texts: ['jo, kam?'], info: first.out.info, same: true } });
+  ok('jiný návrh, který je zase stejný, se opraví', r.out.reply === 'a co kino?' && r.out.fixed === 'stejne' && r.out.same, r.out);
+  ok('…a jde jinou cestou než minule', /minulé návrhy šly cestou „zareaguj“, teď zkus jinou/.test(r.asked[0].body.messages.at(-1).content), r.asked[0].body.messages.at(-1).content);
+  r = await hold(ai, { vztah: 'prace', last: L('Dobrý den, stihnete to do pátku?'), reply: 'Jo, hned se na to podívám hh 😭' });
+  ok('při vykání žádné „jo“, smích ani emoji', r.out.reply === 'Ano, hned se na to podívám', r.out);
+  r = await hold(ai, {});
+  ok('odpověď v pořádku: žádné volání navíc', r.asked.length === 1 && !r.out.fixed && !r.out.flaw, r.out);
+}
+{
+  process.env.CODEPSAT_CHECK = '0';
+  const { ai } = await brain({ CODEPSAT_MODEL: NEW });
+  delete process.env.CODEPSAT_CHECK;
+  const r = await hold(ai, { odkud: 'vi_jen_uzivatel', reply: 'prijdu' });
+  ok('CODEPSAT_CHECK=0 kontrolu vypne', r.asked.length === 1 && r.out.reply === 'prijdu', r.out);
 }
 
 // ---------- záloha ----------
