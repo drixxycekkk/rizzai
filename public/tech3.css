@@ -17,7 +17,8 @@
 h1, h2 { margin-left: -0.036em; }
 h1, .part .lang-h, #stB h2, .faq h2 { font-size: var(--f-a); letter-spacing: -0.04em; line-height: 0.97; }
 h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); letter-spacing: -0.038em; line-height: 0.99; }
-.cap h2 { margin: 0; }
+.cap h2 { display: block; margin: 0; } /* vysvětlení začíná vždycky pod nadpisem */
+.cap { text-wrap: balance; }
 .tel .try-note b, .try-note b { font-size: var(--f-m); }
 
 /* ---------- texty ---------- */
@@ -65,9 +66,9 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   .foot-row, .benz .foot-row, .talk .foot-row { grid-template-columns: minmax(0, 1fr); gap: calc(1.4 * var(--u)); bottom: 5.4svh; }
   .foot-row h2 { max-width: none; }
   .foot-row .sub, .talk .foot-row .sub { justify-self: start; max-width: none; }
-  .work .foot-row { grid-template-columns: 1fr minmax(0, 430px) 1fr; column-gap: 40px; }
-  .work h2 { grid-area: 1 / 1; max-width: 7em; }
-  .work .foot-row .sub { grid-area: 2 / 1; max-width: 22em; }
+  .work .foot-row { grid-template-columns: minmax(max-content, 1fr) minmax(0, 430px) 1fr; column-gap: 40px; } /* první sloupec nikdy není užší než nadpis */
+  .work h2 { grid-area: 1 / 1; max-width: none; }
+  .work .foot-row .sub { grid-area: 2 / 1; max-width: 20em; }
   .work .drop { grid-area: 1 / 2 / 3 / 3; align-self: end; }
   .benz .shade { background: linear-gradient(transparent 46%, rgba(0, 0, 0, 0.3) 66%, rgba(0, 0, 0, 0.5) 75%, rgba(0, 0, 0, 0.92) 83%, #000); } /* nadpis leží přes značku auta, tak je pod ním tma */
   .end-row { display: block; }
@@ -99,10 +100,12 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   .hero .ctas { row-gap: 2px; margin-top: 2.2svh; }
   .lead { margin-top: 1.7svh; }
   .ctas .free-n { display: block; flex-basis: auto; margin: 0; }
-  .ctas .free-n span, #stB h2 br, .inv-t h2 br { display: none; }
+  .lead br, .ctas .free-n span, #stB h2 br, .inv-t h2 br, .faq h2 br { display: none; }
   .after .ctas { gap: 4px 18px; }
   .hold.longer { --hl: 6px; }
   .whom-head { top: 66px; }
+  .fan-head h2 { margin-inline: var(--side); }
+  #stB h2 { max-width: none; }
   #stA h2 { max-width: none; }
   #stA .sub { margin-top: 14px; }
   #stA .ctas { margin-top: 18px; }
@@ -122,7 +125,7 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
 /* nejužší telefony: v patičce zůstane jen značka, poznámka u tlačítka ustoupí telefonu a nadpis hodinám */
 @media (max-width: 350px) {
   .foot .brand { gap: 0; font-size: 0; }
-  .ctas .free-n, .lead br { display: none; }
+  .ctas .free-n { display: none; }
   .isl-t { font-size: 12px; }
   .isl-go { margin: 0 5px; padding: 0 9px; font-size: 12.5px; }
   .work .foot-row { gap: 6px; }

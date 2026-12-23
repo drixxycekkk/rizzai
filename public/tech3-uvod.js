@@ -154,6 +154,11 @@ function sentence(h) {
 const trySec = $('zkus'), talk = $('talk'), app = $('try-app'), hold = $('try-hold');
 const made = new Map(); // tón → slib odpovědi
 const TONE = { auto: 'Podle chatu', flirt: 'Víc flirtu', humor: 'Víc humoru', short: 'Stručně', warm: 'Mile' };
+// čím se zkouška ozve u koho (jména a zprávy jsou v ukazky.js)
+const CALL = {
+  kamarad: 'Kuba se bojí, že nežiješ', rande: 'Hlavně nepiš „dobrý, a\u00a0ty?“', prace: 'Klára čeká na\u00a0prezentaci a\u00a0ty taky', nabidka: 'Martin prodává reklamu, neutíkej',
+  rodina: 'Píše máma, tak radši\u00a0hned', bazar: 'Někdo\u00a0chce\u00a0tvoje\u00a0kolo. A\u00a0slevu', email: 'Teď slušně, píše pan\u00a0Novák',
+};
 let scene = 'kamarad', said = '', turn = 0; // turn: když člověk začne znovu, staré odpovědi se zahodí
 let mine = null; // bublina s napsanou odpovědí
 let tel = false; // chat je displej 3D telefonu (počítač), jinak je přes celou šířku
@@ -207,7 +212,7 @@ async function start(text, src) {
   write('auto'); // ať je odpověď hotová, než člověk tlačítko podrží
   await wait(560);
   if (my !== turn) return;
-  if (about) note([...rest, 'To všechno je vidět z\u00a0jedné zprávy.'].join(' '), about.replace(/\.$/, ''));
+  if (about) note([...rest, 'To všechno na tebe práskla jedna zpráva.'].join(' '), about.replace(/\.$/, ''));
   await wait(900);
   if (my !== turn) return;
   const dots = say('them', null);
@@ -287,7 +292,7 @@ async function answer(tone) {
   }
   for (const b of moods) b.disabled = false;
   if (d.ready) note('Tuhle odpověď máme napsanou dopředu. V\u00a0telefonu ji napíše AI podle tvého chatu.', 'Takhle nějak to vypadá');
-  else note('Napsala to AI a\u00a0viděla přitom jedinou tvoji zprávu. V\u00a0telefonu uvidí celý chat. Nic jsme si neuložili.', 'Zní to jako ty?');
+  else note('Napsala to AI podle jediné tvojí zprávy, v\u00a0telefonu jich uvidí celou obrazovku. Nic jsme si neuložili.', 'Zní to jako ty?');
 }
 
 function clock() { const d = new Date(); $('try-clock').textContent = $('qr-clock').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; } // na telefonu je opravdu tolik, kolik je
@@ -306,7 +311,7 @@ function again(first) {
     only('write');
   };
   if (first) write(); else shift([$('act')], write);
-  note(tel ? 'Vyber odpověď v\u00a0telefonu, nebo něco napiš. Ta klávesnice fakt funguje.' : 'Vyber odpověď, nebo napiš vlastní.', `Odepiš ${s.to}`);
+  note(tel ? 'Vyber odpověď v\u00a0telefonu, nebo něco napiš. Ta klávesnice fakt funguje.' : 'Vyber odpověď, nebo napiš vlastní.', CALL[scene] || `Odepiš ${s.to}`);
   if (!first) [...talk.children, ...$('starts').children].forEach((e, k) => { if (!calm) e.animate([{ transform: 'scale(0.4)', opacity: 0 }, { opacity: 1, offset: 0.14 }, { transform: 'none', opacity: 1 }], { duration: 614, delay: k * 60, easing: curve('--pop'), fill: 'backwards' }); });
 }
 $('write').addEventListener('submit', (e) => { e.preventDefault(); start($('try-text').value, $('write')); });
@@ -695,7 +700,7 @@ film.begun.then(() => { tryLayout(); studioLayout(); scrolled(); });
 // ---------- pozvánka ----------
 /** Kdo už v tomhle prohlížeči otevřel nastavení, má tu rovnou svůj kód. Ostatním QR kód otevře web. */
 async function invite(terms) {
-  $('inv-n').textContent = `Dostaneš ${terms.me}\u00a0${odpovedi(terms.me)} zadarmo a\u00a0kamarád ${terms.friend}\u00a0navíc.`;
+  $('inv-n').textContent = `Dostaneš ${terms.me}\u00a0${odpovedi(terms.me)} zadarmo. Kamarád ${terms.friend}\u00a0navíc a\u00a0už žádnou výmluvu.`;
   $('inv-off').textContent = terms.off ? `S\u00a0předplatným máš k\u00a0tomu slevu ${terms.off}\u00a0% na další platbu.` : '';
   K.plus = [terms.me, terms.friend]; K.gain = [];
   let own = null;
@@ -714,7 +719,7 @@ async function invite(terms) {
   } catch { $('inv-qr').src = qr; }
   if (own) { $('inv-state').classList.add('own'); $('inv-state').textContent = 'Tohle je tvoje pozvánka. Odpovědi ti přičteme, až kamarád začne blynkr používat.'; film.begun.then(() => { studioLayout(); onScroll(); }); }
   b.addEventListener('click', async () => {
-    if (navigator.share && phone) { try { await navigator.share({ text: 'Tohle tlačítko za tebe odepíše. Až zas nebudeš vědět, co mi napsat, tak drž 😄', url: link }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    if (navigator.share && phone) { try { await navigator.share({ text: 'Tohle tlačítko za tebe odepíše. Výmluvy ti právě došly 😄', url: link }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(link); b.textContent = 'Odkaz je zkopírovaný'; setTimeout(() => { b.textContent = 'Poslat odkaz'; }, 2500); } catch { $('inv-state').textContent = link; }
   });
 }
@@ -735,8 +740,11 @@ async function invite(terms) {
     else if (!add) $('endFree').textContent = `${first} máš zadarmo, bez karty a\u00a0registrace.`;
     if (copy.offsetHeight !== was) film.begun.then(film.fit);
     freeName = all ? `${all} ${odpovedi(all)} zadarmo` : 'Přidat do iPhonu';
-    if (gift) { film.begun.then(() => setTimeout(() => toast('Dárek od kamaráda', `Máš ${gift}\u00a0${odpovedi(gift)} navíc, dohromady ${all}\u00a0zadarmo.`, 6500), 1600)); }
-    if (free) $('price-h').textContent = `${free === 1 ? 'První odpověď' : first.replace(/\u00a0(?=\D)/, ' ')} ${free > 1 && free < 5 ? 'jsou' : 'je'}\u00a0na\u00a0nás`;
+    if (gift) { film.begun.then(() => setTimeout(() => toast('Kamarád ti něco naznačuje', `Dává ti ${gift}\u00a0${odpovedi(gift)} navíc, dohromady ${all}\u00a0zadarmo.`, 6500), 1600)); }
+    if (free) { // počet odpovědí zadarmo určuje server
+      $('price-h').textContent = `${free === 1 ? 'Jednoho člověka' : `${free}\u00a0${free < 5 ? 'lidi' : 'lidí'}`} usmíříš zadarmo`;
+      $('price-free').textContent = `${free}\u00a0${odpovedi(free)} na\u00a0zkoušku. Kartu ani registraci po\u00a0tobě nechceme.`;
+    }
   }
   const settle = () => film.begun.then(() => { tryLayout(); studioLayout(); film.measureIsland(); onScroll(); });
   if (s?.invite) invite(s.invite);
