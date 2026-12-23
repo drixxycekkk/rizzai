@@ -269,7 +269,7 @@ function buildLift() {
 
 // ---------- rozvržení ----------
 const L = { vw: 1, vh: 1, sh: 1, m: false, U: 1, f: 1 }, sWhom = $('sWhom'), talk = $('sTalk');
-const SAY = ['Podrž', 'Čte', 'Píše', 'Pošli'], WHERE = 'v posteli, v autě, na rande, u moře', ALPHABET = `${SAY.join('')}${WHERE}Mmuzavecrxd.ůžč${people.map((el) => el.textContent).join('')}${more?.dataset.abc || ''}`;
+const SAY = ['Drž', 'Čte', 'Píše', 'Pošli'], WHERE = 'v posteli, ve vaně, na rande, u moře', ALPHABET = `${SAY.join('')}${WHERE}Mmuzavecrxd.ůžč${people.map((el) => el.textContent).join('')}${more?.dataset.abc || ''}`;
 const P = []; // polohy telefonu na zastávkách 0–4
 const F = {}; // telefonní a fotografické kompozice
 const pose = (x, y, k, rx, ry, rz) => ({ x, y: y + L.cy, z: 0, k, rx: rx * rad, ry: ry * rad, rz: rz * rad, f: L.f });
@@ -407,7 +407,7 @@ function layoutLetters(m, edge) {
     const ed = fit(done, vw * 0.515, sh * 0.34); hang(done, ed, vw - edge - done.wide * ed);
   }
   hang(G.where, m ? Math.min(vw * 0.268, sh * 0.2) : Math.min(vw * 0.2, sh * 0.34), 0);
-  const mid = G.where.list[11]; G.whereAt = -(G.where.list[9].rest + mid.rest + mid.g.x1 * G.where.k) / 2; // na zastávce je uprostřed „v autě“
+  const mid = G.where.list[14]; G.whereAt = -(G.where.list[9].rest + mid.rest + mid.g.x1 * G.where.k) / 2; // na zastávce je uprostřed „ve vaně“
   typed(m, edge);
   // válec se jmény: na počítači vlevo, na mobilu přes celou šířku; jeho obzor je těsně za okrajem okna
   // (na mobilu se pět jmen vejde přesně mezi nadpis a bubliny s dvouřádkovou odpovědí)
@@ -597,7 +597,7 @@ function draw(now) {
   linksBox.classList.toggle('off', s > 4.08);
   body.classList.toggle('in', s > 4.64);
 
-  // úvodní text a tlačítko „Podrž“ u skutečného tlačítka na telefonu
+  // úvodní text a tlačítko „Drž“ u skutečného tlačítka na telefonu
   const hero = 1 - seg(s, 0.04, 0.34);
   show($('sHero'), hero > 0);
   $('sHero').style.opacity = hero;
@@ -888,7 +888,7 @@ const drops = async (id, win, ok) => {
 };
 // „kde jsi?“ se ve dvě ráno ptá každý
 const ASKS = [
-  ['Tomáš', 'kde jsi? čekáme na tebe', 'jsem na benzínce, za 20\u00A0min jsem u\u00A0vás'],
+  ['Tomáš', 'kde jsi? pizza stydne', 'jsem na benzínce, za 20\u00A0min jsem u\u00A0vás'],
   ['Máma', 'Kde jsi? Už jsou dvě ráno.', 'jen tankuju, mami. za chvíli jsem doma'],
   ['Kája', 'kde jsi? nemůžu spát', 'ještě tankuju. mám ti vzít něco sladkého?'],
 ];
@@ -1067,14 +1067,14 @@ document.addEventListener('click', (e) => {
   history.replaceState(null, '', a.hash === '#top' ? location.pathname + location.search : a.hash);
 });
 
-// ---------- „Podrž“: opravdu zmáčkne tlačítko na telefonu ----------
+// ---------- „Drž“: opravdu zmáčkne tlačítko na telefonu ----------
 const HOLD = 620;
 let h0 = 0, hr = 0, held = false;
 function holdFrame(now) {
   const k = clamp((now - h0) / HOLD);
   hold.style.setProperty('--k', k.toFixed(3));
   if (k < 1) hr = requestAnimationFrame(holdFrame);
-  else { held = true; endHold(); runDemo(); }
+  else { held = true; clearTimeout(hintT); pill('Drž'); endHold(); runDemo(); }
 }
 function startHold(e) {
   if (e.button) return;
@@ -1104,7 +1104,14 @@ async function runDemo() { // stejné jako smyčka, jen tlačítko už je zmáč
   turn = (turn + 1) % chats.length;
   heroLoop(700);
 }
+let hintT = 0;
+function pill(text) { hold.classList.toggle('longer', text !== 'Drž'); hold.firstElementChild.textContent = text; F.holdW = hold.offsetWidth; wake(); }
+function hint(e) { // krátké ťuknutí nestačí, tlačítko to řekne
+  if (e.type !== 'pointerup' || held || !hold.classList.contains('down')) return;
+  clearTimeout(hintT); pill('Drž dýl'); hintT = setTimeout(pill, 1900, 'Drž');
+}
 hold.addEventListener('pointerdown', startHold);
+hold.addEventListener('pointerup', hint);
 ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => hold.addEventListener(ev, endHold));
 hold.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) { clean(); load(chats[turn]); spr.to = 1; wake(); setTimeout(() => { spr.to = 0; }, 260); runDemo(); } } });
 hold.addEventListener('contextmenu', (e) => e.preventDefault());

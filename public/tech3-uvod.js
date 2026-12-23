@@ -147,7 +147,7 @@ function habits(text) {
 function sentence(h) {
   const how = [h.short && 'krátce', h.small && 'malými písmeny', h.bare && 'bez háčků', h.marks && 's háčky'].filter(Boolean);
   const list = how.length > 1 ? `${how.slice(0, -1).join(', ')} a\u00a0${how.at(-1)}` : how[0];
-  const end = [list && `Píšeš ${list}.`, h.dot ? 'Na konci děláš tečku.' : h.open && 'Tečku na konci nedáváš.', h.laugh && `Směješ se ‚${h.laugh}‘.`, h.emoji && `Používáš ${h.emoji}.`].filter(Boolean);
+  const end = [list && `Píšeš ${list}.`, h.dot ? 'Na konci děláš tečku.' : h.open && 'Tečku na konci nedáváš.', h.laugh && `Směješ se „${h.laugh}“.`, h.emoji && `Používáš ${h.emoji}.`].filter(Boolean);
   return end.slice(0, 3);
 }
 
@@ -695,7 +695,7 @@ film.begun.then(() => { tryLayout(); studioLayout(); scrolled(); });
 // ---------- pozvánka ----------
 /** Kdo už v tomhle prohlížeči otevřel nastavení, má tu rovnou svůj kód. Ostatním QR kód otevře web. */
 async function invite(terms) {
-  $('inv-n').textContent = `Dostaneš ${terms.me}\u00a0${odpovedi(terms.me)} zdarma a\u00a0kamarád ${terms.friend}\u00a0navíc.`;
+  $('inv-n').textContent = `Dostaneš ${terms.me}\u00a0${odpovedi(terms.me)} zadarmo a\u00a0kamarád ${terms.friend}\u00a0navíc.`;
   $('inv-off').textContent = terms.off ? `S\u00a0předplatným máš k\u00a0tomu slevu ${terms.off}\u00a0% na další platbu.` : '';
   K.plus = [terms.me, terms.friend]; K.gain = [];
   let own = null;
@@ -714,7 +714,7 @@ async function invite(terms) {
   } catch { $('inv-qr').src = qr; }
   if (own) { $('inv-state').classList.add('own'); $('inv-state').textContent = 'Tohle je tvoje pozvánka. Odpovědi ti přičteme, až kamarád začne blynkr používat.'; film.begun.then(() => { studioLayout(); onScroll(); }); }
   b.addEventListener('click', async () => {
-    if (navigator.share && phone) { try { await navigator.share({ text: 'Tohle tlačítko za tebe odepíše. Ať na tebe příště nečekám tři dny 😄', url: link }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    if (navigator.share && phone) { try { await navigator.share({ text: 'Tohle tlačítko za tebe odepíše. Až zas nebudeš vědět, co mi napsat, tak drž 😄', url: link }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(link); b.textContent = 'Odkaz je zkopírovaný'; setTimeout(() => { b.textContent = 'Poslat odkaz'; }, 2500); } catch { $('inv-state').textContent = link; }
   });
 }
@@ -725,10 +725,10 @@ async function invite(terms) {
   const gift = s?.invite && /(?:^|; )codepsat_p=/.test(document.cookie) ? s.invite.friend : 0; // přišel přes odkaz od kamaráda
   if (s) {
     const all = free + gift, first = `${free === 1 ? 'První' : free < 5 ? 'První' : 'Prvních'} ${free}\u00a0${odpovedi(free)}`;
-    $('freeN').textContent = !free ? 'Bez registrace.' : gift ? `Od kamaráda máš ${gift}\u00a0${odpovedi(gift)} navíc, dohromady ${all}\u00a0zdarma.` : `${first} máš zdarma.`;
-    $('endFree').textContent = all ? `${gift ? `Máš ${all}\u00a0${odpovedi(all)} zdarma` : `${first} máš zdarma`} a\u00a0přidání zabere\u00a0minutu.` : 'Přidání zabere minutu a\u00a0registrovat se nemusíš.';
-    freeName = all ? `${all} ${odpovedi(all)} zdarma` : 'Přidat do iPhonu';
-    if (gift) { film.begun.then(() => setTimeout(() => toast('Dárek od kamaráda', `Máš ${gift}\u00a0${odpovedi(gift)} navíc, dohromady ${all}\u00a0zdarma.`, 6500), 1600)); }
+    $('freeN').textContent = !free ? 'Bez registrace.' : gift ? `Od kamaráda máš ${gift}\u00a0${odpovedi(gift)} navíc, dohromady ${all}\u00a0zadarmo.` : `${first} máš zadarmo.`;
+    $('endFree').textContent = all ? `${gift ? `Máš ${all}\u00a0${odpovedi(all)} zadarmo` : `${first} máš zadarmo`} a\u00a0přidání zabere\u00a0minutu.` : 'Přidání zabere minutu a\u00a0registrovat se nemusíš.';
+    freeName = all ? `${all} ${odpovedi(all)} zadarmo` : 'Přidat do iPhonu';
+    if (gift) { film.begun.then(() => setTimeout(() => toast('Dárek od kamaráda', `Máš ${gift}\u00a0${odpovedi(gift)} navíc, dohromady ${all}\u00a0zadarmo.`, 6500), 1600)); }
     if (free) $('price-h').textContent = `${free === 1 ? 'První odpověď' : first.replace(/\u00a0(?=\D)/, ' ')} ${free > 1 && free < 5 ? 'jsou' : 'je'}\u00a0na\u00a0nás`;
   }
   const settle = () => film.begun.then(() => { tryLayout(); studioLayout(); film.measureIsland(); onScroll(); });
