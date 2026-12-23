@@ -257,9 +257,18 @@ async function writeFor(phone, write, fp) {
   const prev = shown.get(phone);
   if (!prev || Date.now() - prev.at > SHOWN_FOR) return { r: await write(null), before: [] };
   // same: obrazovka je stejná jako minule (porovnání obrázků bez AI), takže se snímek nečte vůbec
-  const r = await write({ last: prev.last, texts: prev.texts, info: prev.info, same: sameScreen(prev.fp, fp) });
+  const r = await write({ last: prev.last, texts: prev.texts, info: prev.info, full: prev.full, same: sameScreen(prev.fp, fp) });
   return r.same ? { r, before: prev.texts, nth: prev.nth + 1, read: prev.read } : { r, before: [] };
 }
+
+// ---------- Co bylo v posledních odpovědích ----------
+// AI píše každou odpověď zvlášť a neví, že „hh“ nebo „tuff“ dala i do té minulé. Server si proto pamatuje, co z toho v posledních
+// odpovědích bylo (jen smích, emoji a neobvyklá slova, jen v paměti a nejvýš den), a lib/spice.mjs podle toho rozhodne.
+const SPICE_FOR = 24 * 60 * 60 * 1000;
+const spices = new Map(); // otisk zkratky → { at, list }
+setInterval(() => { for (const [phone, s] of spices) if (Date.now() - s.at > SPICE_FOR) spices.delete(phone); }, 60 * 60 * 1000).unref();
+const recentOf = (phone) => spices.get(phone)?.list || [];
+const remember = (phone, used) => { if (used) spices.set(phone, { at: Date.now(), list: [...recentOf(phone), used].slice(-10) }); };
 
 // ---------- Známé zkratky ----------
 // Kdo tlačítko používá opakovaně, u toho server už ví tón a styl. Psát proto začne hned a odečtení odpovědi
@@ -393,7 +402,7 @@ async function reply(req, res) {
   const forReply = less ? { type: less.type, data: less.data.toString('base64') } : picture;
   const smartOkFor = (settings) => !billing.enabled || SMART_FREE || Boolean(settings.plus);
   const write = (settings) => writeFor(phone, (seen) => ai.reply(
-    { image: forReply, big: less && picture, ...settings, seen, wide, smartOk: smartOkFor(settings) }, { signal: controller.signal },
+    { image: forReply, big: less && picture, ...settings, seen, wide, recent: recentOf(phone), smartOk: smartOkFor(settings) }, { signal: controller.signal },
   ), fp);
   let writing = null; // odpověď rozepsaná dřív, než se ozvala databáze
   if (billing.enabled) {
@@ -482,7 +491,8 @@ async function reply(req, res) {
     sendJSON(res, 200, { ...extra, title, reply: r.reply, left: plan.left });
     const ms = Date.now() - started;
     const id = read || (reads += 1);
-    shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now(), fp, info: r.info, nth, read: id });
+    shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now(), fp, info: r.info, nth, read: id, full: read ? shown.get(phone)?.full : null });
+    if (!r.foreign) remember(phone, r.used); // odpověď za kamaráda o tomhle člověku nic neříká
     // přepis do textu a učení až teď, ať na ně nikdo nečeká
     // E-maily se neukládají vůbec: jsou v nich jména, firmy a podpisy a styl chatů by jen popletly.
     // chat kamaráda (fotka nebo jeho screenshot) není styl uživatele, z toho se neučí
@@ -490,6 +500,7 @@ async function reply(req, res) {
       learning.observe({
         phone, id, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone), whom: r.whom,
         info: r.info, nth, route: r.route, model: r.model, ms, version,
+        onRead: (messages) => { const s = shown.get(phone); if (s?.read === id) s.full = messages; },
       });
     }
     return undefined;
@@ -691,7 +702,7 @@ async function api(req, res, url) {
     if (typeof body.on !== 'boolean') return sendJSON(res, 400, { code: 'bad_value' });
     try {
       if (body.on) await phones.set(phone, { learn: true, learn_at: new Date().toISOString() });
-      else await learning.forget(phone);
+      else { await learning.forget(phone); spices.delete(phone); }
       return sendJSON(res, 200, { learn: await learnView(await phones.get(phone)) });
     } catch (e) {
       log(`úložiště (učení): ${e.message}`);

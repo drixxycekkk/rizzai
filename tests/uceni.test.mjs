@@ -30,11 +30,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   r = resolve([b, a], [...chat, me('dneska fakt nestiham'), them('skoda')]);
   ok('nepoužil žádný: „napsal něco jiného“ má ten poslední, starší jen again', r.find((x) => x.row === b)?.outcome === 'own' && r.find((x) => x.row === a)?.outcome === 'again', r.map((x) => [x.row.reply, x.outcome]));
   ok('psal jen ten druhý → nevíme nic', resolve([row('x y z')], [...chat, them('hele?')]).length === 0);
-  const pes = [me('uni tohle valina?'), them('nee valina umi vysavat a tak')];
-  ok('jméno smazané jen v jednom přepisu: pořád stejný chat', newSince(pes, [me('uni tohle [jméno]?'), them('nee [jméno] umi vysavat a tak'), me('haha')])?.length === 1);
+  const pes = [me('umi tohle rufus?'), them('nee rufus umi jen aportovat a tak')];
+  ok('jméno smazané jen v jednom přepisu: pořád stejný chat', newSince(pes, [me('umi tohle [jméno]?'), them('nee [jméno] umi jen aportovat a tak'), me('haha')])?.length === 1);
   ok('…ale jiná zpráva se s ním nesplete', newSince(pes, [me('kde je [jméno]?'), them('nee [jméno] neumi vubec nic')]) === null && newSince([them('ahoj')], [them('[jméno]')]) === null);
-  ok('fotka přepsaná jednou jako [fotka] a podruhé jako [příspěvek] je pořád ta samá', newSince([me('could be us but u playin'), them('[gif]')], [me('could be us but u playin'), them('[fotka]')])?.length === 0);
-  ok('…druhá fotka za ní se pozná jako nová', newSince([me('could be us but u playin'), them('[gif]')], [me('could be us but u playin'), them('[fotka]'), them('[fotka]')])?.length === 1);
+  ok('fotka přepsaná jednou jako [fotka] a podruhé jako [příspěvek] je pořád ta samá', newSince([me('takhle budem vypadat za rok'), them('[gif]')], [me('takhle budem vypadat za rok'), them('[fotka]')])?.length === 0);
+  ok('…druhá fotka za ní se pozná jako nová', newSince([me('takhle budem vypadat za rok'), them('[gif]')], [me('takhle budem vypadat za rok'), them('[fotka]'), them('[fotka]')])?.length === 1);
   ok('jiný chat → nic', resolve([row('x y z')], [them('uplne jina konverzace tady'), me('moje jina zprava tam')]).length === 0);
   ok('hotový osud se nepřepisuje', resolve([row('x', { outcome: 'own', sent: 'y' })], [...chat, me('x')]).length === 0);
 
@@ -101,7 +101,7 @@ const LEARNED = { v: 2, zpravy: [...FRIEND.map((t) => ({ k: 'kamarad', t })), ..
   const h = habits(ownMessages(LEARNED));
   ok('zvyky: délka, písmena, háčky, čárky, začátek, smích, otázky', /obvykle \d až \d slov/.test(h) && h.includes('začíná malým písmenem') && h.includes('bez háčků') && h.includes('čárky ve větě nepíše') && h.includes('nezačíná slovy') && h.includes('„haha“ ani „xd“ nepíše') && h.includes('otázku na konec přidává málokdy'), h);
   ok('…z pár zpráv se nic netvrdí', habits(FRIEND.slice(0, 5)) === '' && usualMax(FRIEND.slice(0, 5)) === null);
-  ok('…smích a emoji i s tím, jak často', /směje se v každé druhé zprávě \(„hh“\)/.test(habits(['to je fakt hh', 'jasny jdu na to', 'hh nevim', 'uz letim domu', 'hhh dobry', 'kde jsi', 'hh jj', 'zitra v pet'])), habits(['to je fakt hh', 'jasny jdu na to', 'hh nevim', 'uz letim domu', 'hhh dobry', 'kde jsi', 'hh jj', 'zitra v pet']));
+  ok('…u smíchu jen jak ho píše, ne jak často (o tom rozhoduje lib/spice.mjs)', /když se směje, píše „hh“(?!.*v každé)/.test(habits(['to je fakt hh', 'jasny jdu na to', 'hh nevim', 'uz letim domu', 'hhh dobry', 'kde jsi', 'hh jj', 'zitra v pet'])), habits(['to je fakt hh', 'jasny jdu na to', 'hh nevim', 'uz letim domu', 'hhh dobry', 'kde jsi', 'hh jj', 'zitra v pet']));
   ok('kamarádi a práce se nemíchají', ownMessages(LEARNED).length === FRIEND.length && ownMessages(LEARNED, 'obchod').length === 3 && ownMessages(LEARNED, 'rande').length === FRIEND.length);
   ok('ukázky: nejvýš pár jednoslovných, nejnovější nakonec', examples(FRIEND, 8).length === 8 && examples(FRIEND, 8).at(-1) === 'nekde to tu bude' && examples(FRIEND, 8).filter((t) => !t.includes(' ')).length <= 2, examples(FRIEND, 8));
 }

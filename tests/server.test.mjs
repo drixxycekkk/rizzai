@@ -34,10 +34,11 @@ const claude = http.createServer(async (req, res) => {
   const first = body.messages.at(-1).content;
   const parts = Array.isArray(first) ? first : [{ type: 'text', text: first }];
   const image = parts.find((p) => p.type === 'image');
+  const said = parts.filter((p) => p.type === 'text').map((p) => p.text).join('\n\n'); // co víme o člověku jde před snímek, úkol až za něj
   const img = image ? Buffer.from(image.source.data, 'base64').toString('latin1') : '';
   const kase = (img.match(/CASE:([a-z]+);/) || [])[1] || 'ok';
   const data = textRound ? (byChat.get(String(body.messages.at(-1).content).split('\n')[0]) || {}) : mineRound ? (byChat.get(body.messages.at(-2)?.content.split('\n').at(-1)) || {}) : JSON.parse(Buffer.from((img.match(/DATA:([A-Za-z0-9+/=]+);/) || [])[1] || 'e30=', 'base64').toString('utf8'));
-  claudeSeen.push({ task, at: Date.now(), path: req.url, model: body.model, fallbacks: body.fallbacks, effort: body.output_config?.effort, fmt: body.output_config?.format?.type, temp: 'temperature' in body, maxTokens: body.max_tokens, system: Array.isArray(body.system) ? body.system.map((s) => s.text).join('') : body.system, thinking: body.thinking, cached: body.system?.[0]?.cache_control ? (body.system[0].cache_control.ttl || '5m') : undefined, roles: body.messages.map((m) => `${m.role}: ${typeof m.content === 'string' ? m.content : ''}`), kase, media: image?.source.media_type, px: image && widthOf(Buffer.from(image.source.data, 'base64')), text: parts.find((p) => p.type === 'text')?.text });
+  claudeSeen.push({ task, at: Date.now(), path: req.url, model: body.model, fallbacks: body.fallbacks, effort: body.output_config?.effort, fmt: body.output_config?.format?.type, temp: 'temperature' in body, maxTokens: body.max_tokens, system: Array.isArray(body.system) ? body.system.map((s) => s.text).join('') : body.system, thinking: body.thinking, cached: body.system?.[0]?.cache_control ? (body.system[0].cache_control.ttl || '5m') : undefined, roles: body.messages.map((m) => `${m.role}: ${typeof m.content === 'string' ? m.content : ''}`), kase, media: image?.source.media_type, px: image && widthOf(Buffer.from(image.source.data, 'base64')), text: said });
   const newer = body.model === 'claude-sonnet-5-6';
   const msg = (o, stop = 'end_turn') => ({ id: 'msg_x', type: 'message', role: 'assistant', model: body.model, content: [{ type: 'text', text: JSON.stringify(o) }], stop_reason: stop, stop_sequence: null, usage: { input_tokens: 2100, output_tokens: 61 } });
   const send = async (st, o) => {
@@ -72,13 +73,13 @@ const claude = http.createServer(async (req, res) => {
     return send(200, msg({ za_uzivatele: 'nic', reply: body.model.includes('sonnet') ? (data.smartReply || 'chytra') : 'zaloha od haiku' }));
   }
   if (kase === 'unreadable') return send(200, msg({ kind: 'jine', last: [], problem: 'Na obrazovce je plocha, ne chat.', reply: '' }));
-  if (data.otherDelay && /jiným nápadem/.test(parts.find((p) => p.type === 'text')?.text)) await new Promise((r) => setTimeout(r, data.otherDelay));
+  if (data.otherDelay && /jiným nápadem/.test(said)) await new Promise((r) => setTimeout(r, data.otherDelay));
   if (data.thinkDelay && !mineRound && !body.thinking) await new Promise((r) => setTimeout(r, data.thinkDelay));
   if (data.fastReply && body.thinking?.type === 'disabled') data.reply = data.fastReply;
   if (data.replyDelay) await new Promise((r) => setTimeout(r, data.replyDelay));
   if (mineRound && data.emptyOnce) { data.emptyOnce = false; return send(200, msg({ kdo: 'ja', reply: '' })); }
   if (kase === 'busy') return send(429, { type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } });
-  const other = data.other && /jiným nápadem/.test(parts.find((p) => p.type === 'text')?.text); // dostal, co už navrhla
+  const other = data.other && /jiným nápadem/.test(said); // dostal, co už navrhla
   if (mineRound) return send(200, msg({ kdo: 'ja', reply: (other ? data.other : data.reply) || 'jj v pohode, a co ty?' }));
   // konec chatu tak, jak ho model opisuje: řádek na bublinu, na začátku strana (J = zpráva uživatele, i když je vlevo)
   const last = (data.last || messages.slice(-5)).map((m) => `${(m.side ? m.side === 'vpravo' : m.from === 'me') ? 'P' : m.from === 'me' ? 'J' : 'L'}: ${m.text}`).join('\n');
@@ -614,7 +615,7 @@ const sy = claudeSeen.findLast((x) => x.task === 'style');
 ok('…model dostal jen jeho zprávy', sy.text.includes('„jj“') && !sy.text.includes('„ok“') && sy.effort === 'low', sy.text);
 await e3(idY, 'ok', { messages: [them('nova zprava')] });
 let q = replies().at(-1).text;
-ok('další odpověď styl zná: popis, rod a ukázky', q.includes('Takhle uživatel obvykle píše') && q.includes('Píšeš krátce a malými písmeny.') && q.includes('v ženském rodě') && q.includes('- „tak zejtra xd“'), q);
+ok('další odpověď styl zná: popis, rod a ukázky', q.includes('Takhle uživatel obvykle píše') && q.includes('Píšeš krátce a malými písmeny.') && q.includes('v ženském rodě') && q.includes('- „hele a co vikend“') && q.includes('- „uz letim“'), q);
 tk = await tokenFor(e3, idY);
 acc = await postJSON(E, '/api/account', { t: tk });
 ok('nastavení ukazuje naučený styl a počet chatů', acc.body.learn.on === true && acc.body.learn.style === 'Píšeš krátce a malými písmeny.' && acc.body.learn.chats === 2, acc.body.learn);
@@ -651,6 +652,18 @@ ok('tři podržení rychle po sobě: tři přepisy a všechny ukázky', (await c
 
 ok('v logu není obsah žádného chatu', !/petr|kina|depk|zdravi|zejtra|popcorn|777/i.test(logs.E), logs.E.match(/.*(petr|kina|depk|zdravi|zejtra|popcorn|777).*/i)?.[0]);
 ok('log na začátku píše, že se učí a kdy se to maže', /učení:\s+z přepisů chatů, po 365 dnech se smažou/.test(logs.E));
+// koření: smích píše v jedné zprávě z devíti. Po odpovědi se smíchem ho další nedostane, i kdyby ho AI napsala.
+{
+  const idK = (await e3(null, 'ok', { messages: many.map(me), reply: 'ok' })).id; // čerstvá zkratka, ať se nepletou počty chatů jinde
+  for (let i = 0; i < 100 && !(await phoneOf(idK)).style?.text; i += 1) await sleep(50);
+  const joke = (await e3(idK, 'ok', { messages: [them('tak co ta zkouska')], reply: 'jo xd dala jsem to' })).reply;
+  const next = (await e3(idK, 'ok', { messages: [them('gratuluju')], reply: 'dik xd' })).reply;
+  const both = replies().slice(-2).map((x) => /nedávej smích/.test(x.text));
+  ok('smích projde jen v odpovědi, kde být smí, a ve dvou po sobě nikdy', /xd/.test(joke) === !both[0] && !(/xd/.test(joke) && /xd/.test(next)) && (/xd/.test(joke) ? both[1] && next === 'dik' : true), { joke, next, both });
+  for (const word of ['tuff', 'tuff']) await e3(idK, 'ok', { messages: [them(`zprava ${Math.random()}`)], reply: `to je ${word}` });
+  await e3(idK, 'ok', { messages: [them('a dneska?')], reply: 'jeste nevim' });
+  ok('slovo ze dvou posledních odpovědí se do další nehodí', /znovu je nepoužívej, leda by o nich byla řeč v tomhle chatu: „tuff“/.test(replies().at(-1).text), replies().at(-1).text);
+}
 srvE.kill();
 
 // staré přepisy se mažou
