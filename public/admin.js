@@ -188,6 +188,7 @@ function draw() {
     ['Otevřeli platbu', num(data.checkouts)],
     ['Odpovědi do chatu kamaráda', num(data.friend || 0)],
     ['Učení z chatů', learnText(data.learning)],
+    ['Navázalo na starší zprávy v chatu', num(data.memory || 0)],
     ['Zastavily limity', limitsText(data.limits)],
     ['Přišli na pozvánku', `${num(invites.prislo)}${invites.prislo ? `, odměněno ${num(invites.odmeneno)}` : ''}`],
   ];

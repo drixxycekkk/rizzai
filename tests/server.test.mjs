@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import jpeg from 'jpeg-js';
 import { database, supabase, trouble } from './supabase-mock.mjs';
+import { chatScreen } from './obrazovka.mjs';
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRATCH = fs.mkdtempSync(path.join(os.tmpdir(), 'blynkr-test-'));
@@ -1253,6 +1254,37 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   const dead = await replyFrom(4229, { 'x-codepsat-verze': '4' })(null);
   ok('…na adresu, kde server neodpovídá, se zkratky nestěhují', dead.reply && dead.id && !dead.server, dead);
   srvX.kill();
+}
+
+// ---------- paměť na rozjetý chat ----------
+{
+  const port = 4235;
+  const srv = await start('P', port, { ...stripeEnv, CODEPSAT_FREE: '50', CODEPSAT_THINK: '', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-p`) });
+  const send = async (id, lines) => {
+    const messages = lines.map((t) => ({ from: t[0] === '>' ? 'me' : 'them', text: t.replace('>', '') }));
+    const j = chatScreen(lines); const txt = Buffer.from(`CASE:ok;DATA:${Buffer.from(JSON.stringify({ messages, vztah: 'kamarad', tah: 'odpovez', reply: 'jo jasne' })).toString('base64')};`);
+    const com = Buffer.alloc(4); com[0] = 0xff; com[1] = 0xfe; com.writeUInt16BE(txt.length + 2, 2);
+    return (await fetch(`http://127.0.0.1:${port}/api/reply`, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-codepsat-verze': '4', ...(id ? { 'x-codepsat-id': id } : {}) }, body: Buffer.concat([j.subarray(0, 2), com, txt, j.subarray(2)]) })).json();
+  };
+  const first = ['pojedem na tu chatu', '>jj vezmu stan', '>ten zelenej pro tri', 'to bude paradni vylet', '>uz se tesim', 'ja taky moc', 'a co spacaky', '>ty ma bracha', 'super tak jo', 'ja beru varic', '>a konvici taky ne'];
+  const later = [...first.slice(3), 'konvici mam', '>tak dobry', 'a kolik se nas vejde do stanu'];
+  const knew = (from) => claudeSeen.slice(from).some((x) => x.task === 'reply' && /zaznělo dřív[^]*P: ten zelenej pro tri/.test(x.text || ''));
+  const p1 = await send(null, first);
+  await logged('P', /učení: uložený přepis/g, 1);
+  let n = claudeSeen.length;
+  const p2 = await send(p1.id, later);
+  ok('rozjetý chat: AI ví i to, co z obrazovky mezitím odjelo', p2.reply && knew(n), [p2, claudeSeen.slice(n).map((x) => [x.task, x.text])]);
+  await logged('P', /učení: uložený přepis/g, 2);
+  n = claudeSeen.length;
+  await send(p1.id, ['mas ten klic od sklepa', '>nemam dala jsem ho tobe', 'aha tak hledam', '>zkus bundu', 'tam neni', '>a kuchyn', 'ted koukam', 'nikde neni']);
+  ok('…do jiného chatu se nic z toho nedostane', claudeSeen.length > n && !claudeSeen.slice(n).some((x) => /zaznělo dřív/.test(x.text || '')), claudeSeen.slice(n).map((x) => x.text));
+  const tk = (await (await fetch(`http://127.0.0.1:${port}/api/link`, { method: 'POST', headers: { 'x-codepsat-id': p1.id } })).json()).t;
+  await logged('P', /učení: uložený přepis/g, 3);
+  const off = await postJSON(port, '/api/learn', { t: tk, on: false });
+  n = claudeSeen.length;
+  await send(p1.id, [...later.slice(2), '>asi tri', 'nas je ale ctyri']);
+  ok('…a po vypnutí učení si nepamatuje nic', off.status === 200 && claudeSeen.length > n && !claudeSeen.slice(n).some((x) => /zaznělo dřív/.test(x.text || '')), [off, claudeSeen.slice(n).map((x) => x.text)]);
+  srv.kill();
 }
 
 // ---------- databáze: nastavení se načítá dopředu a výpadek odpověď nezastaví ----------

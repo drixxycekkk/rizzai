@@ -68,6 +68,11 @@ ok('starý popis: slang, smích a „nepiš o tom“ se k AI nedostanou', calmTe
 ok('popis stylu nemá vypisovat slova a rozbor má říct, čeho se odpověď chytí', /žádná jeho slova necituj/.test(STYLE.system) && 'navaz' in REPLY.schema.properties && 'dole' in REPLY.schema.properties);
 ok('zvyky: smích bez toho, jak často', habits(MINE).includes('když se směje, píše „hh“') && !habits(MINE, NONE).includes('hh'), habits(MINE));
 
+{
+  const { after } = requestParts({ earlier: [{ from: 'me', text: 'vezmu stan' }, { from: 'them', text: 'ja varic' }] });
+  ok('co v chatu zaznělo dřív, jde před úkol a je jasné, kdo to psal', /zaznělo dřív[^\n]*\nP: vezmu stan\nL: ja varic\n/.test(after) && after.indexOf('ja varic') < after.indexOf('Napiš, co mám odepsat.') && !/zaznělo/.test(requestParts({ earlier: [] }).after), after);
+}
+
 // ---------- kdo psal poslední ----------
 {
   const wrong = { kind: 'chat', dole: 'vlevo', last: 'P: to bylo ve ctvrtek\nL: presne\nL: a dneska je utery\nP: pujdem zitra na nohy?' };

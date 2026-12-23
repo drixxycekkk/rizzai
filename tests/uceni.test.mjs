@@ -68,6 +68,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok('starší záznam (jen samples) se převede a nic neztratí', s.zpravy.length === 2 && s.zpravy[0].t === 'stara zprava' && s.text === 'Píšeš krátce.' && s.fresh === 4, s);
 }
 
+// ---------- paměť na rozjetý chat ----------
+{
+  const { joinTalk } = await import('../lib/talk.mjs');
+  const a = [them('kam pojedem v lete'), me('ja bych k mori'), them('chorvatsko?'), me('jj klidne tam pojedem')];
+  const b = [them('chorvatsko?'), me('jj klidne tam pojedem'), them('tak ja najdu ubytko'), me('super')];
+  const t = (l) => l.map((m) => m.text).join('|');
+  ok('nový snímek naváže na starší zprávy', t(joinTalk(a, b)) === 'kam pojedem v lete|ja bych k mori|chorvatsko?|jj klidne tam pojedem|tak ja najdu ubytko|super', t(joinTalk(a, b)));
+  ok('…nic se nezdvojí', joinTalk(a, a).length === 4 && joinTalk(joinTalk(a, b), b).length === 6 && joinTalk(joinTalk(a, b), a).length === 6);
+  ok('…nahoře useknutá zpráva nevadí', t(joinTalk(a, [them('sko?'), me('jj klidne tam pojedem'), them('tak ja najdu ubytko')])) === 'kam pojedem v lete|ja bych k mori|chorvatsko?|jj klidne tam pojedem|tak ja najdu ubytko');
+  ok('…když na sebe nenavazují, platí jen nový snímek', joinTalk(a, [them('uplne jina vec o praci'), me('jasny')]).length === 2 && joinTalk(null, a).length === 4 && joinTalk(a, []).length === 4);
+}
+
 // ---------- přepočítání starších chatů ----------
 {
   const c1 = [me('asi nic moc dneska'), them('nechces nekam zajit vecer?')];

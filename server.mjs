@@ -24,7 +24,8 @@ const { createPhones } = await import('./lib/phones.mjs');
 const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
 const { createLearning } = await import('./lib/learning.mjs');
-const { screenOf, sameScreen } = await import('./lib/screen.mjs');
+const { screenOf, sameScreen, continues } = await import('./lib/screen.mjs');
+const { joinTalk } = await import('./lib/talk.mjs');
 const { SCENES, sceneOf } = await import('./public/ukazky.js');
 const { tryText, readyReply } = await import('./lib/try.mjs');
 const { createAssets } = await import('./lib/assets.mjs');
@@ -262,6 +263,23 @@ async function writeFor(phone, write, fp) {
   return r.same ? { r, before: prev.texts, nth: prev.nth + 1, read: prev.read } : { r, before: [] };
 }
 
+// ---------- Paměť na rozjetý chat ----------
+// Na snímku je jen posledních pár zpráv. Když člověk v chatu pokračuje, dostane AI i to, co z obrazovky mezitím odjelo.
+// Že je to opravdu stejný chat, se pozná z obrázku: kus minulé obrazovky je vidět i na nové, jen posunutý (continues).
+// Jen se zapnutým učením, nikdy u citlivých chatů, jen v paměti serveru a nejvýš 12 hodin.
+const TALK_FOR = 12 * 60 * 60 * 1000;
+const talks = new Map(); // otisk zkratky → [{ fp, messages, at }], nejnovější první
+setInterval(() => {
+  for (const [phone, list] of talks) { const fresh = list.filter((t) => Date.now() - t.at < TALK_FOR); if (fresh.length) talks.set(phone, fresh); else talks.delete(phone); }
+  while (talks.size > 3000) talks.delete(talks.keys().next().value);
+}, 10 * 60 * 1000).unref();
+const talkOf = (phone, fp) => (fp ? (talks.get(phone) || []).find((t) => Date.now() - t.at < TALK_FOR && continues(t.fp, fp)) : null) || null;
+const keepTalk = (phone, talk, fp, messages) => {
+  if (!fp || !messages?.length) return;
+  const now = { fp: { w: fp.w, h: fp.h, ink: fp.ink }, messages: joinTalk(talk?.messages, messages), at: Date.now() };
+  talks.set(phone, [now, ...(talks.get(phone) || []).filter((t) => t !== talk)].slice(0, 3));
+};
+
 // ---------- Co bylo v posledních odpovědích ----------
 // AI píše každou odpověď zvlášť a neví, že „hh“ nebo „tuff“ dala i do té minulé. Server si proto pamatuje, co z toho v posledních
 // odpovědích bylo (jen smích, emoji a neobvyklá slova, jen v paměti a nejvýš den), a lib/spice.mjs podle toho rozhodne.
@@ -407,9 +425,11 @@ async function reply(req, res) {
   // většinou se pozná už tady (flat), jinak si o velkou řekne AI (big).
   const less = fp?.flat ? lighter : null;
   const forReply = less ? { type: less.type, data: less.data.toString('base64') } : picture;
+  const talk = talkOf(phone, fp);
+  if (talk) stats.hit('pamet');
   const smartOkFor = (settings) => !billing.enabled || SMART_FREE || Boolean(settings.plus);
   const write = (settings) => writeFor(phone, (seen) => ai.reply(
-    { image: forReply, big: less && picture, ...settings, seen, wide, recent: recentOf(phone), smartOk: smartOkFor(settings) }, { signal: controller.signal },
+    { image: forReply, big: less && picture, ...settings, seen, wide, earlier: talk?.messages, recent: recentOf(phone), smartOk: smartOkFor(settings) }, { signal: controller.signal },
   ), fp);
   let writing = null; // odpověď rozepsaná dřív, než se ozvala databáze
   if (billing.enabled) {
@@ -516,7 +536,7 @@ async function reply(req, res) {
       learning.observe({
         phone, id, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone), whom: r.whom,
         info: r.info, nth, route: r.route, model: r.model, ms, version,
-        onRead: (messages) => { const s = shown.get(phone); if (s?.read === id) s.full = messages; },
+        onRead: (messages) => { const s = shown.get(phone); if (s?.read === id) s.full = messages; keepTalk(phone, talk, fp, messages); },
       });
     }
     return undefined;
@@ -719,7 +739,7 @@ async function api(req, res, url) {
     if (typeof body.on !== 'boolean') return sendJSON(res, 400, { code: 'bad_value' });
     try {
       if (body.on) await phones.set(phone, { learn: true, learn_at: new Date().toISOString() });
-      else { await learning.forget(phone); spices.delete(phone); }
+      else { await learning.forget(phone); spices.delete(phone); talks.delete(phone); shown.delete(phone); }
       known.delete(phone); // smazaný styl nesmí použít ani jediná další odpověď
       return sendJSON(res, 200, { learn: await learnView(await phones.get(phone)) });
     } catch (e) {

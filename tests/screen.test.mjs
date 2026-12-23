@@ -1,7 +1,8 @@
 // Porovnání obrazovek bez AI (lib/screen.mjs): stejný chat se pozná i přes jinou kompresi, hodiny nebo oznámení,
 // jiný chat, nová zpráva nebo posun se nikdy nesmí splést se stejným.
 import jpeg from 'jpeg-js';
-import { fingerprint, sameScreen, screenOf } from '../lib/screen.mjs';
+import { fingerprint, sameScreen, screenOf, continues } from '../lib/screen.mjs';
+import { chatScreen } from './obrazovka.mjs';
 
 let bad = 0;
 const ok = (label, cond) => { if (!cond) bad += 1; console.log(cond ? 'ok   ' : 'CHYBA', label); };
@@ -55,6 +56,24 @@ ok('jedno slovo v bublině navíc → jiný', !sameScreen(base, fp(screen(chatA.
 ok('chat posunutý o kus výš → jiný', !sameScreen(base, fp(screen(chatA.map(([s, y, w]) => [s, y - 30, w])))));
 ok('jiná velikost obrazovky → jiný', !sameScreen(base, { ...base, w: base.w + 1 }));
 ok('chybějící otisk → jiný (radši znovu přečíst)', !sameScreen(base, null) && !sameScreen(null, base));
+
+// pokračování stejného chatu: starší bubliny odjely nahoru, dole přibyly nové
+{
+  const first = ['cau co vecer delas', '>asi nic moc zatim', 'my jedem na chatu', '>jo a kdo vsechno', 'marek petr a ja', '>to zni dobre', 'jedem v patek odpo', '>prijedu az v sobotu'];
+  const later = [...first.slice(1), 'dobre tak v sobotu', '>vezmu neco k jidlu', 'jj super'];
+  const other = ['mas ten klic od sklepa', '>nemam dala jsem ho tobe', 'aha tak hledam', '>zkus bundu', 'tam neni', '>a kuchyn', 'ted koukam', '>ozvi se az ho najdes'];
+  const shot = (l, o) => screenOf(chatScreen(l, o), 'image/jpeg');
+  const a = await shot(first);
+  ok('pokračování chatu se pozná, i když se posunul a přibyly zprávy', continues(a, await shot(later)));
+  ok('…i když se barva bublin mění podle výšky', continues(await shot(first, { tint: 1 }), await shot(later, { tint: 1 })));
+  ok('…jiný chat ne', !continues(a, await shot(other)) && !continues(a, await shot([...other, 'jj super'])));
+  ok('…ani jiný chat se stejně dlouhými zprávami na stejných místech', !continues(a, await shot(first.map((t) => (t[0] === '>' ? '>' : '') + [...t.replace('>', '')].reverse().join('')))));
+  const photo = (top) => (put) => { let r = 7; for (let y = 0; y < 190; y += 1) for (let x = 20; x < 220; x += 1) { r = (r * 16807) % 2147483647; put(x, top + y, r % 256); } };
+  ok('…ani stejná fotka poslaná dvěma lidem', !continues(await shot(first.slice(0, 2), { extra: photo(420) }), await shot(other.slice(0, 2), { extra: photo(180) })));
+  const keys = (put) => { for (let row = 0; row < 5; row += 1) for (let k = 0; k < 10; k += 1) for (let y = 0; y < 34; y += 1) { put(12 + k * 38 + row * 5, 540 + row * 46 + y, 40); put(13 + k * 38 + row * 5, 540 + row * 46 + y, 40); } };
+  ok('…ani stejná klávesnice pod dvěma chaty', !continues(await shot(first.slice(0, 3), { extra: keys }), await shot(other.slice(0, 3), { extra: keys })));
+  ok('…a bez otisku se nic nespojí', !continues(null, a) && !continues(a, null));
+}
 
 console.log(bad ? `\n${bad} CHYB` : '\nObrazovky v pořádku');
 process.exit(bad ? 1 : 0);
