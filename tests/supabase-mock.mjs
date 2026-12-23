@@ -13,17 +13,45 @@ export async function database(...files) {
 }
 
 const ident = (s) => { if (!/^[a-z_]+$/.test(s)) throw new Error(`divný název ${s}`); return `"${s}"`; };
-const readBody = (req) => new Promise((r) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => r(b)); });
+const readBody = (req) => new Promise((r) => { const b = []; req.on('data', (c) => b.push(c)); req.on('end', () => r(Buffer.concat(b))); });
 
 /** Zkouška výpadku: wait = za kolik ms odpoví, fail = vrací chybu, only = jen u adres, které sedí. */
 export const trouble = { wait: 0, fail: false, only: null };
+
+/** Úložiště souborů: složka, kterou je potřeba nejdřív založit, a v ní soubory. bearer = chce klíč i v Authorization. */
+export const disk = { bucket: null, bearer: false, all: new Map() };
+function storage(req, res, route, raw, send) {
+  const no = (code, message) => send(400, { statusCode: String(code), error: message, message });
+  if (disk.bearer && !req.headers.authorization) return no(400, "headers must have required property 'authorization'");
+  if (route === 'bucket' && req.method === 'POST') {
+    if (disk.bucket) return no(409, 'The resource already exists');
+    disk.bucket = JSON.parse(raw);
+    return send(200, { name: disk.bucket.name });
+  }
+  if (!disk.bucket) return no(404, 'Bucket not found');
+  const [, list, name] = route.match(/^object\/(list\/)?snimky(?:\/(.+))?$/) || [];
+  if (list) {
+    const { prefix, limit, offset } = JSON.parse(raw);
+    const inside = [...disk.all].filter(([k]) => !prefix || k.startsWith(`${prefix}/`)).map(([k, f]) => [prefix ? k.slice(prefix.length + 1) : k, f]);
+    const dirs = [...new Set(inside.filter(([k]) => k.includes('/')).map(([k]) => k.split('/')[0]))].map((k) => ({ name: k, id: null, created_at: null, metadata: null }));
+    const items = [...dirs, ...inside.filter(([k]) => !k.includes('/')).map(([k, f]) => ({ name: k, id: `id-${k}`, created_at: f.at, metadata: { size: f.bytes.length } }))].sort((a, b) => (a.name < b.name ? -1 : 1));
+    return send(200, items.slice(offset, offset + Math.min(limit, 2))); // jen po dvou, ať se pozná, že se čte až do konce
+  }
+  if (req.method === 'DELETE') { for (const p of JSON.parse(raw).prefixes) disk.all.delete(p); return send(200, []); }
+  if (req.method === 'POST') { disk.all.set(name, { bytes: raw, type: req.headers['content-type'], at: new Date().toISOString() }); return send(200, { Key: `snimky/${name}` }); }
+  const f = disk.all.get(name);
+  if (!f) return no(404, 'Object not found');
+  res.writeHead(200, { 'content-type': f.type });
+  return res.end(f.bytes);
+}
 
 export function supabase(db, port) {
   const seen = [];
   const server = http.createServer(async (req, res) => {
     const raw = await readBody(req);
-    const body = raw ? JSON.parse(raw) : null;
     const url = new URL(req.url, 'http://x');
+    const files = url.pathname.startsWith('/storage/v1/');
+    const body = !files && raw.length ? JSON.parse(raw) : null;
     const prefer = req.headers.prefer || '';
     seen.push({ method: req.method, path: req.url, apikey: req.headers.apikey, auth: req.headers.authorization, prefer, body });
     const send = (s, o, h = {}) => { res.writeHead(s, { 'content-type': 'application/json', ...h }); res.end(o === undefined ? '' : JSON.stringify(o)); };
@@ -32,6 +60,7 @@ export function supabase(db, port) {
       if (wait) await new Promise((r) => setTimeout(r, wait));
       if (fail) return send(503, { message: 'databáze neběží' });
     }
+    if (files) return storage(req, res, url.pathname.slice('/storage/v1/'.length), raw, send);
     try {
       const out = await db.transaction(async (tx) => {
         await tx.exec('set local role service_role');
@@ -47,10 +76,10 @@ export function supabase(db, port) {
         const where = []; const vals = [];
         for (const [k, v] of url.searchParams) {
           if (['select', 'order', 'limit', 'on_conflict'].includes(k)) continue;
-          const m = v.match(/^(eq|lt)\.(.*)$/);
+          const m = v.match(/^(eq|lt|gt)\.(.*)$/);
           if (!m) return [400, { message: `neznámý filtr ${k}=${v}` }];
           vals.push(m[2]);
-          where.push(`t.${ident(k)} ${m[1] === 'eq' ? '=' : '<'} $${vals.length}`);
+          where.push(`t.${ident(k)} ${{ eq: '=', lt: '<', gt: '>' }[m[1]]} $${vals.length}`);
         }
         const W = where.length ? ` where ${where.join(' and ')}` : '';
         if (req.method === 'GET') {
@@ -75,9 +104,10 @@ export function supabase(db, port) {
         if (req.method === 'POST') {
           const conflict = url.searchParams.get('on_conflict');
           const set = cols.filter((c) => c !== conflict).map((c) => `${ident(c)} = excluded.${ident(c)}`).join(', ');
-          await tx.query(`insert into ${T} (${cols.map(ident).join(', ')}) select ${cols.map(ident).join(', ')} from json_populate_record(null::${T}, $1::json)`
-            + (conflict && prefer.includes('merge-duplicates') ? ` on conflict (${ident(conflict)}) do ${set ? `update set ${set}` : 'nothing'}` : ''), [JSON.stringify(body)]);
-          return [201];
+          const back = prefer.includes('return=representation') ? url.searchParams.get('select').split(',').map(ident).join(', ') : null;
+          const made = await tx.query(`insert into ${T} (${cols.map(ident).join(', ')}) select ${cols.map(ident).join(', ')} from json_populate_record(null::${T}, $1::json)`
+            + (conflict && prefer.includes('merge-duplicates') ? ` on conflict (${ident(conflict)}) do ${set ? `update set ${set}` : 'nothing'}` : '') + (back ? ` returning ${back}` : ''), [JSON.stringify(body)]);
+          return back ? [201, made.rows] : [201];
         }
         if (req.method === 'PATCH') {
           if (!where.length) return [400, { message: 'změna bez filtru' }];

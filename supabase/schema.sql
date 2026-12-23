@@ -33,7 +33,7 @@ alter table public.codepsat_phones enable row level security;
 revoke all on table public.codepsat_phones from anon, authenticated;
 grant select, insert, update, delete on table public.codepsat_phones to service_role;
 
--- Přepisy chatů. Jeden řádek = jedno podržení tlačítka. Snímek se neukládá, jména, čísla a odkazy jsou smazané
+-- Přepisy chatů. Jeden řádek = jedno podržení tlačítka. Text je celý i se jmény, nahoře s kým a z jakého zařízení. Snímek je v úložišti snimky (lib/pictures.mjs)
 -- a citlivé chaty se sem nedostanou vůbec. Když člověk učení vypne, jeho řádky se smažou.
 create table if not exists public.codepsat_chats (
   id bigint generated always as identity primary key,

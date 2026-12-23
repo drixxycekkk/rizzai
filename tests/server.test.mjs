@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import jpeg from 'jpeg-js';
-import { database, supabase, trouble } from './supabase-mock.mjs';
+import { database, disk, supabase, trouble } from './supabase-mock.mjs';
 import { chatScreen } from './obrazovka.mjs';
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -65,7 +65,7 @@ const claude = http.createServer(async (req, res) => {
   if (task === 'read') {
     if (data.readDelay) await new Promise((r) => setTimeout(r, data.readDelay));
     if (data.readFail) return send(400, { type: 'error', error: { type: 'invalid_request_error', message: 'takhle ne' } });
-    return send(200, msg({ kind: data.kind || 'chat', app: data.app || 'instagram', messages, names: data.names || [], private: data.private || false }));
+    return send(200, msg({ kind: data.kind || 'chat', app: data.app || 'instagram', messages, names: data.names || [], private: data.private || false, title: data.title || '' }));
   }
   if (task === 'style') return send(200, msg(styleAnswer));
   if (task === 'text') {
@@ -537,10 +537,10 @@ ok('…učení se samo zapnulo', (await phoneOf(idE)).learn === true && !!(await
 ok('…přepis v tu chvíli ještě není', (await chatsOf(idE)).length === 0);
 ok('…a pak se uloží', await logged('E', /učení: uložený přepis/g, 2));
 let rowsE = await chatsOf(idE);
-ok('přepis: kdo co napsal, bez jmen, čísel, e-mailů, odkazů a profilů', rowsE.length === 1 && rowsE[0].chat === 'protějšek: ahoj, tady [jméno]\njá: cau [jméno], jak se mas\nprotějšek: supr, piš mi na [číslo] nebo [e-mail]\nprotějšek: a mrkni na [odkaz] a [profil]', rowsE[0]);
-ok('…návrh taky bez jmen, appka, tón, model a verze zadání', rowsE[0].reply === 'jasny [jméno], napisu ti na [číslo]' && rowsE[0].app === 'whatsapp' && rowsE[0].kind === 'chat' && rowsE[0].tone === 'auto' && rowsE[0].model === 'claude-haiku-5-5' && /^\d{4}-\d\d-\d\d[a-z]?$/.test(rowsE[0].prompt) && rowsE[0].sent === null && rowsE[0].outcome === null && rowsE[0].sides_ok === true, rowsE[0]);
-const dump = JSON.stringify((await db.query('select * from public.codepsat_chats')).rows) + JSON.stringify((await db.query('select * from public.codepsat_phones')).rows);
-ok('nikde v databázi není jméno, číslo ani e-mail', !/petra|petro|777|example\.com/i.test(dump.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, '').replace(/[0-9a-f]{40,}/g, '')), dump.match(/.{30}(petra|petro|777|example\.com).{30}/i)?.[0]);
+ok('přepis: kdo co napsal, celý i se jmény a čísly, nahoře z jakého zařízení', rowsE.length === 1 && rowsE[0].chat === 'zařízení: iPhone nebo iPad\nprotějšek: ahoj, tady Petra\njá: cau petro, jak se mas\nprotějšek: supr, piš mi na 777 123 456 nebo petra@example.com\nprotějšek: a mrkni na https://example.com/x a @petra.k', rowsE[0]);
+ok('…návrh taky celý, appka, tón, model a verze zadání', rowsE[0].reply === 'jasny petro, napisu ti na 777 123 456' && rowsE[0].app === 'whatsapp' && rowsE[0].kind === 'chat' && rowsE[0].tone === 'auto' && rowsE[0].model === 'claude-haiku-5-5' && /^\d{4}-\d\d-\d\d[a-z]?$/.test(rowsE[0].prompt) && rowsE[0].sent === null && rowsE[0].outcome === null && rowsE[0].sides_ok === true, rowsE[0]);
+const dump = JSON.stringify((await db.query('select * from public.codepsat_phones')).rows);
+ok('v tom, co se o jeho psaní posílá k AI, není jméno, číslo ani e-mail', dump.includes(sha(idE)) && !/petra|petro|777|example\.com/i.test(dump.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, '').replace(/[0-9a-f]{40,}/g, '')), dump.match(/.{30}(petra|petro|777|example\.com).{30}/i)?.[0]);
 const rd = claudeSeen.findLast((x) => x.task === 'read');
 ok('přepis: nízké úsilí, stejný snímek, v zadání je i navržená odpověď', rd.effort === 'low' && rd.maxTokens === 4000 && rd.media === 'image/png' && rd.text.includes('jasny petro') && rd.fmt === 'json_schema' && !rd.temp, rd);
 
@@ -574,12 +574,12 @@ await logged('E', /učení: uložený přepis/g, 9);
 await e3(idS, 'ok', { messages: [me('asi nic'), them('nechces nekam zajit?'), me('Jasně, v osm u kina'), them('platí')], reply: 'super tesim se' });
 await logged('E', /učení: uložený přepis/g, 10);
 await e3(idS, 'ok', { messages: [me('jasně, v osm u kina'), them('platí'), me('super moc se tesim'), them('ja taky')], reply: 'vezmu popcorn' });
-// chat kamaráda (fotka jeho telefonu nebo jeho screenshot): nadpis to řekne a nic se z něj neučí
+// chat kamaráda (fotka jeho telefonu nebo jeho screenshot): nadpis to řekne, uloží se, ale nic se z něj neučí
 {
   const f = await e3(null, 'ok', { messages: [them('co mam odepsat?'), me('nevim')], reply: 'pro kamose', cizi: 'ano' });
   await new Promise((res) => setTimeout(res, 700));
-  const readF = claudeSeen.filter((x) => x.task === 'read' && /pro kamose/.test(x.text || ''));
-  ok('chat kamaráda: nadpis „Ať kamarád odepíše“ (nic se nevkládá) a žádný přepis ani učení', f.reply === 'pro kamose' && /^Ať kamarád odepíše/.test(f.title) && !/vložit/.test(f.title) && readF.length === 0, [f, readF.length]);
+  const rowsF = await logged('E', /uložené bez učení \(kamarad\)/g, 1) ? await chatsOf(f.id) : [];
+  ok('chat kamaráda: nadpis „Ať kamarád odepíše“ (nic se nevkládá), uloží se, ale nic se z něj neučí', f.reply === 'pro kamose' && /^Ať kamarád odepíše/.test(f.title) && !/vložit/.test(f.title) && rowsF.length === 1 && rowsF[0].kind === 'kamarad' && !(await phoneOf(f.id)).style, [f, rowsF]);
 }
 await logged('E', /učení: uložený přepis/g, 11);
 await e3(idS, 'ok', { messages: [them('platí'), me('super moc se tesim'), them('ja taky'), me('pockej volal mi sef'), them('ok')], reply: 'uz jsem tu' });
@@ -597,13 +597,14 @@ await e3(idS, 'ok', { messages: [them('uplne jiny chat tady'), me('moje vlastni 
 await logged('E', /NESEDÍ/g, 1);
 ok('když si rychlé čtení splete strany, je to v datech vidět', (await chatsOf(idS)).at(-1).sides_ok === false);
 
-// citlivý chat a obrazovka bez zpráv se neukládají
+// citlivý chat se neukládá, obrazovka bez zpráv ano, ale neučí se z ní
 let n = (await chatsOf(idS)).length;
 const stBefore = JSON.stringify((await phoneOf(idS)).style);
 await e3(idS, 'ok', { messages: [them('mam depku'), me('tajna vec o zdravi')], private: true });
 ok('citlivý chat: odpověď přišla, uložilo se nic', await logged('E', /citlivý chat, nic se neuložilo/g, 1) && (await chatsOf(idS)).length === n && JSON.stringify((await phoneOf(idS)).style) === stBefore);
 await e3(idS, 'ok', { kind: 'profil', messages: [] });
-ok('profil na seznamce se neukládá', await logged('E', /na snímku nejsou zprávy/g, 1) && (await chatsOf(idS)).length === n);
+n += 1;
+ok('profil na seznamce se uloží, ale neučí se z něj', await logged('E', /uložené bez učení \(profil\)/g, 1) && (await chatsOf(idS)).length === n && JSON.stringify((await phoneOf(idS)).style) === stBefore);
 await e3(idS, 'ok', { readFail: true });
 ok('chyba přepisu odpovědi nevadí, jen je v logu', await logged('E', /učení chyba:/g, 1) && (await chatsOf(idS)).length === n);
 
@@ -672,12 +673,12 @@ srvE.kill();
 {
   const { createPhones } = await import(`${APP}/lib/phones.mjs`);
   await db.query(`insert into public.codepsat_chats (phone, chat, created_at) values ($1, 'já: loni', now() - interval '366 days'), ($1, 'já: letos', now() - interval '364 days')`, [sha(idM)]);
-  const total = Number((await sqlRow('select count(*) as n from public.codepsat_chats')).n);
+  const total = (await chatsOf(idM)).length;
   Object.assign(process.env, { SUPABASE_URL: `http://127.0.0.1:${SUPA}`, SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test' });
   const store = await createPhones({ dataDir: '/nikde' });
   await store.chats.purge(new Date(Date.now() - 365 * 86400e3).toISOString());
   const left = (await chatsOf(idM)).map((x) => x.chat);
-  ok('přepis starší než rok se smaže, mladší ne', !left.includes('já: loni') && left.includes('já: letos') && Number((await sqlRow('select count(*) as n from public.codepsat_chats')).n) === total - 1, left);
+  ok('přepis starší než rok se smaže, mladší ne', !left.includes('já: loni') && left.includes('já: letos') && left.length === total - 1, left);
   delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 }
 
@@ -1040,7 +1041,7 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   const mail = await replyFrom(port, { 'x-codepsat-verze': '5' })((await replyFrom(port, { 'x-codepsat-verze': '5' })(null)).id, 'ok', { kind: 'email', last: [{ side: 'vlevo', from: 'them', text: 'Dobrý den, hodí se vám úterý?' }], reply: 'Dobrý den,\n\núterý mi sedí.\n\n\n\nS pozdravem' });
   await sleep(400);
   ok(L('e-mail: zůstanou řádky'), mail.reply === 'Dobrý den,\n\núterý mi sedí.\n\nS pozdravem', mail);
-  ok(L('…a text se neukládá'), claudeSeen.filter((x) => x.task === 'read').length > reads && !claudeSeen.some((x) => x.task === 'read' && /úterý mi sedí/.test(x.text)), reads); // běžné chaty se přepisují, e-mail ne
+  ok(L('…a celý se uloží, jen se z něj neučí'), claudeSeen.filter((x) => x.task === 'read').length > reads && claudeSeen.some((x) => x.task === 'read' && /úterý mi sedí/.test(x.text)), reads);
   // ---- přehled pro majitele ----
   {
     const PW = 'dlouhe-heslo-na-test';
@@ -1315,6 +1316,69 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   await w(w4.id);
   ok('změna tónu v nastavení platí hned pro další odpověď', tone.status === 200 && /víc do flirtu/.test(claudeSeen.slice(n).find((x) => x.task === 'reply')?.text || ''), [tone, claudeSeen.slice(n).map((x) => x.text)]);
   s2.kill();
+}
+
+// ================= všechno od všech: celý přepis se jmény, s kým, z jakého zařízení, a k němu snímek =================
+{
+  const port = 4236; const base = `http://127.0.0.1:${port}`; const password = 'zkouska-prehledu-1';
+  // plná šířka: jinak by se snímek pro odpověď zmenšil a napodobenina AI by z něj nepřečetla, co na něm je
+  const srv = await start('C', port, { ...stripeEnv, CODEPSAT_FREE: '50', CODEPSAT_THINK: '', CODEPSAT_SIRKA: '800', CODEPSAT_ADMIN_PASSWORD: password, SUPABASE_URL: `http://127.0.0.1:${SUPA}`, SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test' });
+  const hold = async (id, lines, more) => {
+    const messages = lines.map((t) => ({ from: t[0] === '>' ? 'me' : 'them', text: t.replace('>', '') }));
+    const j = chatScreen(lines, { h: 869 });
+    const txt = Buffer.from(`CASE:ok;DATA:${Buffer.from(JSON.stringify({ messages, last: messages.slice(-4).map((m) => ({ side: m.from === 'me' ? 'vpravo' : 'vlevo', ...m })), vztah: 'kamarad', tah: 'odpovez', reply: 'jo jasne', ...more })).toString('base64')};`);
+    const com = Buffer.alloc(4); com[0] = 0xff; com[1] = 0xfe; com.writeUInt16BE(txt.length + 2, 2);
+    const body = Buffer.concat([j.subarray(0, 2), com, txt, j.subarray(2)]);
+    const out = await (await fetch(`${base}/api/reply`, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'user-agent': 'Zkratky/1.0 CFNetwork/3860.1 Darwin/25.6.0', 'x-codepsat-verze': '4', ...(id ? { 'x-codepsat-id': id } : {}) }, body })).json();
+    return { ...out, body };
+  };
+  const a1 = await hold(null, ['prijede i Honza', '>jo Honza taky a veme varic', 'dobre tak v kolik'], { names: ['Honza'], title: 'Bara, @bara', reply: 'v osm, Honza prijede pozdeji', rozepsano: 'v os' });
+  const b1 = await hold(null, ['mas klic od sklepa', '>nemam dala jsem ho Petrovi', 'aha tak nic'], { names: ['Petrovi'], title: 'Mamka' });
+  await logged('C', /učení: uložený přepis/g, 2);
+  const login = await fetch(`${base}/api/admin/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const adm = (p, o = {}) => fetch(`${base}/api/admin/${p}`, { ...o, headers: { cookie, ...(o.body ? { 'content-type': 'application/json' } : {}) } });
+  const list = async () => (await adm('data')).json();
+  const has = (word) => (r) => r.messages.some((m) => m.text.includes(word));
+  let d = await list();
+  const ra = d.rows.find(has('veme varic')); const rb = d.rows.find(has('mas klic'));
+  ok('od každého je v přehledu celý přepis i se jmény, s kým si píše a z jakého zařízení', ra?.messages[1].text === 'jo Honza taky a veme varic' && ra.reply === 'v osm, Honza prijede pozdeji' && ra.who === 'Bara, @bara' && ra.device === 'asi iPhone 16 Pro Max nebo 17 Pro Max, iOS 26.6' && rb?.messages[1].text === 'nemam dala jsem ho Petrovi' && rb.who === 'Mamka' && ra.person !== rb.person && !ra.name && d.trouble === null && d.old === false, [ra, rb, d.trouble]);
+  const shot = await adm(`data/${ra.id}/snimek`);
+  ok('…a celý snímek přesně tak, jak přišel z telefonu', ra.picture === `/api/admin/data/${ra.id}/snimek` && shot.status === 200 && shot.headers.get('content-type') === 'image/jpeg' && shot.headers.get('cache-control') === 'no-store' && Buffer.from(await shot.arrayBuffer()).equals(a1.body) && Buffer.from(await (await adm(`data/${rb.id}/snimek`)).arrayBuffer()).equals(b1.body), [ra.picture, shot.status]);
+  ok('…složka se snímky je uzavřená a bez přihlášení nikdo nic neuvidí', disk.bucket?.public === false && (await fetch(`${base}/api/admin/data/${ra.id}/snimek`)).status === 401 && (await fetch(`${base}/api/admin/data`)).status === 401 && (await fetch(`${base}/api/admin/data/${ra.id}/clovek`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"Nikdo"}' })).status === 401);
+  const styles = JSON.stringify([await phoneOf(a1.id), await phoneOf(b1.id)]);
+  ok('…naučený styl je bez jmen', !/Honz|Petr|Bara|Mamka/.test(styles), styles);
+  const named = await adm(`data/${ra.id}/clovek`, { method: 'POST', body: JSON.stringify({ name: '  Adam  ' }) });
+  await hold(a1.id, ['dobre tak v kolik', '>v osm u Honzy', 'ok a Petra dorazi'], { names: ['Honzy', 'Petra'], title: 'Bara, @bara' });
+  await logged('C', /učení: uložený přepis/g, 3);
+  d = await list();
+  ok('telefon jde pojmenovat a jméno je u všech jeho konverzací', named.status === 200 && d.rows.find(has('v osm u Honzy'))?.name === 'Adam' && d.rows.find(has('veme varic')).name === 'Adam' && d.rows.find(has('mas klic')).name === null && (await adm('data/999999999/clovek', { method: 'POST', body: '{"name":"x"}' })).status === 404 && (await adm('data/999999999/snimek')).status === 404, [named.status, d.rows.slice(0, 3)]);
+  const csv = await (await adm('data.csv')).text();
+  const line = csv.split('\r\n').find((x) => x.includes('veme varic')) || csv.slice(0, 900);
+  ok('stažená tabulka: čí je telefon, zařízení, s kým, rozepsaný text, jména a odkaz na snímek', /"Adam";"asi iPhone 16 Pro Max nebo 17 Pro Max, iOS 26\.6";"Bara, @bara"/.test(line) && line.includes(`;"Honza";"chat";"${base}/api/admin/data/${ra.id}/snimek"`), line);
+  await hold(b1.id, ['prvni mail'], { kind: 'email', title: 'Realitka', last: [{ side: 'vlevo', from: 'them', text: 'Dobrý den, posíláme smlouvu k podpisu.' }], reply: 'Dobrý den,\n\nděkuji, projdu ji.\n\nS pozdravem' });
+  await logged('C', /uložené bez učení \(email\)/g);
+  const mail = (await list()).rows.find((r) => r.kind === 'email' && r.who === 'Realitka');
+  ok('e-mail se uloží taky, i se snímkem', /projdu ji/.test(mail?.reply || '') && (await adm(`data/${mail.id}/snimek`)).status === 200, mail);
+  Object.assign(trouble, { fail: true, only: /storage/ });
+  await hold(a1.id, ['ok a Petra dorazi', '>jo ale pozdeji', 'super diky moc'], { names: ['Petra'] });
+  await logged('C', /učení: uložený přepis/g, 4);
+  const ticket = (await (await fetch(`${base}/api/link`, { method: 'POST', headers: { 'x-codepsat-id': a1.id } })).json()).t;
+  const stuck = await postJSON(port, '/api/learn', { t: ticket, on: false });
+  Object.assign(trouble, { fail: false, only: null });
+  d = await list();
+  ok('když snímek uložit nejde, text zůstane a v přehledu je proč', d.rows.some(has('jo ale pozdeji')) && /503/.test(d.trouble || ''), [d.trouble, d.rows[0]]);
+  ok('když snímky smazat nejde, vypnutí učení ohlásí chybu a nic netvrdí', stuck.status === 502 && (await phoneOf(a1.id)).learn === true && (await chatsOf(a1.id)).length === 3, stuck);
+  const gone = await adm(`data/${ra.id}`, { method: 'DELETE' });
+  ok('smazaná konverzace vezme s sebou i snímek', gone.status === 200 && (await adm(`data/${ra.id}/snimek`)).status === 404 && ![...disk.all.keys()].some((k) => k.endsWith(`/${ra.id}`)), [...disk.all.keys()]);
+  await hold(a1.id, ['super diky moc', '>neni zac', 'tak zitra ahoj'], {});
+  await logged('C', /učení: uložený přepis/g, 5);
+  const mine = (await chatsOf(a1.id)).map((r) => r.id); const kept = (id) => [...disk.all.keys()].some((k) => k.endsWith(`/${id}`));
+  const before = mine.filter(kept).length;
+  const off = await postJSON(port, '/api/learn', { t: ticket, on: false });
+  ok('vypnutí učení smaže všechny jeho snímky, texty i jméno, cizí nechá', before === 2 && off.status === 200 && !/Adam/.test(disk.all.get('jmena.json').bytes.toString()) && !mine.some(kept) && (await chatsOf(a1.id)).length === 0 && kept(rb.id), [before, off, [...disk.all.keys()]]);
+  ok('v logu nejsou jména ani obsah chatů', !/Honz|Petr|Bara|Mamka|varic|Realitka/.test(logs.C), logs.C.match(/.*(Honz|Petr|Bara|Mamka|varic|Realitka).*/)?.[0]);
+  srv.kill();
 }
 
 for (const [k, v] of Object.entries(logs)) console.log(`\n--- log serveru ${k} ---\n` + v.trim());

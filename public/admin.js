@@ -45,10 +45,33 @@ const filters = () => { const q = new URLSearchParams(); for (const k of ['q', '
 const fill = (id, list) => { const s = $(id); for (const x of list) if (![...s.options].some((o) => o.value === x.id)) s.add(new Option(x.label, x.id)); };
 const plural = (n, one, few, many) => `${num(n)} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
 
+/** Kdo psal a z jakého zařízení. Jméno telefonu dává majitel sám, server ho nezná. */
+function owner(r) {
+  const box = el('div', 'who');
+  const b = el('button', '', r.name ? 'Přejmenovat' : 'Pojmenovat');
+  b.type = 'button';
+  b.addEventListener('click', () => {
+    const form = el('form'); const name = el('input'); const go = el('button', '', 'Uložit');
+    name.placeholder = 'Čí je to telefon?'; name.maxLength = 40; name.value = r.name || ''; name.setAttribute('aria-label', 'Jméno člověka, kterému telefon patří');
+    form.append(name, go);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      go.disabled = true;
+      const ok = await fetch(`/api/admin/data/${r.id}/clovek`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.value }) }).then((x) => x.ok, () => false);
+      if (ok) talks(); else { go.disabled = false; go.textContent = 'Znovu'; }
+    });
+    b.replaceWith(form); name.focus();
+  });
+  box.append(el('span', '', [r.name || `Člověk ${r.person.slice(0, 4)}`, r.device].filter(Boolean).join(' · ')), b);
+  return box;
+}
+const KINDS = { email: 'E\u2011mail', kamarad: 'Chat kamaráda', profil: 'Profil na seznamce', jine: 'Jiná obrazovka' };
+
 function talk(r) {
   const li = el('li');
   const meta = el('div', 'meta');
-  const head = el('div', '', `${r.whom}${r.app ? ` · ${r.app}` : ''} `);
+  const known = [r.who, KINDS[r.kind]].filter(Boolean);
+  const head = el('div', '', `${[...known, known.length && r.whom === 'Nepoznáno' ? null : r.whom, r.app].filter(Boolean).join(' · ')} `);
   head.append(el('span', '', when(r.at)));
   const del = el('button', '', 'Smazat');
   del.type = 'button';
@@ -62,16 +85,24 @@ function talk(r) {
   const body = el('div', 'body');
   const lines = el('div', 'lines');
   for (const m of r.messages) { const p = el('p', m.from); p.append(el('span', 'sr-only', m.from === 'me' ? 'Uživatel: ' : 'Protějšek: '), m.text); lines.append(p); }
+  if (!r.messages.length) lines.append(el('p', 'nothing', 'Zprávy na obrazovce nebyly.'));
   const dl = el('dl', 'result');
   const row = (t, d, cls = '') => { const x = el('div'); x.append(el('dt', '', t), el('dd', cls, d)); dl.append(x); };
   row('codepsat navrhl', r.reply || '–', 'ours');
   if (r.outcome === 'sent') row('Uživatel poslal', 'Přesně tohle');
   else if (r.outcome === 'again') row('Uživatel chtěl jiný návrh', r.sent ? `Nakonec poslal: ${r.sent}` : 'Podržel tlačítko znovu a návrh neposlal');
   else if (r.sent) row(r.outcome === 'edited' ? 'Uživatel si to upravil' : 'Uživatel napsal něco jiného', r.sent);
-  else row('Uživatel poslal', 'Zatím nevíme. Pozná se to z dalšího podržení ve stejném chatu.');
+  else if (!['email', 'kamarad', 'profil', 'jine'].includes(r.kind)) row('Uživatel poslal', 'Zatím nevíme. Pozná se to z dalšího podržení ve stejném chatu.');
   if (r.why) row('Jak AI chat pochopila', r.why);
   body.append(lines, dl);
-  li.append(meta, body);
+  if (r.picture) {
+    const a = el('a', 'snimek'); const img = el('img');
+    a.href = r.picture; a.target = '_blank'; a.rel = 'noopener';
+    img.loading = 'lazy'; img.alt = 'Snímek obrazovky, otevře se ve větším'; img.src = r.picture;
+    img.addEventListener('error', () => { body.classList.remove('se-snimkem'); a.remove(); });
+    a.append(img); body.append(a); body.classList.add('se-snimkem');
+  }
+  li.append(meta, owner(r), body);
   return li;
 }
 
@@ -90,6 +121,12 @@ async function talks(more) {
   if (!res?.ok) { trouble(d?.code); return; }
   fill('f-whom', d.whom); fill('f-outcome', d.outcomes); fill('f-app', d.apps);
   $('d-sum').textContent = d.total ? `Uložených konverzací: ${num(d.total)} od ${plural(d.people, 'člověka', 'lidí', 'lidí')}. První je z ${day(d.since.slice(0, 10))}` : 'Zatím tu nic není. První konverzace přibude, jakmile někdo se zkratkou odepíše na chat.';
+  const notes = [
+    d.trouble && `Poslední snímek se nepovedlo uložit (${d.trouble}). Text konverzace zůstal.`,
+    d.old && 'Databáze je starší a část údajů zahazuje. V Supabase spusť znovu celý soubor supabase/schema.sql.',
+  ].filter(Boolean);
+  $('d-warn').textContent = notes.join(' ');
+  $('d-warn').hidden = !notes.length;
   $('d-found').textContent = [...filters()].length ? `Nalezeno: ${num(d.found)}` : 'Od nejnovější';
   next = d.next;
   $('more').hidden = !next;
@@ -170,7 +207,7 @@ function draw() {
     return parts.length ? parts.map(([t, x]) => `${t} ${num(x)}×`).join(', ') : 'nikoho';
   };
   const learnText = (l) => {
-    const parts = l ? [['uloženo', l.ok], ['z toho nejisté, kdo co psal', l.sides], ['citlivé, neuložené', l.private], ['bez použitelného textu', l.none], ['nepovedlo se', l.failed]].filter(([, x]) => x) : [];
+    const parts = l ? [['uloženo', l.ok], ['z toho nejisté, kdo co psal', l.sides], ['citlivé, neuložené', l.private], ['uložené bez učení', l.none], ['nepovedlo se', l.failed]].filter(([, x]) => x) : [];
     return parts.length ? parts.map(([t, x]) => `${t} ${num(x)}×`).join(', ') : 'zatím nic';
   };
   const KURZ = 22; // přibližně korun za dolar, jen aby šla cena číst v korunách
@@ -188,6 +225,7 @@ function draw() {
     ['Otevřeli platbu', num(data.checkouts)],
     ['Odpovědi do chatu kamaráda', num(data.friend || 0)],
     ['Učení z chatů', learnText(data.learning)],
+    ...(data.pictures?.ok || data.pictures?.failed ? [['Uložené snímky', `${num(data.pictures.ok)}×${data.pictures.failed ? `, nepovedlo se ${num(data.pictures.failed)}×` : ''}`]] : []),
     ['Navázalo na starší zprávy v chatu', num(data.memory || 0)],
     ['Zastavily limity', limitsText(data.limits)],
     ['Přišli na pozvánku', `${num(invites.prislo)}${invites.prislo ? `, odměněno ${num(invites.odmeneno)}` : ''}`],

@@ -1,6 +1,6 @@
 // Učení z chatů: co se z podržení pozná, co se zapamatuje a jak se to dostane k AI. AI i úložiště jsou tu napodobeniny v paměti.
 process.env.CODEPSAT_LEARN_RETRY = '30';
-const { createLearning, outcomeOf, resolve, replay, grow, casesOf, maskMore, similarity, toText, newSince } = await import('../lib/learning.mjs');
+const { createLearning, outcomeOf, resolve, replay, grow, casesOf, maskMore, similarity, toText, fromText, headOf, newSince } = await import('../lib/learning.mjs');
 const { ownMessages, habits, examples, usualMax } = await import('../lib/habits.mjs');
 const { replyRequest, styleRequest, textTurns, mineTurns, STYLE } = await import('../lib/prompt.mjs');
 const { fit, langOf } = await import('../lib/fit.mjs');
@@ -158,13 +158,14 @@ const LEARNED = { v: 3, zpravy: [...FRIEND.map((t) => ({ k: 'kamarad', t })), ..
 }
 
 // ---------- celé učení ----------
-function world({ row = {}, read, style } = {}) {
+function world({ row = {}, read, style, shots = new Map() } = {}) {
   const phone = { learn: true, style: null, ...row };
   const chats = []; const logs = []; const hits = {}; const seen = { read: 0, style: [] };
   const phones = {
     get: async () => structuredClone(phone), set: async (id, f) => { Object.assign(phone, structuredClone(f)); },
     chats: {
-      recent: async (id, n) => structuredClone(chats.slice(-n).reverse()), add: async (c) => { chats.push(structuredClone({ id: chats.length + 1, sent: null, outcome: null, ...c })); },
+      recent: async (id, n) => structuredClone(chats.slice(-n).reverse()), add: async (c) => { const made = { id: chats.length + 1, created_at: '2026-12-23T10:00:00Z', sent: null, outcome: null, ...structuredClone(c) }; chats.push(made); return made; },
+      ids: async () => chats.map(({ id, created_at }) => ({ id, created_at })),
       update: async (id, f) => { Object.assign(chats.find((c) => c.id === id), f); }, clear: async () => { chats.length = 0; }, purge: async () => {},
     },
   };
@@ -173,8 +174,14 @@ function world({ row = {}, read, style } = {}) {
     read: async (x) => { seen.read += 1; return { kind: 'chat', app: 'instagram', names: [], private: false, ...(await read(x, seen.read)) }; },
     style: async (x) => { seen.style.push(structuredClone(x)); return style || { text: 'Píšeš krátce.', navrhy: 'Návrhy zkracuješ.', gender: 'muz' }; },
   };
-  const L = createLearning({ ai, phones, log: (x) => logs.push(x), days: 0, hit: (k) => { hits[k] = (hits[k] || 0) + 1; } });
-  return { L, phone, chats, logs, seen, hits, hold: async (job) => { L.observe({ phone: 'p', ...job }); await L.drain(); } };
+  const down = { now: false };
+  const pictures = {
+    save: async (r, x) => { if (!x || down.now) throw new Error('úložiště neodpovídá'); shots.set(r.id, x); },
+    drop: async (list) => { if (down.now) throw new Error('úložiště neodpovídá'); for (const r of list) shots.delete(r.id); }, purge: async () => {},
+    who: () => down.name || null, name: async (p, x) => { down.name = x; },
+  };
+  const L = createLearning({ ai, phones, pictures, log: (x) => logs.push(x), days: 0, hit: (k) => { hits[k] = (hits[k] || 0) + 1; } });
+  return { L, phone, chats, logs, seen, hits, shots, down, hold: async (job) => { L.observe({ phone: 'p', image: { type: 'image/jpeg', data: '/9g=' }, ...job }); await L.drain(); } };
 }
 {
   let chat = [me('asi nic moc dneska'), them('nechces nekam zajit vecer s Honzou?')];
@@ -183,9 +190,9 @@ function world({ row = {}, read, style } = {}) {
   await w.hold({ id: 1, reply: 'a co zajit s Honzíkem na pivo?', nth: 2, whom: 'kamarad' });
   ok('další návrh na stejné obrazovce se uloží a snímek se kvůli němu nečte znovu', w.chats.length === 2 && w.seen.read === 1 && w.chats[1].chat === w.chats[0].chat, [w.chats, w.seen.read]);
   ok('…první je označený jako odmítnutý', w.chats[0].outcome === 'again' && w.chats[1].outcome === null, w.chats.map((c) => c.outcome));
-  ok('…jméno v jiném tvaru se smaže', w.chats[1].reply === 'a co zajit s [jméno] na pivo?', w.chats[1].reply);
+  ok('…jména zůstanou v uloženém návrhu, do stylu se nedostanou ani v jiném tvaru', w.chats[1].reply === 'a co zajit s Honzíkem na pivo?' && !/Honz/.test(JSON.stringify(w.phone.style)), [w.chats[1].reply, w.phone.style]);
   const i = w.chats[0].info;
-  ok('rozbor: jak to AI pochopila, kudy a jak rychle, bez jmen a bez rozepsaného textu', i.situace === '„nechces zajit“ pozvání s [jméno]' && i.tah === 'zeptej_se' && i.odkud === 'vi_jen_uzivatel' && i.jazyk === 'cs' && i.navrh === 1 && i.cesta === 'sonnet' && i.ms === 3100 && i.zkratka === 4 && i.rozepsano === true && !('pauza' in i) && !/tajny|Honz/.test(JSON.stringify(w.chats)), i);
+  ok('rozbor: jak to AI pochopila, co měl rozepsané, jména z chatu, kudy a jak rychle', i.situace === '„nechces zajit“ pozvání s Honzou' && i.tah === 'zeptej_se' && i.odkud === 'vi_jen_uzivatel' && i.jazyk === 'cs' && i.navrh === 1 && i.cesta === 'sonnet' && i.ms === 3100 && i.zkratka === 4 && i.rozepsano === 'tajny text' && i.jmena.join() === 'Honzou,Honza' && !('pauza' in i), i);
   ok('…a model, který odpověď opravdu napsal', w.chats[0].model === 'claude-sonnet-5-5' && w.chats[1].model === 'claude-haiku-5-5');
   chat = [...chat, me('a co zajit na pivo'), them('jo to muzem')];
   await w.hold({ id: 2, reply: 'tak v osm' });
@@ -246,6 +253,43 @@ function world({ row = {}, read, style } = {}) {
   ok('první popis stylu po 8 vlastních zprávách', w.seen.style.length === 1 && w.phone.style.fresh === 0);
   for (let i = 1; i <= 10; i += 1) await w.hold({ id: 8, reply: `navrh ${i}` });
   ok('i odmítnuté návrhy popis stylu časem obnoví', w.seen.style.length === 2 && w.seen.style[1].cases.length === 10, [w.seen.style.length, w.phone.style.fresh]);
+}
+{
+  // sbírá se všechno, od každého: s kým, z čeho, celý text i se jmény a snímek
+  const text = toText([them('ahoj'), me('s kým: jdes?')], { who: 'Bara, @bara', device: 'asi iPhone Air, iOS 26.6' });
+  ok('přepis má nahoře s kým a z jakého zařízení a zprávy z něj jdou přečíst', text === 's kým: Bara, @bara\nzařízení: asi iPhone Air, iOS 26.6\nprotějšek: ahoj\njá: s kým: jdes?' && JSON.stringify(fromText(text)) === JSON.stringify([them('ahoj'), me('s kým: jdes?')]) && headOf(text).who === 'Bara, @bara' && headOf(text).device === 'asi iPhone Air, iOS 26.6', text);
+  ok('…starší přepis je nemá a nic se nesplete', headOf(toText([me('s kým: jdes?')])).who === null && headOf(null).device === null);
+  const said = ['napis Honzovi at prijde', 'uz jedu domu a nestiham', 'kup mi cestou rohliky', 'zitra uz mam volno', 'musim jeste vyvencit psa', 'nekde to tu bude', 'proc jsi to nerekl', 'dneska hrajem u nas', 'asi to nechame byt'];
+  let n = 0;
+  const w = world({ read: async () => { n += 1; return { title: 'Bara, @bara', names: n === 1 ? ['Honzovi'] : [], messages: [them(`${said[n - 1].split('').reverse().join('')} ze?`), me(said[n - 1])] }; } });
+  // první snímek se podrží dvakrát, ať má návrh se jménem svůj výsledek a dostane se do ukázek
+  for (const i of [1, 1, 2, 3, 4, 5, 6, 7, 8, 9]) await w.hold({ id: i, reply: i === 1 ? 'rekni to Honzovi sam' : 'x', device: 'asi iPhone Air, iOS 26.6', agent: 'Zkratky/1 Darwin/25.6.0', screen: { w: 800, h: 1737, x: 1 } });
+  const c = w.chats[0];
+  ok('uloží se celý text i se jmény, s kým, z čeho a snímek', c.chat.startsWith('s kým: Bara, @bara\nzařízení: asi iPhone Air, iOS 26.6\n') && c.chat.endsWith('já: napis Honzovi at prijde') && c.reply === 'rekni to Honzovi sam' && c.info.jmena[0] === 'Honzovi' && c.info.agent === 'Zkratky/1 Darwin/25.6.0' && c.info.obrazovka === '800x1737' && w.shots.size === 10 && w.shots.get(c.id)?.type === 'image/jpeg' && w.hits.snimky === 10, [c, w.hits]);
+  const learned = JSON.stringify([w.phone.style, w.seen.style]);
+  ok('…ale k AI jdou ukázky a popis stylu bez jmen', w.seen.style.length === 1 && w.seen.style[0].cases.length === 1 && learned.includes('rekni to [jméno] sam') && !/Honz|Bara/.test(learned), learned);
+  ok('v logu nejsou jména ani texty', !/Honz|Bara|rohlik/.test(w.logs.join('\n')), w.logs);
+}
+{
+  // e-mail, chat kamaráda, profil a obrazovka bez zpráv: uložit ano, učit se z nich ne
+  const kinds = { 1: { kind: 'email', messages: [them('Dobrý den, posílám smlouvu.')] }, 2: { messages: [me('co mam napsat'), them('nevim')] }, 3: { kind: 'profil', messages: [] }, 4: { kind: 'jine', messages: [] }, 5: { messages: [them('tak co'), me('jeste nevim co bude')] } };
+  const w = world({ read: async (x, n) => kinds[n] });
+  const read = [];
+  for (const id of [1, 2, 3, 4, 5]) await w.hold({ id, reply: 'x', only: id === 2 ? 'kamarad' : null, onRead: () => read.push(id) });
+  ok('e-mail, chat kamaráda, profil i jiná obrazovka se uloží i se snímkem', w.chats.map((c) => c.kind).join() === 'email,kamarad,profil,jine,chat' && w.shots.size === 5 && w.hits.uceni_nic === 4 && w.hits.uceni_ok === 1, [w.chats, w.hits]);
+  ok('…učí se jen z vlastního chatu', JSON.stringify(w.phone.style.zpravy.map((m) => m.t)) === '["jeste nevim co bude"]' && read.join() === '5', [w.phone.style, read]);
+}
+{
+  const w = world({ read: async (x, n) => ({ messages: [them('tak co'), me(`jeste nevim ${'x'.repeat(n)}`)] }) });
+  await w.hold({ id: 1, reply: 'a' });
+  w.down.now = true;
+  await w.hold({ id: 2, reply: 'b' });
+  ok('když snímek uložit nejde, text zůstane a v přehledu to je', w.chats.length === 2 && w.shots.size === 1 && w.hits.snimky_chyba === 1 && w.hits.uceni_ok === 2, w.hits);
+  const said = await w.L.forget('p').then(() => 'smazáno', (e) => e.message);
+  ok('když snímky smazat nejde, vypnutí to řekne a nic nepředstírá', /neodpovídá/.test(said) && w.phone.learn === true && w.chats.length === 2 && w.phone.style, [said, w.phone]);
+  Object.assign(w.down, { now: false, name: 'Adam' });
+  await w.L.forget('p');
+  ok('…napodruhé zmizí snímky, texty, styl i jméno telefonu', w.down.name === '' && w.phone.learn === false && !w.chats.length && !w.shots.size && w.phone.style === null, w.phone);
 }
 {
   const w = world({ read: async () => { await sleep(40); return { messages: [me('rozdelana zprava'), them('hm')] }; } });

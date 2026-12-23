@@ -14,7 +14,7 @@ Web (`public/`) má pět stránek:
 - `/admin` přehled pro majitele: čísla z provozu za heslem (viz níže), nikde na něj nevede odkaz
 - `/ucet` (vede tam i `/nastaveni`): odpovědi zdarma, předplatné, tón odpovědí a učení
 
-Po každé odpovědi server chat ještě jednou v klidu přepíše do textu bez jmen a učí se z něj, jak člověk píše. Snímky se neukládají.
+Po každé odpovědi server chat ještě jednou v klidu přepíše do textu, uloží ho i se jmény a snímkem a učí se z něj, jak člověk píše.
 
 Tohle je verze 1. Plná appka (rozbor chatu, návod na člověka, účty) je zálohovaná ve složce `../app-plna-verze/` mimo git.
 
@@ -176,11 +176,15 @@ Denní stropy se počítají v paměti serveru po pražských dnech a restart je
 
 ## Soukromí
 
-Snímek obrazovky drží server jen v paměti, dokud nenapíše odpověď a přepis, a pak ho zahodí. Nikam ho neukládá. V logu je jen čas, velikost a počet tokenů, nikdy obsah chatu.
+Se zapnutým učením se od všech ukládá celý přepis chatu (`codepsat_chats`) i se jmény, s kým si člověk píše, z jakého zařízení, co měl rozepsané, a k tomu snímek obrazovky v uzavřeném úložišti Supabase `snimky` (`lib/pictures.mjs`). Citlivé chaty (pravidlo `private` v `lib/prompt.mjs`) se neukládají vůbec. V logu je jen čas, velikost a počet tokenů, nikdy obsah chatu.
 
-O zkratce ukládá otisk jejího čísla, počty odpovědí, tón a stav předplatného ve Stripu. Se zapnutým učením navíc přepisy chatů bez jmen, čísel a odkazů, popis stylu a posledních 40 vlastních zpráv člověka. K tabulkám v Supabase smí jen server.
+Co se ukládá, musí sedět s tím, co lidem říká web: `/navod`, `/napsat`, `/nastaveni`, otázky na úvodu a komentář ve zkratce (`tools/zkratka.py`). Když se změní jedno, změň i druhé.
 
-Mazání jmen dělá model a není neomylné. Přepisy proto ber pořád jako osobní údaje, i těch, se kterými si člověk píše.
+Snímky zabírají nejvýš `CODEPSAT_SNIMKY_MB` (800 MB, Supabase dává zdarma 1 GB). Když se to zaplní, server smaže nejstarší snímky a texty nechá.
+
+O zkratce ukládá otisk jejího čísla, počty odpovědí, tón a stav předplatného ve Stripu. Se zapnutým učením navíc popis stylu a posledních 40 vlastních zpráv člověka, to všechno bez jmen, ať je AI nepíše jiným lidem. K tabulkám v Supabase smí jen server.
+
+Uložené chaty jsou osobní údaje, i těch, se kterými si člověk píše a kteří o tom nevědí.
 
 ## Struktura
 
@@ -228,12 +232,12 @@ Jestli je nový model pomalejší, ukáže `/admin` (Čísla: rychlost podle nas
 - **Zapnutí:** nastavit `CODEPSAT_ADMIN_PASSWORD` a spustit poslední `supabase/schema.sql`. Změna hesla všechny odhlásí.
 - **Přihlášení** (`lib/admin.mjs`): podepsaná cookie na týden, 8 špatných pokusů z jedné adresy za čtvrt hodiny.
 - **Čísla** (`lib/stats.mjs`): počítá se jen kolikrát se co za den stalo, do tabulky `codepsat_dny` se přičítá každých 20 sekund. Žádné texty ani IP adresy. Návštěvy a odpovědi po dnech jsou až od nasazení přehledu, lidé a předplatné z tabulky `codepsat_phones`.
-- **Data** (`lib/data.mjs`): uložené konverzace s návrhem a tím, co člověk opravdu poslal. Hledání, filtry, mazání po jedné a stažení (`/api/admin/data.csv`, `/api/admin/data.jsonl`). Místo otisku zkratky je v souborech krátká značka člověka. I bez jmen to jsou osobní údaje, stažené soubory nikam neposílat. Na webu je u tlačítek napsané, že texty čteme.
+- **Data** (`lib/data.mjs`): uložené konverzace s návrhem a tím, co člověk opravdu poslal. Hledání, filtry, mazání po jedné a stažení (`/api/admin/data.csv`, `/api/admin/data.jsonl`). Místo otisku zkratky je v souborech jméno, které telefonu dáš v přehledu, nebo krátká značka člověka. Jsou to osobní údaje, stažené soubory nikam neposílat. Na webu je u tlačítek napsané, že chaty ukládáme a čteme.
 - Cena umělé inteligence je odhad z počtu tokenů a ceníku v `lib/stats.mjs`. Platný účet je v Claude Console.
 
 ## Pozvánky, ukázky a verze zkratky
 
 - **Pozvánky** (`lib/invites.mjs`): odkaz `/p/KOD`, QR kód `/qr.svg?p=KOD`. Pozvaný má 5 odpovědí navíc, kdo pozval 10 (a předplatitel 50 % kredit ve Stripu), až má pozvaný 3 odpovědi. Potřebuje nové `supabase/schema.sql`; bez něj web o pozvánkách mlčí.
 - **Ukázky** na úvodu: texty scén jsou jen v `public/ukazky.js`.
-- **E-maily**: pozná je stejné čtení snímku (`kind: email`), text se neukládá.
+- **E-maily**: pozná je stejné čtení snímku (`kind: email`). Ukládají se, ale styl se z nich neučí.
 - **Nová verze zkratky**: zvedni `VERSION` v `tools/zkratka.py` a `LATEST` v `server.mjs`. Staré zkratky fungují dál a jednou denně připomenou výměnu. `OLDEST` je vypne úplně.

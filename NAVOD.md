@@ -5,7 +5,7 @@ Co budeš potřebovat: Mac s tímhle repem, iPhone a účty Railway (už máš),
 Jak to funguje:
 
 - **Jen Claude (Haiku 5.5):** odpovědi fungují a všechno je zdarma, jen se stropem proti zneužití. Supabase se zatím nepoužívá.
-- **Claude + Supabase + Stripe:** každá zkratka má 5 odpovědí zdarma. Pak ji tlačítko pošle do nastavení na webu, kde jde předplatné koupit i zrušit a vybrat tón odpovědí. Server si navíc ukládá text chatů bez jmen a učí se z něj, jak člověk píše. Stripe stačí v testovacím režimu, kde se skutečné peníze nestrhávají.
+- **Claude + Supabase + Stripe:** každá zkratka má 5 odpovědí zdarma. Pak ji tlačítko pošle do nastavení na webu, kde jde předplatné koupit i zrušit a vybrat tón odpovědí. Server si navíc ukládá celé chaty i se snímky a učí se z nich, jak člověk píše. Stripe stačí v testovacím režimu, kde se skutečné peníze nestrhávají.
 
 > Klíče patří jen do Railway → Variables. Neposílej je do chatu ani do GitHubu.
 
@@ -133,7 +133,7 @@ Všechno je v Supabase → **Table Editor**:
 | Tabulka | Co v ní je |
 |---|---|
 | `codepsat_phones` | jeden řádek za každou zkratku: `free_used`, `replies`, `tone`, `plus_until` (do kdy platí předplatné), `learn` (jestli je učení zapnuté) a `style` (co se codepsat naučil) |
-| `codepsat_chats` | jeden řádek za každé podržení v chatu: text chatu bez jmen (`chat`), co codepsat navrhl (`reply`), co člověk opravdu poslal (`sent`) a jestli návrh použil (`outcome`) |
+| `codepsat_chats` | jeden řádek za každé podržení: celý přepis i s tím, s kým a z jakého zařízení (`chat`), co codepsat navrhl (`reply`), co člověk opravdu poslal (`sent`) a jestli návrh použil (`outcome`) |
 | `codepsat_prehled` | po týdnech: kolik návrhů lidi poslali, kolik si jich upravili a v kolika procentech sedělo, kdo co napsal. Podle toho poznáš, jestli se to zlepšuje. |
 
 Když přepis v `codepsat_chats` prohodí, kdo co napsal, pošli mi, z jaké appky chat byl (sloupec `app`). Podle toho se upraví zadání pro model.

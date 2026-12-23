@@ -64,7 +64,7 @@ Starou adresu nech běžet aspoň pár měsíců, ať se přestěhují i ti, kdo
 | Verze | Co je jinak |
 |---|---|
 | bez hlavičky | první zkratky. Odpovídají dál, ale nic z chatů se neukládá. |
-| 3 | zapne učení: server ukládá text chatů bez jmen. Stojí to u tlačítka na webu i v komentáři zkratky. |
+| 3 | zapne učení: server ukládá celé chaty i se snímkem. Stojí to u tlačítka na webu i v komentáři zkratky. |
 | 4 | blynkr, finální: všechno řídí server včetně adresy (`server`), `url` i po odpovědi, oznámení jde vypnout |
 
 Nová verze se do iPhonu sama nedostane. Až bude verze 4 sdílená přes iCloud, nastav na Railway `CODEPSAT_SHORTCUT_LATEST=4`: starší zkratky fungují dál a jednou denně v oznámení připomenou novou verzi, web pak nabízí blynkr.

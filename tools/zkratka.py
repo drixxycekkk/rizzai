@@ -48,7 +48,7 @@ ICON_GLYPH = 0xE816   # CHATBUBBLE
 ICON_COLOR = 0x55DAE1FF  # LIGHT_BLUE
 
 NOTE = (f'{NAME} · Vyfotí obrazovku, pošle ji na server {NAME} a hotovou odpověď ti zkopíruje do schránky. '
-        'Snímek se neukládá. Ukládá se text chatu bez jmen, aby blynkr psal přesně jako ty. Vypneš to v nastavení: '
+        'Aby blynkr psal přesně jako ty, ukládá se celý chat i se jmény a snímkem. Vypneš to v nastavení: '
         'podrž tlačítko kdekoli mimo chat. Ve složce Zkratky je soubor blynkr.txt (číslo téhle zkratky, podle něj se '
         'počítají odpovědi a předplatné) a blynkr-server.txt (adresa serveru, když se změní). '
         'Zkratku není potřeba aktualizovat, všechno se mění na serveru.')

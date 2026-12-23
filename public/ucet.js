@@ -228,8 +228,8 @@ $('about-save').addEventListener('click', async () => {
 });
 
 /** Učení. l = null, když ho server ještě neumí (starší databáze). */
-const LEARN_ON = 'Ukládá se text chatu bez jmen, telefonů a odkazů, snímky nikdy. Chaty o zdraví, sexu nebo penězích se vynechávají. Texty čteme i my, abychom codepsat zlepšovali. Uložený text se po roce smaže sám.';
-const LEARN_OFF = 'Teď se neukládá nic. Když učení zapneš, uloží se text chatů bez jmen, telefonů a odkazů. Snímky nikdy.';
+const LEARN_ON = 'Ukládá se celý chat i se jmény a snímkem obrazovky. Čteme to i my, abychom codepsat zlepšovali. Chaty o zdraví, sexu, víře a politice a chaty s hesly nebo kartami se neukládají. Po roce se všechno smaže samo.';
+const LEARN_OFF = 'Teď se neukládá nic. Když učení zapneš, budou se ukládat celé chaty i se jmény a snímkem obrazovky.';
 function renderLearn(l) {
   $('learn').hidden = !l;
   if (!l) return;

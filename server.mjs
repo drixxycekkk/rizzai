@@ -21,6 +21,8 @@ const { createStats, usdOf } = await import('./lib/stats.mjs');
 const { createAdmin } = await import('./lib/admin.mjs');
 const { createData } = await import('./lib/data.mjs');
 const { createPhones } = await import('./lib/phones.mjs');
+const { createPictures } = await import('./lib/pictures.mjs');
+const { deviceOf } = await import('./lib/device.mjs');
 const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
 const { createLearning } = await import('./lib/learning.mjs');
@@ -64,7 +66,7 @@ const TRY_DAILY = num(process.env.CODEPSAT_TRY_DAILY, 1500); // vyzkoušení pí
 const FREE = num(process.env.CODEPSAT_FREE, 5);
 // Jak dlouho platí odkaz na nastavení, který otevře zkratka (dny).
 const ACCOUNT_DAYS = 7; // nový odkaz dostaneš podržením tlačítka mimo chat, dlouhá platnost by jen zvětšila riziko, kdyby unikl
-// Od které verze zkratky se text chatů ukládá (na /navod a /napsat to u tlačítka tak stojí). Starší zkratky to nemají, u nich se
+// Od které verze zkratky se chaty ukládají (na /navod a /napsat to u tlačítka tak stojí). Starší zkratky to nemají, u nich se
 // neukládá nic.
 const LEARN_SINCE = 3;
 // Verze zkratky (VERSION v tools/zkratka.py). Skoro všechno řídí server, takže nová zkratka je potřeba jen výjimečně.
@@ -77,11 +79,13 @@ const aboutTip = new Map(); // otisk zkratky → den, kdy dostal tip na „Pár 
 // Po kolika dnech se přepisy chatů samy smažou (0 = nikdy).
 const CHAT_DAYS = num(process.env.CODEPSAT_CHAT_DAYS, 365);
 
-const phones = await createPhones({ dataDir: clean(process.env.CODEPSAT_DATA_DIR) || path.join(here, 'data') });
+const DATA_DIR = clean(process.env.CODEPSAT_DATA_DIR) || path.join(here, 'data');
+const phones = await createPhones({ dataDir: DATA_DIR });
+const pictures = createPictures({ dataDir: DATA_DIR, log }); // snímky k uloženým konverzacím
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' });
 const stats = createStats({ phones, log, today }); // čísla pro /admin
 const admin = createAdmin({ password: clean(process.env.CODEPSAT_ADMIN_PASSWORD), secret: clean(process.env.CODEPSAT_SECRET) });
-const data = createData({ phones, secret: clean(process.env.CODEPSAT_SECRET) }); // konverzace pro /admin
+const data = createData({ phones, pictures, secret: clean(process.env.CODEPSAT_SECRET) }); // konverzace pro /admin
 let warmLogged = 0; // zahřívání paměti se do logu vypíše jen jednou za hodinu
 // Každé volání Claude API do logu: úkol, model, tokeny (vstup, výstup, zápis a čtení paměti) a cena v centech.
 // Silnější model i u zkušebních odpovědí zdarma: CODEPSAT_SMART_FREE=0 ho tam vypne (nouzová brzda nákladů), předplatitelé ho mají vždycky.
@@ -100,7 +104,7 @@ const ai = await createAI({
 const billing = await createBilling({ phones });
 const tokens = createTokens(clean(process.env.CODEPSAT_SECRET));
 const invites = createInvites({ phones, billing, log });
-const learning = createLearning({ ai, phones, log, days: CHAT_DAYS, hit: stats.hit });
+const learning = createLearning({ ai, phones, pictures, log, days: CHAT_DAYS, hit: stats.hit });
 // odkaz na zkratku sdílenou z iCloudu (https://www.icloud.com/shortcuts/…)
 const SHORTCUT_URL = /^https:\/\/\S+$/.test(clean(process.env.SHORTCUT_ICLOUD_URL)) ? clean(process.env.SHORTCUT_ICLOUD_URL) : null;
 // Kam se mají zkratky přestěhovat (třeba https://blynkr.app). Zkratka od verze 4 si adresu uloží a příště volá ji.
@@ -373,7 +377,7 @@ async function reply(req, res) {
   const phone = phoneKey(fresh || sent);
   // nastavení a styl se načítají hned, zatímco ještě chodí snímek
   const early = billing.enabled && ai.available && !fresh && !knownNow(phone) ? phones.get(phone).catch(() => null) : null;
-  const raw = await readRaw(req); // snímek zůstává jen v paměti, nikam se neukládá
+  const raw = await readRaw(req);
   // zkratka od verze 4 se umí přestěhovat na novou adresu serveru (uloží si ji a příště volá ji)
   const move = SERVER_URL && serverReady && Number(req.headers['x-codepsat-verze']) >= 4 && new URL(SERVER_URL).host !== String(req.headers.host || '').toLowerCase();
   const extra = { ...(fresh || moved ? { id: fresh || sent } : {}), ...(move ? { server: SERVER_URL } : {}) };
@@ -530,12 +534,12 @@ async function reply(req, res) {
     shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now(), fp, info: r.info, nth, read: id, full: read ? shown.get(phone)?.full : null });
     if (!r.foreign) remember(phone, r.used); // odpověď za kamaráda o tomhle člověku nic neříká
     // přepis do textu a učení až teď, ať na ně nikdo nečeká
-    // E-maily se neukládají vůbec: jsou v nich jména, firmy a podpisy a styl chatů by jen popletly.
-    // chat kamaráda (fotka nebo jeho screenshot) není styl uživatele, z toho se neučí
-    if (plan.learn && !r.email && !r.foreign) {
+    // E-mail a chat kamaráda (fotka nebo jeho screenshot) se jen uloží, o tom, jak tenhle člověk píše, nic neříkají.
+    if (plan.learn) {
+      const agent = String(req.headers['user-agent'] || '').slice(0, 200);
       learning.observe({
         phone, id, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone), whom: r.whom,
-        info: r.info, nth, route: r.route, model: r.model, ms, version,
+        info: r.info, nth, route: r.route, model: r.model, ms, version, agent, screen: fp, device: deviceOf(agent, fp), only: r.email ? 'email' : r.foreign ? 'kamarad' : null,
         // kde nesedí, kdo co napsal, to si paměť na chat nebere, jinak by AI strany popletla i příště
         onRead: (messages, ok) => { const s = shown.get(phone); if (s?.read === id) s.full = messages; if (ok !== false) keepTalk(phone, talk, fp, messages); },
       });
@@ -852,14 +856,27 @@ async function adminApi(req, res, url) {
   if (url.pathname === '/api/admin/data' && req.method === 'GET') {
     try { return sendJSON(res, 200, await data.page(url.searchParams)); } catch (e) { return broken(e); }
   }
-  const one = url.pathname.match(/^\/api\/admin\/data\/(\d{1,15})$/);
-  if (one && req.method === 'DELETE') {
+  const one = url.pathname.match(/^\/api\/admin\/data\/(\d{1,15})(\/snimek|\/clovek)?$/);
+  if (one?.[2] === '/snimek' && req.method === 'GET') {
+    try {
+      const x = await data.picture(Number(one[1]));
+      if (!x) return sendJSON(res, 404, { code: 'not_found' });
+      res.writeHead(200, { 'Content-Type': x.type, 'Content-Length': x.bytes.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+      return res.end(x.bytes);
+    } catch (e) { return broken(e); }
+  }
+  // jméno člověka, kterému telefon patří, ať je v přehledu jasné, čí je která konverzace
+  if (one?.[2] === '/clovek' && req.method === 'POST') {
+    const body = await readJSON(req);
+    try { return (await data.name(Number(one[1]), body?.name)) ? sendJSON(res, 200, { ok: true }) : sendJSON(res, 404, { code: 'not_found' }); } catch (e) { return broken(e); }
+  }
+  if (one && !one[2] && req.method === 'DELETE') {
     try { await data.remove(Number(one[1])); return sendJSON(res, 200, { ok: true }); } catch (e) { return broken(e); }
   }
   const type = url.pathname.match(/^\/api\/admin\/data\.(csv|jsonl)$/)?.[1];
   if (type && req.method === 'GET') {
     try {
-      const file = data.file(type, url.searchParams);
+      const file = data.file(type, url.searchParams, appUrl(req));
       const first = await file.next();
       const second = first.done ? first : await file.next(); // chyba databáze se musí ukázat dřív, než se začne stahovat
       res.writeHead(200, { 'Content-Type': type === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson; charset=utf-8', 'Content-Disposition': `attachment; filename="codepsat-data-${today()}.${type}"`, 'Cache-Control': 'no-store' });
