@@ -73,6 +73,12 @@ ok('zvyky: smích bez toho, jak často', habits(MINE).includes('když se směje,
   ok('co v chatu zaznělo dřív, jde před úkol a je jasné, kdo to psal', /zaznělo dřív[^\n]*\nP: vezmu stan\nL: ja varic\n/.test(after) && after.indexOf('ja varic') < after.indexOf('Napiš, co mám odepsat.') && !/zaznělo/.test(requestParts({ earlier: [] }).after), after);
 }
 
+{
+  const long = Array.from({ length: 18 }, (_, i) => ({ from: 'them', text: `${i} ${'dlouhe '.repeat(40)}` }));
+  const { after } = requestParts({ earlier: long });
+  ok('dlouhé starší zprávy odpověď nezdraží, zůstanou ty nejnovější', after.length < 2000 && after.includes('L: 17 dlouhe') && !after.includes('L: 0 dlouhe'), after.length);
+}
+
 // ---------- kdo psal poslední ----------
 {
   const wrong = { kind: 'chat', dole: 'vlevo', last: 'P: to bylo ve ctvrtek\nL: presne\nL: a dneska je utery\nP: pujdem zitra na nohy?' };

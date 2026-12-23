@@ -8,7 +8,7 @@ process.env.ANTHROPIC_API_KEY = 'sk-test-nic';
 process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${PORT}`;
 delete process.env.ANTHROPIC_AUTH_TOKEN;
 
-const { createAI, wholeEnd } = await import('../lib/ai.mjs');
+const { createAI, wholeEnd, warmNow } = await import('../lib/ai.mjs');
 const { REPLY, REPLY_TEXT, REPLY_MINE, READ, laterShape, textTurns } = await import('../lib/prompt.mjs');
 
 let bad = 0;
@@ -206,6 +206,13 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   ok('…a když už velký byl, čte se jednou', r.out.foreign && pics(r) === 'AAAA', [r.out, pics(r)]);
   const note = (info) => textTurns(L('posli mi kod z sms'), { vztah: 'cizi', ...info }, '').at(-1).content;
   ok('jiný nápad u podvodu: ví, že má jen odmítnout', /podvod: jen krátce a slušně odmítni/.test(note({ podvod: 'ano' })) && !/podvod/.test(note({ podvod: 'ne' })), note({ podvod: 'ano' }));
+}
+
+// ---------- zahřívání ----------
+{
+  const min = 60 * 1000; const day = Date.parse('2026-12-23T12:00:00Z'); const night = Date.parse('2026-12-23T02:00:00Z');
+  ok('zahřívá se, jen když cache nedrží běžný provoz', warmNow(day, day - 5 * min, 0) && !warmNow(day, day - 2 * min, 0));
+  ok('…v noci jen do dvou hodin od poslední odpovědi', !warmNow(night, night - 5 * min, night - 150 * min) && warmNow(night, night - 5 * min, night - 60 * min));
 }
 
 // ---------- co je na fotce ----------

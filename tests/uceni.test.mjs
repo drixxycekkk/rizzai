@@ -198,9 +198,11 @@ function world({ row = {}, read, style } = {}) {
   // rychlé čtení a pečlivý přepis se neshodly, kdo co napsal: do stylu by se dostala cizí slova
   let chat = [them('kam pujdem'), me('nekam ven asi')];
   const w = world({ read: async () => ({ messages: chat }) });
-  await w.hold({ id: 1, reply: 'tak jo', last: chat, whom: 'kamarad' });
+  const sure = [];
+  await w.hold({ id: 1, reply: 'tak jo', last: chat, whom: 'kamarad', onRead: (_, ok) => sure.push(ok) });
   chat = [me('ja uz jsem v posteli'), them('tak dobrou'), me('zitra ti napisu hned rano')];
-  await w.hold({ id: 2, reply: 'dobrou', last: chat.map((m) => ({ ...m, from: m.from === 'me' ? 'them' : 'me' })), whom: 'kamarad' });
+  await w.hold({ id: 2, reply: 'dobrou', last: chat.map((m) => ({ ...m, from: m.from === 'me' ? 'them' : 'me' })), whom: 'kamarad', onRead: (_, ok) => sure.push(ok) });
+  ok('…ví to i paměť na rozjetý chat, ať si strany nepoplete', sure.join() === 'true,false', sure);
   ok('když není jisté, kdo co napsal, nic se z chatu nenaučí', JSON.stringify(w.phone.style.zpravy.map((m) => m.t)) === '["nekam ven asi"]', w.phone.style);
   ok('…uloží se s poznámkou a v přehledu je vidět, kolikrát se to stalo', w.chats.length === 2 && w.chats[0].sides_ok === true && w.chats[1].sides_ok === false && w.hits.uceni_ok === 2 && w.hits.uceni_strany === 1, [w.chats, w.hits]);
 }

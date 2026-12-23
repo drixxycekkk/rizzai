@@ -72,6 +72,9 @@ ok('chybějící otisk → jiný (radši znovu přečíst)', !sameScreen(base, n
   ok('…ani stejná fotka poslaná dvěma lidem', !continues(await shot(first.slice(0, 2), { extra: photo(420) }), await shot(other.slice(0, 2), { extra: photo(180) })));
   const keys = (put) => { for (let row = 0; row < 5; row += 1) for (let k = 0; k < 10; k += 1) for (let y = 0; y < 34; y += 1) { put(12 + k * 38 + row * 5, 540 + row * 46 + y, 40); put(13 + k * 38 + row * 5, 540 + row * 46 + y, 40); } };
   ok('…ani stejná klávesnice pod dvěma chaty', !continues(await shot(first.slice(0, 3), { extra: keys }), await shot(other.slice(0, 3), { extra: keys })));
+  ok('…ani stejné zkopírované zprávy poslané někomu jinému (jiné jméno v hlavičce)', !continues(a, await shot(later, { name: 'petra z' })) && !continues(a, await shot(first, { name: 'petra z' })));
+  ok('…ani když mají pod jménem oba stejný řádek', !continues(await shot(first, { sub: 'dnes vecer' }), await shot(later, { name: 'petra z', sub: 'dnes vecer' })));
+  ok('…když se pod jménem změní jen „aktivní“, je to pořád stejný chat', continues(await shot(first, { sub: 'aktivni pred hodinou' }), await shot(later, { sub: 'prave pise' })));
   ok('…a bez otisku se nic nespojí', !continues(null, a) && !continues(a, null));
 }
 

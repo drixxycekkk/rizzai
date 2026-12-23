@@ -276,7 +276,7 @@ setInterval(() => {
 const talkOf = (phone, fp) => (fp ? (talks.get(phone) || []).find((t) => Date.now() - t.at < TALK_FOR && continues(t.fp, fp)) : null) || null;
 const keepTalk = (phone, talk, fp, messages) => {
   if (!fp || !messages?.length) return;
-  const now = { fp: { w: fp.w, h: fp.h, ink: fp.ink }, messages: joinTalk(talk?.messages, messages), at: Date.now() };
+  const now = { fp: { w: fp.w, h: fp.h, ink: fp.ink, head: fp.head }, messages: joinTalk(talk?.messages, messages), at: Date.now() };
   talks.set(phone, [now, ...(talks.get(phone) || []).filter((t) => t !== talk)].slice(0, 3));
 };
 
@@ -536,7 +536,8 @@ async function reply(req, res) {
       learning.observe({
         phone, id, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone), whom: r.whom,
         info: r.info, nth, route: r.route, model: r.model, ms, version,
-        onRead: (messages) => { const s = shown.get(phone); if (s?.read === id) s.full = messages; keepTalk(phone, talk, fp, messages); },
+        // kde nesedí, kdo co napsal, to si paměť na chat nebere, jinak by AI strany popletla i příště
+        onRead: (messages, ok) => { const s = shown.get(phone); if (s?.read === id) s.full = messages; if (ok !== false) keepTalk(phone, talk, fp, messages); },
       });
     }
     return undefined;
