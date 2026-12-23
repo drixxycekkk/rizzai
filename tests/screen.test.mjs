@@ -26,6 +26,18 @@ const chatA = [['L', 150, 5], ['R', 220, 3], ['L', 290, 6], ['R', 360, 4], ['L',
 const base = fp(screen(chatA));
 ok('otisk jde udělat z JPEG', base && base.grid.length > 100);
 ok('PNG a jiné formáty se neporovnávají (null)', fingerprint(Buffer.from('x'), 'image/png') === null);
+
+// screenshot chatu se pro odpověď zmenší, fotka displeje jiného telefonu ne (flat)
+{
+  const many = Array.from({ length: 11 }, (_, k) => [k % 2 ? 'R' : 'L', 60 + k * 66, 3 + (k * 5) % 7]);
+  // změní každý bod podle místa a stejných „náhodných“ čísel
+  const paint = (d, f) => { let r = 7; const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647 - 0.5; }; for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { const i = (y * W + x) * 4; const v = f(d[i], x, y, rnd); d[i] = d[i + 1] = d[i + 2] = Math.max(0, Math.min(255, v)); } return d; };
+  const dark = (v) => (v === 255 ? 0 : v === 228 ? 38 : v);
+  ok('světlý i tmavý chat je screenshot', fp(screen(many)).flat && fp(paint(screen(many), dark)).flat);
+  ok('…i s barevným přechodem v pozadí', fp(paint(screen(many), (v, x, y) => (v === 255 ? 120 + y / 20 : v))).flat);
+  ok('fotka displeje (nerovné světlo a šum) screenshot není', !fp(paint(screen(many), (v, x, y, rnd) => v * (0.92 - 0.25 * ((x - 180) / W) ** 2 - 0.2 * ((y - 400) / H) ** 2) + rnd() * 14)).flat);
+  ok('…ani přepálená fotka tmavého displeje', !fp(paint(screen(many), (v, x, y, rnd) => (dark(v) - 6) * (1.1 - 0.3 * ((x - 180) / W) ** 2) + rnd() * 14)).flat);
+}
 ok('stejný chat, jiná komprese → stejný', sameScreen(base, fp(screen(chatA), 55)));
 ok('jiné hodiny ve stavové liště → stejný', sameScreen(base, fp(screen(chatA, (r) => r(10, 8, 90, 30, 0)))));
 ok('oznámení přes horní lištu → stejný', sameScreen(base, fp(screen(chatA, (r) => r(8, 0, 392, 70, 80)))));

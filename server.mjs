@@ -14,7 +14,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 loadEnv(path.join(here, '.env'));
 
 const { createAI, AIError } = await import('./lib/ai.mjs');
-const { imageFrom, imageType, shrink } = await import('./lib/image.mjs');
+const { imageFrom, imageType, shrink, smaller } = await import('./lib/image.mjs');
 const { netOf } = await import('./lib/net.mjs');
 const { newPhoneId, validPhoneId, phoneKey, createTokens } = await import('./lib/ids.mjs');
 const { createStats, usdOf } = await import('./lib/stats.mjs');
@@ -23,7 +23,7 @@ const { createData } = await import('./lib/data.mjs');
 const { createPhones } = await import('./lib/phones.mjs');
 const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
-const { createLearning, newSince } = await import('./lib/learning.mjs');
+const { createLearning } = await import('./lib/learning.mjs');
 const { fingerprint, sameScreen } = await import('./lib/screen.mjs');
 const { SCENES, sceneOf } = await import('./public/ukazky.js');
 const { tryText, readyReply } = await import('./lib/try.mjs');
@@ -249,26 +249,16 @@ let reads = 0; // každý nový stav chatu má svoje číslo přepisu; další n
 setInterval(() => { for (const [phone, s] of shown) if (Date.now() - s.at > SHOWN_FOR) shown.delete(phone); }, SHOWN_FOR).unref();
 
 /**
- * Nechá napsat odpověď. Jestli je to pořád stejný chat, se pozná až ze snímku, a čekat na dvě volání po sobě je dlouhé.
- * Krátce po předchozím návrhu se proto píšou dvě odpovědi naráz: běžná a „jiný nápad“. Druhá se použije, jen když
- * v chatu nic nepřibylo. Starý návrh se tak nikdy nedostane do odpovědi v jiném chatu.
+ * Nechá napsat odpověď. Když od minulého návrhu uběhly nejvýš tři minuty, dostane AI i to, co v chatu bylo a co navrhla.
+ * Jestli mezitím něco přibylo, pozná sama při čtení (viz seen v lib/ai.mjs): buď rovnou odpoví, nebo přijde s jiným nápadem.
+ * Dřív se kvůli tomu psaly dvě odpovědi naráz a platily se obě.
  */
-async function writeFor(phone, write, fp, again) {
+async function writeFor(phone, write, fp) {
   const prev = shown.get(phone);
-  if (!prev || Date.now() - prev.at > SHOWN_FOR) return { r: await write([]), before: [] };
-  // Obrazovka je stejná jako minule (porovnání obrázků bez AI): jiný návrh rovnou z minulého přepisu, snímek se znovu nečte.
-  if (again && prev.info && sameScreen(prev.fp, fp)) {
-    const r = await again(prev.texts, prev.info).catch((e) => (e?.code === 'aborted' ? Promise.reject(e) : null)); // když to nevyjde, normální cesta
-    if (r?.reply) return { r, before: prev.texts, nth: prev.nth + 1, read: prev.read };
-  }
-  const stop = new AbortController();
-  const second = write(prev.texts, stop.signal).catch(() => null);
-  let plain;
-  try { plain = await write([]); } catch (e) { stop.abort(); throw e; }
-  // v chatu něco přibylo, nebo je to jiný chat: běžná odpověď je správně a na druhou se nečeká
-  if (newSince(prev.last, plain.last)?.length !== 0) { stop.abort(); return { r: plain, before: [] }; }
-  const other = await second;
-  return { r: other?.reply ? other : plain, before: prev.texts, nth: prev.nth + 1, read: prev.read };
+  if (!prev || Date.now() - prev.at > SHOWN_FOR) return { r: await write(null), before: [] };
+  // same: obrazovka je stejná jako minule (porovnání obrázků bez AI), takže se snímek nečte vůbec
+  const r = await write({ last: prev.last, texts: prev.texts, info: prev.info, same: sameScreen(prev.fp, fp) });
+  return r.same ? { r, before: prev.texts, nth: prev.nth + 1, read: prev.read } : { r, before: [] };
 }
 
 // ---------- Známé zkratky ----------
@@ -397,11 +387,14 @@ async function reply(req, res) {
   const mine = { fp, hash, done: new Promise((ok) => { settle = ok; }) };
   inflight.set(phone, mine);
   res.once('close', () => { settle(res.sent || null); if (inflight.get(phone) === mine) inflight.delete(phone); });
+  // Odpověď se čte z menšího snímku (je rychlejší a levnější), přepis na učení z většího. Fotka cizího telefonu se čte velká:
+  // většinou se pozná už tady (flat), jinak si o velkou řekne AI (big).
+  const less = fp?.flat ? await smaller(small.data, small.type) : null;
+  const forReply = less ? { type: less.type, data: less.data.toString('base64') } : picture;
   const smartOkFor = (settings) => !billing.enabled || SMART_FREE || Boolean(settings.plus);
-  const write = (settings) => writeFor(phone, (texts, stop) => ai.reply(
-    { image: picture, ...settings, shown: texts, wide, smartOk: smartOkFor(settings) },
-    { signal: stop ? AbortSignal.any([controller.signal, stop]) : controller.signal },
-  ), fp, (texts, info) => ai.again({ info, ...settings, shown: texts, smartOk: smartOkFor(settings) }, { signal: controller.signal }));
+  const write = (settings) => writeFor(phone, (seen) => ai.reply(
+    { image: forReply, big: less && picture, ...settings, seen, wide, smartOk: smartOkFor(settings) }, { signal: controller.signal },
+  ), fp);
   let writing = null; // odpověď rozepsaná dřív, než se ozvala databáze
   if (billing.enabled) {
     const k = known.get(phone);

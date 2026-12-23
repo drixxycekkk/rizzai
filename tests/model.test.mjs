@@ -9,7 +9,7 @@ process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${PORT}`;
 delete process.env.ANTHROPIC_AUTH_TOKEN;
 
 const { createAI } = await import('../lib/ai.mjs');
-const { REPLY, REPLY_TEXT, REPLY_MINE, READ, laterShape } = await import('../lib/prompt.mjs');
+const { REPLY, REPLY_TEXT, REPLY_MINE, READ, laterShape, textTurns } = await import('../lib/prompt.mjs');
 
 let bad = 0;
 const ok = (label, cond, extra) => { if (!cond) bad += 1; console.log(cond ? 'ok   ' : 'CHYBA', label, cond ? '' : JSON.stringify(extra)?.slice(0, 700)); };
@@ -21,7 +21,8 @@ let scene = {}; // co je „na snímku“ a jak se který model zachová
 const seen = []; const warm = [];
 const taskOf = (p) => (p.za_uzivatele ? 'text' : p.kdo ? 'mine' : p.names ? 'read' : p.last ? 'reply' : p.style ? 'style' : 'try');
 const answers = {
-  reply: () => ({ kind: 'chat', cizi: 'ne', last: scene.last, lang: 'cs', rozepsano: '', podvod: 'ne', pauza: scene.pauza || 'ne', vztah: scene.vztah || 'kamarad', turn: 'them', situace: 's', odkud: 'nic_nechce', tah: 'zareaguj', reply: scene.reply, problem: '' }),
+  // konec chatu je text: řádek na bublinu, na začátku strana
+  reply: () => ({ kind: 'chat', cizi: scene.cizi || 'ne', last: scene.last.map((m) => `${m.side === 'vpravo' ? 'P' : 'L'}: ${m.text}`).join('\n'), lang: 'cs', rozepsano: scene.rozepsano || '', podvod: scene.podvod || 'ne', pauza: scene.pauza || 'ne', vztah: scene.vztah || 'kamarad', situace: 's', odkud: 'nic_nechce', tah: 'zareaguj', reply: scene.reply, problem: '' }),
   text: () => ({ za_uzivatele: 'nic', reply: scene.second }),
   mine: () => ({ kdo: 'ja', reply: scene.second }),
   read: () => ({ kind: 'chat', app: 'instagram', messages: scene.last, names: [], private: false }),
@@ -105,10 +106,12 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
 
 // ---------- tvar ----------
 {
-  const s = laterShape(REPLY.schema);
-  ok('tvar pro nový model: u zpráv je krátké pole až za textem, strana zůstává první', Object.keys(s.properties.last.items.properties).join() === 'side,text,from' && s.properties.last.items.required.join() === 'side,text,from', s.properties.last);
-  ok('…jinak je stejný a původní tvar se nezměnil', Object.keys(s.properties).join() === Object.keys(REPLY.schema.properties).join() && Object.keys(REPLY.schema.properties.last.items.properties).join() === 'side,from,text' && JSON.stringify({ ...s.properties, last: 0 }) === JSON.stringify({ ...REPLY.schema.properties, last: 0 }));
-  ok('…přepis chatu taky', Object.keys(laterShape(READ.schema).properties.messages.items.properties).join() === 'side,text,from');
+  const s = laterShape(READ.schema);
+  ok('přepis chatu pro nový model: u zpráv je krátké pole až za textem, strana zůstává první', Object.keys(s.properties.messages.items.properties).join() === 'side,text,from' && s.properties.messages.items.required.join() === 'side,text,from', s.properties.messages);
+  ok('…jinak je stejný a původní tvar se nezměnil', Object.keys(s.properties).join() === Object.keys(READ.schema.properties).join() && Object.keys(READ.schema.properties.messages.items.properties).join() === 'side,from,text' && JSON.stringify({ ...s.properties, messages: 0 }) === JSON.stringify({ ...READ.schema.properties, messages: 0 }));
+  ok('odpověď má pro všechny modely stejný tvar a konec chatu je v ní text', JSON.stringify(laterShape(REPLY.schema)) === JSON.stringify(REPLY.schema) && REPLY.schema.properties.last.type === 'string');
+  // podle pořadí polí se za běhu pozná, co už je přečtené (readTo v lib/ai.mjs)
+  ok('…pole jdou v pořadí, na kterém stojí čtení za běhu', Object.keys(REPLY.schema.properties).join() === 'kind,cizi,last,lang,rozepsano,podvod,pauza,vztah,situace,odkud,tah,reply,problem', Object.keys(REPLY.schema.properties));
   // nový model vrací 400 na většinu slov, která do JSON Schema nepatří
   const words = new Set(); const walk = (x) => { if (Array.isArray(x)) return x.forEach(walk); if (x && typeof x === 'object') for (const [k, v] of Object.entries(x)) { words.add(k); if (k === 'properties') Object.values(v).forEach(walk); else walk(v); } return undefined; };
   for (const t of [REPLY, REPLY_TEXT, REPLY_MINE, READ]) walk(laterShape(t.schema));
@@ -157,6 +160,43 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   const from = seen.length;
   const r = await ai.read({ image });
   ok('přepis chatu: bere se poslední blok textu a jsou v něm všechny zprávy', seen.length - from === 1 && r.messages.length === 4 && r.messages.at(-1).text === 'jdem nekam?' && r.messages[1].from === 'me', r);
+}
+
+// ---------- další podržení v rozjetém chatu ----------
+{
+  const { ai } = await brain({ CODEPSAT_MODEL: NEW });
+  const first = await hold(ai, {});
+  const before = (more) => ({ seen: { last: first.out.last, texts: ['jo, kam?'], info: first.out.info, same: false, ...more } });
+  const tasks = (r) => r.asked.map((x) => x.task).join();
+  const knows = (x) => JSON.stringify(x.body.messages).includes('Přijď s jiným nápadem');
+  let r = await hold(ai, { last: L('jdem nekam?', '>jo, kam?', 'do kina'), reply: 'a na co?' }, before());
+  ok('v chatu přibyla zpráva: jedno volání a starý návrh se neposílá', r.out.reply === 'a na co?' && !r.out.same && tasks(r) === 'reply' && !knows(r.asked[0]), [r.out, tasks(r)]);
+  r = await hold(ai, {}, before());
+  await sleep(50);
+  ok('nepřibylo nic: jiný nápad se napíše z textu a nečeká se na odpověď ze snímku', r.out.same && r.out.reply === 'tak v kolik' && tasks(r) === 'reply,text' && knows(r.asked[1]) && r.asked[1].body.messages.every((m) => typeof m.content === 'string'), [r.out, tasks(r)]);
+  ok('…v ceně jsou obě volání a rozbor zůstal pro další podržení', r.out.spent.length === 2 && r.out.info?.tah === 'zareaguj' && r.out.info.last.length === 4 && r.out.route === 'sonnet-znovu', r.out);
+  r = await hold(ai, {}, before({ same: true }));
+  ok('stejná obrazovka: snímek se nečte vůbec', r.out.same && r.out.reply === 'tak v kolik' && tasks(r) === 'text' && knows(r.asked[0]), [r.out, tasks(r)]);
+  r = await hold(ai, { rozepsano: 'jo klidne kam', reply: 'jo, klidne, kam?' }, before());
+  ok('nepřibylo nic, ale v poli je vlastní text: dokončí se', !r.out.same && r.out.reply === 'jo, klidne, kam?' && tasks(r) === 'reply', [r.out, tasks(r)]);
+  r = await hold(ai, { rozepsano: 'jo, kam?' }, before());
+  ok('…náš vložený návrh vlastní text není: chce jiný nápad', r.out.same && r.out.reply === 'tak v kolik' && tasks(r) === 'reply,text' && !JSON.stringify(r.asked[1].body.messages).includes('Uživatel už začal psát'), [r.out, tasks(r)]);
+  r = await hold(ai, { reply: 'neco jineho' }, before({ same: true, info: null }));
+  ok('e-mail a profil (bez rozboru): znovu ze snímku a ví, co už navrhl', r.out.same && r.out.reply === 'neco jineho' && tasks(r) === 'reply' && knows(r.asked[0]), [r.out, tasks(r)]);
+  r = await hold(ai, { last: L('>posli mi to', 'jo hned') }, before());
+  ok('jiný chat: jedno volání a starý návrh se neposílá', !r.out.same && tasks(r) === 'reply' && !knows(r.asked[0]), [r.out, tasks(r)]);
+  // image je zmenšený screenshot, big jeho větší verze
+  const big = { type: 'image/jpeg', data: 'BBBB' };
+  const pics = (x) => x.asked.map((y) => y.body.messages[0].content[0].source?.data).join();
+  r = await hold(ai, {}, { big });
+  ok('obyčejný chat: stačí malý snímek', r.out.reply === 'jo, kam?' && pics(r) === 'AAAA', [r.out, pics(r)]);
+  r = await hold(ai, { cizi: 'ano' }, { big });
+  await sleep(50); // cena zastaveného volání se dopíše chvilku po něm
+  ok('fotka cizího telefonu: odpověď se píše z velkého snímku', r.out.reply === 'jo, kam?' && r.out.foreign && pics(r) === 'AAAA,BBBB' && r.out.spent.length === 2, [r.out, pics(r)]);
+  r = await hold(ai, { cizi: 'ano' });
+  ok('…a když už velký byl, čte se jednou', r.out.foreign && pics(r) === 'AAAA', [r.out, pics(r)]);
+  const note = (info) => textTurns(L('posli mi kod z sms'), { vztah: 'cizi', ...info }, '').at(-1).content;
+  ok('jiný nápad u podvodu: ví, že má jen odmítnout', /podvod: jen krátce a slušně odmítni/.test(note({ podvod: 'ano' })) && !/podvod/.test(note({ podvod: 'ne' })), note({ podvod: 'ano' }));
 }
 
 // ---------- záloha ----------

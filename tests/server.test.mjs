@@ -21,6 +21,8 @@ const readBody = (req) => new Promise((r) => { let b = ''; req.on('data', (c) =>
 // ---------- napodobenina Claude ----------
 // Úkol pozná podle schématu: reply (odpověď), read (přepis), style (popis stylu). Co je „na snímku“, si přečte z obrázku.
 const claudeSeen = [];
+/** Šířka JPEG z hlavičky (kolik bodů AI opravdu dostala). */
+const widthOf = (b) => { for (let i = 2; b[0] === 0xff && b[1] === 0xd8 && i < b.length - 9; i += 2 + b.readUInt16BE(i + 2)) if (b[i + 1] >= 0xc0 && b[i + 1] <= 0xc2) return b.readUInt16BE(i + 7); return null; };
 let styleAnswer = { style: 'Píšeš krátce a malými písmeny.', gender: 'zena' };
 const byChat = new Map();
 const claude = http.createServer(async (req, res) => {
@@ -35,7 +37,7 @@ const claude = http.createServer(async (req, res) => {
   const img = image ? Buffer.from(image.source.data, 'base64').toString('latin1') : '';
   const kase = (img.match(/CASE:([a-z]+);/) || [])[1] || 'ok';
   const data = textRound ? (byChat.get(String(body.messages.at(-1).content).split('\n')[0]) || {}) : mineRound ? (byChat.get(body.messages.at(-2)?.content.split('\n').at(-1)) || {}) : JSON.parse(Buffer.from((img.match(/DATA:([A-Za-z0-9+/=]+);/) || [])[1] || 'e30=', 'base64').toString('utf8'));
-  claudeSeen.push({ task, at: Date.now(), path: req.url, model: body.model, fallbacks: body.fallbacks, effort: body.output_config?.effort, fmt: body.output_config?.format?.type, temp: 'temperature' in body, maxTokens: body.max_tokens, system: Array.isArray(body.system) ? body.system.map((s) => s.text).join('') : body.system, thinking: body.thinking, cached: body.system?.[0]?.cache_control ? (body.system[0].cache_control.ttl || '5m') : undefined, roles: body.messages.map((m) => `${m.role}: ${typeof m.content === 'string' ? m.content : ''}`), kase, media: image?.source.media_type, text: parts.find((p) => p.type === 'text')?.text });
+  claudeSeen.push({ task, at: Date.now(), path: req.url, model: body.model, fallbacks: body.fallbacks, effort: body.output_config?.effort, fmt: body.output_config?.format?.type, temp: 'temperature' in body, maxTokens: body.max_tokens, system: Array.isArray(body.system) ? body.system.map((s) => s.text).join('') : body.system, thinking: body.thinking, cached: body.system?.[0]?.cache_control ? (body.system[0].cache_control.ttl || '5m') : undefined, roles: body.messages.map((m) => `${m.role}: ${typeof m.content === 'string' ? m.content : ''}`), kase, media: image?.source.media_type, px: image && widthOf(Buffer.from(image.source.data, 'base64')), text: parts.find((p) => p.type === 'text')?.text });
   const newer = body.model === 'claude-sonnet-5-6';
   const msg = (o, stop = 'end_turn') => ({ id: 'msg_x', type: 'message', role: 'assistant', model: body.model, content: [{ type: 'text', text: JSON.stringify(o) }], stop_reason: stop, stop_sequence: null, usage: { input_tokens: 2100, output_tokens: 61 } });
   const send = async (st, o) => {
@@ -66,7 +68,8 @@ const claude = http.createServer(async (req, res) => {
   if (task === 'style') return send(200, msg(styleAnswer));
   if (task === 'text') {
     if (data.smartFail && body.model.includes('sonnet')) return send(400, { type: 'error', error: { type: 'invalid_request_error', message: 'ne' } });
-    return send(200, msg({ navrhy: ['a', 'b', 'c'], za_uzivatele: 'nic', reply: body.model.includes('sonnet') ? (data.smartReply || 'chytra') : 'zaloha od haiku' }));
+    if (data.other && /jiným nápadem/.test(first)) return send(200, msg({ za_uzivatele: 'nic', reply: data.other }));
+    return send(200, msg({ za_uzivatele: 'nic', reply: body.model.includes('sonnet') ? (data.smartReply || 'chytra') : 'zaloha od haiku' }));
   }
   if (kase === 'unreadable') return send(200, msg({ kind: 'jine', last: [], problem: 'Na obrazovce je plocha, ne chat.', reply: '' }));
   if (data.otherDelay && /jiným nápadem/.test(parts.find((p) => p.type === 'text')?.text)) await new Promise((r) => setTimeout(r, data.otherDelay));
@@ -75,11 +78,18 @@ const claude = http.createServer(async (req, res) => {
   if (data.replyDelay) await new Promise((r) => setTimeout(r, data.replyDelay));
   if (mineRound && data.emptyOnce) { data.emptyOnce = false; return send(200, msg({ kdo: 'ja', reply: '' })); }
   if (kase === 'busy') return send(429, { type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } });
-  if (data.tah) return send(200, msg({ kind: 'chat', cizi: data.cizi || 'ne', last: data.last || messages.slice(-5), lang: 'cs', rozepsano: data.rozepsano || '', podvod: data.podvod || 'ne', pauza: data.pauza || 'ne', vztah: data.vztah || 'nejasne', turn: data.turn || 'them', situace: 's', uz_rekl: '', odkud: data.odkud || 'nic_nechce', tah: data.tah, hacky: 'ne', navrhy: [data.reply || 'x'], za_uzivatele: 'nic', v_chatu: 'nic_netvrdi', reply: data.emptyReply ? '' : (data.reply || 'haiku odpoved'), problem: '' }));
-  return send(200, msg({ kind: data.kind || 'chat', cizi: data.cizi || 'ne', plan: 'navazat', vztah: data.vztah || 'nejasne', last: data.last || messages.slice(-5), turn: data.turn || 'them', reply: (data.other && /jiným nápadem/.test(parts.find((p) => p.type === "text")?.text) ? data.other : data.reply) || 'jj v pohode, a co ty?', problem: '' }));
+  const other = data.other && /jiným nápadem/.test(parts.find((p) => p.type === 'text')?.text); // dostal, co už navrhla
+  if (mineRound) return send(200, msg({ kdo: 'ja', reply: (other ? data.other : data.reply) || 'jj v pohode, a co ty?' }));
+  // konec chatu tak, jak ho model opisuje: řádek na bublinu, na začátku strana (J = zpráva uživatele, i když je vlevo)
+  const last = (data.last || messages.slice(-5)).map((m) => `${(m.side ? m.side === 'vpravo' : m.from === 'me') ? 'P' : m.from === 'me' ? 'J' : 'L'}: ${m.text}`).join('\n');
+  return send(200, msg({
+    kind: data.kind || 'chat', cizi: data.cizi || 'ne', last, lang: 'cs', rozepsano: data.rozepsano || '', podvod: data.podvod || 'ne', pauza: data.pauza || 'ne',
+    vztah: data.vztah || 'nejasne', situace: 's', odkud: data.odkud || 'nic_nechce', tah: data.tah || 'zareaguj',
+    reply: data.emptyReply ? '' : (other ? data.other : data.reply) || (data.tah ? 'haiku odpoved' : 'jj v pohode, a co ty?'), problem: '',
+  }));
 }).listen(CLAUDE);
 // rychlé čtení (bez rozmýšlení, jen pozná, kdo psal poslední) běží vedle každé odpovědi a do odpovědí se nepočítá
-const isQuick = (x) => x.task === 'reply' && x.thinking?.type === 'disabled' && /turn: od koho je poslední bublina/.test(x.system);
+const isQuick = (x) => x.task === 'reply' && x.thinking?.type === 'disabled' && /# Rozbor \(stručně/.test(x.system);
 const replies = () => claudeSeen.filter((x) => x.task === 'reply' && !isQuick(x));
 
 // ---------- napodobenina Stripe ----------
@@ -299,7 +309,7 @@ res = await fetch(`http://127.0.0.1:${A}/stary/odkaz`);
 ok('starý odkaz → stránka 404 s cestou na úvod', res.status === 404 && (await res.text()).includes('Tady nic není'));
 res = await fetch(`http://127.0.0.1:${A}/js/main.js`);
 ok('stará appka už není', res.status === 404);
-ok('stará zkratka (bez verze): z chatů se nic neuložilo a přepis se nevolal', !fs.existsSync(`${dataA}/chats.json`) && !claudeSeen.some((x) => x.task !== 'reply') && Object.values(rows).every((x) => x.learn === null), claudeSeen.map((x) => x.task));
+ok('stará zkratka (bez verze): z chatů se nic neuložilo a přepis se nevolal', !fs.existsSync(`${dataA}/chats.json`) && !claudeSeen.some((x) => x.task === 'read' || x.task === 'style') && Object.values(rows).every((x) => x.learn === null), claudeSeen.map((x) => x.task));
 srvA.kill();
 
 // ================= A2: Stripe bez nastaveného portálu =================
@@ -537,14 +547,15 @@ ok('přepis: nízké úsilí, stejný snímek, v zadání je i navržená odpov�
   let c = replies().length;
   const rr = await e3(null, 'ok', chat); const id = rr.id;
   ok('první podržení: jedno volání bez starých návrhů', rr.reply === 'prvni navrh' && replies().length === c + 1 && !replies().at(-1).text.includes('nesedly'), rr);
-  c = replies().length;
+  c = claudeSeen.length;
   let x = await e3(id, 'ok', chat);
-  const two = replies().slice(c).map((y) => y.text);
-  ok('stejný chat znovu: přijde jiný nápad, píšou se dvě odpovědi naráz', x.reply === 'uplne jiny napad' && two.length === 2 && two.filter((y) => y.includes('prvni navrh')).length === 1, { x, two });
+  let two = claudeSeen.slice(c).filter((y) => y.task !== 'read');
+  ok('stejný chat znovu: přijde jiný nápad, napsaný z textu', x.reply === 'uplne jiny napad' && /^Jiná odpověď/.test(x.title) && two.at(-1).task === 'text' && two.at(-1).roles.at(-1).includes('prvni navrh') && !two.some((y) => y.media && y.text.includes('prvni navrh')), { x, two: two.map((y) => [y.task, y.text]) });
   ok('…a počítá se jako jedna odpověď', (await phoneOf(id)).free_used === 2);
-  c = replies().length;
+  c = claudeSeen.length;
   await e3(id, 'ok', chat);
-  ok('třetí podržení zná oba předchozí návrhy', replies().slice(c).some((y) => y.text.includes('prvni navrh') && y.text.includes('uplne jiny napad')));
+  two = claudeSeen.slice(c).filter((y) => y.task === 'text');
+  ok('třetí podržení zná oba předchozí návrhy', two.length === 1 && two[0].roles.at(-1).includes('prvni navrh') && two[0].roles.at(-1).includes('uplne jiny napad'), two);
   x = await e3(id, 'ok', { messages: [them('posli mi prosim ten soubor'), me('hned to bude')], reply: 'uz to letim poslat', other: 'SMES' });
   ok('jiný chat hned potom: běžná odpověď, žádná směs', x.reply === 'uz to letim poslat', x);
   x = await e3(id, 'ok', { messages: [them('posli mi prosim ten soubor'), me('hned to bude'), them('diky, uz to mam')], reply: 'neni zac', other: 'SMES' });
@@ -768,6 +779,29 @@ ok('odpověď s krátkým rozmyšlením a vedle ní rychlé čtení, zadání se
     ok('…vlastní rozepsaný text se pořád dokončí', own.reply === 'zitra mozna jo', own);
   }
   {
+    // rozjetý chat (další podržení do tří minut): snímek se čte jednou, i když něco přibylo, i když ne
+    const chat = (...t) => t.map((y) => (y.startsWith('>') ? { side: 'vpravo', from: 'me', text: y.slice(1) } : { side: 'vlevo', from: 'them', text: y }));
+    const calls = async (id, data) => { const m = claudeSeen.length; const out = await ask(id, 'ok', { tah: 'odpovez', vztah: 'kamarad', ...data }); return { out, asked: claudeSeen.slice(m).filter((y) => y.task !== 'read' && y.task !== 'style') }; };
+    const shape = (y) => y.asked.map((z) => `${z.task}${z.media ? ' snimek' : ''}`).join();
+    const known = (y) => y.asked.some((z) => `${z.text || ''}${z.roles.join()}`.includes('jasne v osm'));
+    const a = await calls(null, { last: chat('pujdem na to kino?', '>jo klidne', 'tak v osm?'), reply: 'jasne v osm' });
+    ok('rozjetý chat: první odpověď na jedno volání', a.out.reply === 'jasne v osm' && shape(a) === 'reply snimek', [a.out, shape(a)]);
+    let q = await calls(a.out.id, { last: chat('tak v osm?', '>jasne v osm', 'super a kde se sejdem?'), reply: 'treba u kina', other: 'SMES' });
+    ok('…přibyla zpráva: zase jen jedno volání a starý návrh se AI neposílá', q.out.reply === 'treba u kina' && /^Zkopírováno/.test(q.out.title) && shape(q) === 'reply snimek' && !known(q), [q.out, shape(q)]);
+    q = await calls(a.out.id, { last: chat('tak v osm?', '>jasne v osm', 'super a kde se sejdem?'), reply: 'SPATNE', other: 'dej vedet kde budes' });
+    ok('…nepřibylo nic: přečte se snímek a jiný nápad se napíše z textu', q.out.reply === 'dej vedet kde budes' && /^Jiná odpověď/.test(q.out.title) && shape(q) === 'reply snimek,text' && q.asked[1].roles.at(-1).includes('treba u kina'), [q.out, shape(q), q.asked[1]?.roles]);
+    q = await calls(a.out.id, { last: chat('tak v osm?', '>jasne v osm', 'super a kde se sejdem?'), rozepsano: 'u vchodu nebo', reply: 'u vchodu nebo uvnitr?', other: 'SPATNE' });
+    ok('…nepřibylo nic, ale píše sám: jeho text se dokončí', q.out.reply === 'u vchodu nebo uvnitr?' && shape(q) === 'reply snimek', [q.out, shape(q)]);
+    q = await calls(a.out.id, { last: chat('super a kde se sejdem?', '>u vchodu nebo uvnitr?', 'u vchodu'), rozepsano: 'u vchodu nebo uvnitr?', reply: 'SPATNE', smartReply: 'x' });
+    ok('…v poli zůstal starý návrh a mezitím přišla zpráva: návrh se nebere jako rozepsaná zpráva', q.out.reply && q.out.reply !== 'SPATNE' && !q.asked.some((z) => z.roles.some((y) => y.includes('Uživatel už začal psát'))), [q.out, q.asked.map((z) => z.roles)]);
+    q = await calls(a.out.id, { last: chat('posles mi ten soubor?'), reply: 'hned to bude', other: 'SMES' });
+    ok('…jiný chat hned potom: jedno volání, žádná směs', q.out.reply === 'hned to bude' && shape(q) === 'reply snimek' && !known(q), [q.out, shape(q)]);
+    const post = { kind: 'email', last: chat('Dobrý den, posíláme smlouvu k podpisu. Děkujeme'), reply: 'Dobrý den,\n\nděkuji, projdu ji.\n\nS pozdravem', other: 'Dobrý den,\n\npodívám se na ni.\n\nS pozdravem' };
+    await calls(a.out.id, post);
+    q = await calls(a.out.id, post);
+    ok('…e-mail podruhé: jiný nápad znovu ze snímku', /podívám se/.test(q.out.reply) && /^Jiná odpověď/.test(q.out.title) && shape(q) === 'reply snimek,reply snimek' && q.asked[1].text.includes('projdu ji'), [q.out, shape(q)]);
+  }
+  {
     const d1 = await ask(null, 'ok', { tah: 'odpovez', vztah: 'kamarad', last: L('jdes zitra?'), reply: 'jo' });
     const tk = await tokenFor(ask, d1.id);
     const before = (await postJSON(4187, '/api/account', { t: tk })).body.freeLeft;
@@ -828,15 +862,15 @@ ok('odpověď s krátkým rozmyšlením a vedle ní rychlé čtení, zadání se
   srvN.kill();
 }
 r = await timed(idR, 'ok', { messages: M('uplne jiny chat tady'), reply: 'nova odpoved', otherDelay: 2000 });
-ok('jiný chat hned potom nečeká na druhou odpověď', r.reply === 'nova odpoved' && r.ms < 1000, r);
-r = await timed(idR, 'ok', { messages: M('uplne jiny chat tady'), reply: 'nova odpoved', other: 'jiny napad', otherDelay: 300 });
-ok('stejný chat znovu → jiný nápad', r.reply === 'jiny napad' && r.ms >= 300, r);
+ok('jiný chat hned potom: na nic navíc se nečeká', r.reply === 'nova odpoved' && r.ms < 1000, r);
+r = await timed(idR, 'ok', { messages: M('uplne jiny chat tady'), reply: 'nova odpoved', other: 'jiny napad' });
+ok('stejný chat znovu → jiný nápad', r.reply === 'jiny napad' && /^Jiná odpověď/.test(r.title), r);
 r = await timed(idR, 'unreadable');
 ok('známá zkratka mimo chat → nastavení a odpověď se vrátí', r.error === 'unreadable' && !!r.url, r);
 const tR = r.url && tokenOf(r.url);
 await postJSON(R, '/api/tone', { t: tR, tone: 'flirt' });
 await ptej(idR, 'ok', { messages: M('tak ahoj po case') });
-ok('tón změněný v nastavení platí hned', replies().slice(-2).every((x) => /flirt/i.test(x.text)), replies().slice(-2).map((x) => x.text));
+ok('tón změněný v nastavení platí hned', /flirt/i.test(replies().at(-1).text), replies().at(-1).text);
 await ptej(idR); r = await ptej(idR); // šestá = poslední zdarma
 ok('poslední zdarma', /poslední zdarma/.test(r.title), r);
 const nR = claudeSeen.length; r = await ptej(idR); await sleep(100);
@@ -844,7 +878,7 @@ ok('po vyčerpání se už nic nepíše a přijde platba', r.error === 'paywall'
 {
   const nM = claudeSeen.length; const o = await ptej(null, 'ok', { turn: 'me', messages: [{ from: 'me', text: 'bezela jsem deset km' }], reply: 'a priste jdes se mnou' });
   const seenM = claudeSeen.slice(nM).filter((x) => x.task === 'reply');
-  const two = [seenM.find(isQuick), seenM.find((x) => !/turn: od koho je poslední bublina/.test(x.system))].filter(Boolean);
+  const two = [seenM.find(isQuick), seenM.find((x) => !/# Rozbor \(stručně/.test(x.system))].filter(Boolean);
   ok('poslední zprávu psal uživatel → podruhé jako rozhovor, ve kterém je model uživatelem', o.reply === 'a priste jdes se mnou' && two.length === 2 && two[0].thinking?.type === 'disabled' && two[1].model === 'claude-sonnet-5-5' && two[1].thinking?.type === 'between_tools' && two[1].roles[1] === 'assistant: bezela jsem deset km' && /^user: \(Ten druhý/.test(two[1].roles[2]), two.map((x) => [x.thinking, x.roles]));
 }
 {
@@ -1114,6 +1148,33 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   const lastB = [{ side: 'vlevo', from: 'them', text: 'posles mi ty fotky?' }];
   const b1 = await send(a1.id, chatJpeg([[20, 140, 120], [160, 210, 120], [20, 280, 240], [60, 350, 200]], 'ok', { last: lastB, vztah: 'kamarad', tah: 'odpovez', reply: 'jasne posilam' }));
   ok('jiný chat do 3 minut: snímek se přečte znovu a odpověď je k novému chatu', b1.reply === 'jasne posilam' && claudeSeen.slice(n).some((x) => x.task === 'reply' && x.media === 'image/jpeg'), [b1, claudeSeen.slice(n).map((x) => x.task)]);
+  srv.kill();
+}
+
+// ---------- velikost snímku pro AI: odpověď z menšího, přepis na učení z většího, fotka cizího telefonu celá velká ----------
+{
+  const W = 800, H = 1739;
+  const paint = (noise) => {
+    const d = Buffer.alloc(W * H * 4, 255); let r = 7;
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+      const k = Math.floor(y / 130); const me = k % 2; const bubble = y % 130 < 90 && (me ? x > 380 && x < 770 : x > 30 && x < 420);
+      let v = bubble ? (me ? 110 : 228) : 250;
+      if (noise) { r = (r * 16807) % 2147483647; v = v * (0.92 - 0.3 * ((x - 380) / W) ** 2) + (r / 2147483647 - 0.5) * 16; }
+      const i = (y * W + x) * 4; d[i] = d[i + 1] = d[i + 2] = Math.max(0, Math.min(255, v));
+    }
+    return jpeg.encode({ width: W, height: H, data: d }, 80).data;
+  };
+  const port = 4223;
+  const srv = await start('V', port, { ...stripeEnv, CODEPSAT_THINK: '', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-v`) });
+  const send = async (body) => (await fetch(`http://127.0.0.1:${port}/api/reply`, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-codepsat-verze': '4' }, body })).json();
+  let n = claudeSeen.length;
+  let x = await send(paint(false));
+  await logged('V', /učení: uložený přepis/g, 1);
+  const px = (task) => claudeSeen.slice(n).filter((y) => y.task === task).map((y) => y.px).join();
+  ok('screenshot chatu: odpověď se čte ze 644 px, přepis na učení z 800 px', x.reply && px('reply') === '644' && px('read') === '800', [x, px('reply'), px('read'), logs.V.slice(-300)]);
+  n = claudeSeen.length;
+  x = await send(paint(true));
+  ok('fotka displeje: odpověď se čte z 800 px', x.reply && px('reply') === '800', [x, px('reply')]);
   srv.kill();
 }
 

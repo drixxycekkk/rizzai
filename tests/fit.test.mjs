@@ -54,6 +54,18 @@ t('těším se...','těším se...',['píšu ti']);
   const b = tidyMessages([{ side: 'vlevo', from: 'me', text: 'snap' }, { side: 'vlevo', from: 'them', text: 'x' }]);
   const ok = a[0].from === 'them' && a[1].from === 'me' && b[0].from === 'me' && b[1].from === 'them';
   console.log(ok ? 'strany v pořádku' : `CHYBA strany ${JSON.stringify([a, b])}`);
+  // konec chatu jako řádky, tak ho model opisuje při odpovědi
+  const { lastIsMine, analysis } = await import('../lib/ai.mjs');
+  const t = (label, got, want) => { const g = JSON.stringify(got); console.log(g === JSON.stringify(want) ? 'ok   ' : 'CHYBA', label, g === JSON.stringify(want) ? '' : g); };
+  const them = (text) => ({ from: 'them', text }); const me = (text) => ({ from: 'me', text });
+  t('řádky: strana je na začátku', tidyMessages('L: jdes zitra?\nP: jo\nL: tak v osm\nP: PS: vem bundu'), [them('jdes zitra?'), me('jo'), them('tak v osm'), me('PS: vem bundu')]);
+  t('…bublina na víc řádků zůstane jedna', tidyMessages('L: Dobrý den,\nposílám fakturu: 12 000\nP: děkuji'), [them('Dobrý den, posílám fakturu: 12 000'), me('děkuji')]);
+  t('…appka se vším vlevo: J je uživatel', tidyMessages('L: ahoj\nJ: cau\nL: co delas'), [them('ahoj'), me('cau'), them('co delas')]);
+  t('…když je něco vpravo, rozhoduje strana', tidyMessages('L: ahoj\nJ: cau\nP: nic'), [them('ahoj'), them('cau'), me('nic')]);
+  t('…zdvojené zalomení, prázdné řádky a chybějící značka', [tidyMessages('L: a\\nP: b'), tidyMessages('L: a\n\nP: \nP: b'), tidyMessages('bez znacky\nP: b'), tidyMessages('')], [[them('a'), me('b')], [them('a'), me('b')], [them('bez znacky'), me('b')], []]);
+  const half = (last, rest) => `{"kind":"chat","cizi":"ne","last":${JSON.stringify(last)},"lang":"cs","rozepsano":"","podvod":"ne","pauza":"ne","vztah":"kamarad"${rest}`;
+  t('naposled psal uživatel: pozná se, hned jak je to přečtené', [lastIsMine(half('L: co "podvod": x\nP: jo', ',"situace":'))?.last, lastIsMine(half('L: a\nP: jo', '')), lastIsMine(half('P: jo\nL: ok', ',"situace":"x"'))], [[them('co "podvod": x'), me('jo')], null, null]);
+  t('rozbor je hotový, až když model začne psát odpověď', [analysis(half('L: a, "reply": b', ',"situace":"x","reply":'))?.last, analysis(half('L: a, "reply": b', ',"situace":"x"'))], [[them('a, "reply": b')], null]);
 }
 
 // ---------- rozepsaný text: kontrola nepřidá poděkování ani podpis, který uživatel nenapsal ----------
