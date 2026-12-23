@@ -250,7 +250,7 @@ setInterval(() => { const now = Date.now(); for (const [k, h] of apiHits) if (no
 // Server si proto čtvrt hodiny pamatuje poslední chat a co v něm navrhl. Je to jen v paměti, nikam se to neukládá.
 const SHOWN_FOR = 15 * 60 * 1000;
 const inflight = new Map(); // otisk zkratky → { fp, hash, done }: odpověď, která se právě píše (kvůli dvojitému podržení)
-const shown = new Map(); // otisk zkratky → { last: poslední zprávy chatu, texts: co dostal navržené, at, nth: kolikátý návrh to byl, read: číslo přepisu }
+const shown = new Map(); // otisk zkratky → { last: poslední zprávy chatu, texts: co dostal navržené, next: druhý nápad napsaný předem, mood: s jakým nastavením, at, nth: kolikátý návrh to byl, read: číslo přepisu }
 let reads = 0; // každý nový stav chatu má svoje číslo přepisu; další návrh ve stejném chatu ho sdílí a snímek se kvůli učení nečte znovu
 setInterval(() => { for (const [phone, s] of shown) if (Date.now() - s.at > SHOWN_FOR) shown.delete(phone); }, 60 * 1000).unref();
 
@@ -259,11 +259,12 @@ setInterval(() => { for (const [phone, s] of shown) if (Date.now() - s.at > SHOW
  * Jestli mezitím něco přibylo, pozná sama při čtení (viz seen v lib/ai.mjs): buď rovnou odpoví, nebo přijde s jiným nápadem.
  * Dřív se kvůli tomu psaly dvě odpovědi naráz a platily se obě.
  */
-async function writeFor(phone, write, fp) {
+async function writeFor(phone, write, fp, mood) {
   const prev = shown.get(phone);
   if (!prev || Date.now() - prev.at > SHOWN_FOR) return { r: await write(null), before: [] };
   // same: obrazovka je stejná jako minule (porovnání obrázků bez AI), takže se snímek nečte vůbec
-  const r = await write({ last: prev.last, texts: prev.texts, info: prev.info, full: prev.full, same: sameScreen(prev.fp, fp) });
+  // next: druhý nápad napsala AI už minule, pošle se hned. Neplatí, když si člověk mezitím změnil tón, co o sobě napsal, nebo vypnul učení.
+  const r = await write({ last: prev.last, texts: prev.texts, info: prev.info, full: prev.full, next: sameMood(prev.mood, mood) ? prev.next : null, same: sameScreen(prev.fp, fp) });
   return r.same ? { r, before: prev.texts, nth: prev.nth + 1, read: prev.read } : { r, before: [] };
 }
 
@@ -309,6 +310,9 @@ phones.set = (phone, fields) => {
   if (k) for (const f of ['tone', 'style', 'learn', 'about']) if (f in fields) k[f] = fields[f];
   return saveSettings(phone, fields);
 };
+/** Podle jakého nastavení byl návrh napsaný. Že se mezitím něco naučil, nevadí. Vypnuté učení (styl zmizel) ano. */
+const moodOf = (s) => ({ set: JSON.stringify([s.tone || null, s.about || null]), style: Boolean(s.style) });
+const sameMood = (was, now) => was?.set === now.set && (now.style || !was.style);
 const settingsOf = (t) => ({ tone: t.tone ?? null, style: (t.learn === true && t.style) || null, about: typeof t.about === 'string' && t.about.trim() ? t.about.trim().slice(0, 400) : null });
 
 // ---------- Odpověď pro zkratku ----------
@@ -434,7 +438,7 @@ async function reply(req, res) {
   const smartOkFor = (settings) => !billing.enabled || SMART_FREE || Boolean(settings.plus);
   const write = (settings) => writeFor(phone, (seen) => ai.reply(
     { image: forReply, big: less && picture, ...settings, seen, wide, earlier: talk?.messages, recent: recentOf(phone), smartOk: smartOkFor(settings) }, { signal: controller.signal },
-  ), fp);
+  ), fp, moodOf(settings));
   let writing = null; // odpověď rozepsaná dřív, než se ozvala databáze
   if (billing.enabled) {
     const start = (k) => {
@@ -513,12 +517,12 @@ async function reply(req, res) {
     const how = `${tone}${plan.style?.text ? ', zná styl' : ''}${before.length ? `, ${nth}. návrh` : ''}`;
     stats.hit('odpoved');
     stats.hit('ms', Date.now() - started);
-    stats.speed(ai.model, Date.now() - started);
+    if (r.route !== 'predem') stats.speed(ai.model, Date.now() - started); // na druhý nápad napsaný předem se na model nečeká
     stats.hit(`v_${r.email ? 'email' : r.whom || 'nejasne'}`);
     stats.hit(`cesta_${r.route || 'haiku'}`); // podíl Haiku a Sonnetu v přehledu
     if (r.trimmed) stats.hit('orez_prekladu');
     // cena až po chvilce: zastavená volání se dopočítají, až doběhnou
-    if (r.spent) setTimeout(() => log(`cena odpovědi: ${(stats.replyCost(r.spent) * 100).toFixed(2)} centu`), 2000).unref();
+    if (r.spent) setTimeout(() => r.spent.length && log(`cena odpovědi: ${(stats.replyCost(r.spent) * 100).toFixed(2)} centu`), 2000).unref();
     log(`odpověď ok ${Date.now() - started} ms, cesta ${r.route}${r.trimmed ? ', překlad oříznut' : ''}, ${Math.round(image.length / 1024)} kB → ${Math.round(small.data.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
     let title = r.foreign ? okTitle(plan.left, 'Ať kamarád odepíše', ':') : okTitle(plan.left, before.length ? 'Jiná odpověď' : 'Zkopírováno');
     if (r.foreign) stats.hit('pro_kamarada');
@@ -531,7 +535,7 @@ async function reply(req, res) {
     sendJSON(res, 200, { ...extra, title, reply: r.reply, left: plan.left });
     const ms = Date.now() - started;
     const id = read || (reads += 1);
-    shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now(), fp, info: r.info, nth, read: id, full: read ? shown.get(phone)?.full : null });
+    shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now(), fp, info: r.info, next: r.next || null, mood: moodOf(plan), nth, read: id, full: read ? shown.get(phone)?.full : null });
     if (!r.foreign) remember(phone, r.used); // odpověď za kamaráda o tomhle člověku nic neříká
     // přepis do textu a učení až teď, ať na ně nikdo nečeká
     // E-mail a chat kamaráda (fotka nebo jeho screenshot) se jen uloží, o tom, jak tenhle člověk píše, nic neříkají.
@@ -541,7 +545,8 @@ async function reply(req, res) {
         phone, id, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone), whom: r.whom,
         info: r.info, nth, route: r.route, model: r.model, ms, version, agent, screen: fp, device: deviceOf(agent, fp), only: r.email ? 'email' : r.foreign ? 'kamarad' : null,
         // kde nesedí, kdo co napsal, to si paměť na chat nebere, jinak by AI strany popletla i příště
-        onRead: (messages, ok) => { const s = shown.get(phone); if (s?.read === id) s.full = messages; if (ok !== false) keepTalk(phone, talk, fp, messages); },
+        // (a druhý nápad psaný podle stejného čtení se zahodí, napíše se nový z pečlivého přepisu)
+        onRead: (messages, ok) => { const s = shown.get(phone); if (s?.read === id) { s.full = messages; if (ok === false) s.next = null; } if (ok !== false) keepTalk(phone, talk, fp, messages); },
       });
     }
     return undefined;

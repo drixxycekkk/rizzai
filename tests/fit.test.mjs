@@ -63,8 +63,8 @@ t('těším se...','těším se...',['píšu ti']);
   t('…appka se vším vlevo: J je uživatel', tidyMessages('L: ahoj\nJ: cau\nL: co delas'), [them('ahoj'), me('cau'), them('co delas')]);
   t('…když je něco vpravo, rozhoduje strana', tidyMessages('L: ahoj\nJ: cau\nP: nic'), [them('ahoj'), them('cau'), me('nic')]);
   t('…zdvojené zalomení, prázdné řádky a chybějící značka', [tidyMessages('L: a\\nP: b'), tidyMessages('L: a\n\nP: \nP: b'), tidyMessages('bez znacky\nP: b'), tidyMessages('')], [[them('a'), me('b')], [them('a'), me('b')], [them('bez znacky'), me('b')], []]);
-  const half = (last, rest) => `{"kind":"chat","cizi":"ne","last":${JSON.stringify(last)},"lang":"cs","rozepsano":"","podvod":"ne","pauza":"ne","vztah":"kamarad"${rest}`;
-  t('naposled psal uživatel: pozná se, hned jak je to přečtené', [lastIsMine(half('L: co "podvod": x\nP: jo', ',"situace":'))?.last, lastIsMine(half('L: a\nP: jo', '')), lastIsMine(half('P: jo\nL: ok', ',"situace":"x"'))], [[them('co "podvod": x'), me('jo')], null, null]);
+  const half = (last, rest) => `{"co":"kamarad","last":${JSON.stringify(last)},"lang":"cs","draft":"","situace":"s","tah":"zareaguj"${rest}`;
+  t('naposled psal uživatel: pozná se, hned jak je to přečtené', [lastIsMine(half('L: co "prvni": x\nP: jo', ',"prvni":'))?.last, lastIsMine(half('L: a\nP: jo', '')), lastIsMine(half('P: jo\nL: ok', ',"prvni":"x"'))], [[them('co "prvni": x'), me('jo')], null, null]);
   t('rozbor je hotový, až když model začne psát odpověď', [analysis(half('L: a, "reply": b', ',"situace":"x","reply":'))?.last, analysis(half('L: a, "reply": b', ',"situace":"x"'))], [[them('a, "reply": b')], null]);
 }
 

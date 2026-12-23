@@ -50,14 +50,14 @@ Bez Stripu je placení vypnuté a všechno je zdarma (jen se stropy). Se Stripem
 
 1. Zkratka hned po podržení pořídí snímek obrazovky a převede ho na JPEG o šířce 800 px. Pak načte své číslo ze souboru `blynkr.txt` ve složce Zkratky. Napoprvé tam žádné není.
 2. Snímek pošle na `POST /api/reply`. Číslo zkratky jde v hlavičce `X-Codepsat-Id`, číslo ze starší zkratky codepsat v `X-Codepsat-Stare-Id` a verze zkratky v `X-Codepsat-Verze`.
-3. Server ověří, že zkratka má ještě odpovědi zdarma nebo předplatné, a pošle snímek Claude Haiku 5.5 (nízké úsilí, strukturovaný výstup). Model nejdřív vypíše posledních 5 zpráv a u každé, kdo ji poslal, pak od koho je ta poslední, a teprve potom píše odpověď, aby si nepletl strany. Háčky, první písmeno, tečku na konci a emoji nakonec srovná `lib/fit.mjs` podle vlastních zpráv člověka. K tomu dostane tón z nastavení a to, co se codepsat o stylu člověka naučil dřív.
+3. Server ověří, že zkratka má ještě odpovědi zdarma nebo předplatné, a pošle zmenšený snímek modelu z `CODEPSAT_MODEL` (nízké úsilí, strukturovaný výstup). Model chat nejdřív krátce rozebere: co to je a komu se píše, poslední 4 zprávy i s tím, kdo je poslal, co znamená ta poslední a co má odpověď udělat. Pak napíše dva nápady a vybere ten lepší. K tomu dostane tón z nastavení, dnešní datum, starší zprávy z rozjetého chatu a to, co se codepsat o stylu člověka naučil dřív. Háčky, první písmeno, tečku na konci, smích a emoji nakonec srovná kód (`lib/fit.mjs`, `lib/spice.mjs`) podle vlastních zpráv člověka.
 4. Zkratka odpověď zkopíruje, zavibruje a ukáže oznámení. Nadpis posílá server, třeba „Zkopírováno · zbývají 3 zdarma“. Když se odpověď nepovede, ukáže důvod. Když došly odpovědi zdarma, nebo když na obrazovce není chat (třeba plocha), otevře nastavení.
 5. Napoprvé server pošle nové číslo zkratky (nebo převezme to ze starší) a zkratka si ho uloží do `blynkr.txt`. Server si z čísla ukládá jen otisk SHA-256.
 6. Teprve po odeslání odpovědi začne na pozadí přepis a učení, takže na ně nikdo nečeká.
 
-Když člověk podrží tlačítko do 3 minut znovu, server nejdřív bez AI porovná obrazovku s minulou (`lib/screen.mjs`: mřížka jasu ze středu snímku, bez stavové lišty, oznámení a pole pro psaní). Když je stejná, snímek se znovu nečte: jiný nápad se napíše jen z textu, který se přečetl minule, takže se nemůže splést s vloženou odpovědí v poli ani s oznámením a je levný. Když se obrazovka liší (jiný chat, nová zpráva, posun), čte se snímek normálně a krátce po návrhu se píšou dvě odpovědi naráz, běžná a s jiným nápadem; vybere se podle toho, jestli je na snímku pořád stejný chat. Poslední chat, jeho rozbor a 3 návrhy jsou jen v paměti.
+Když člověk ve stejném chatu do čtvrt hodiny podrží tlačítko znovu, návrh mu nesedl a chce jiný. Server nejdřív bez AI porovná obrazovku s minulou (`lib/screen.mjs`: mřížka jasu ze středu snímku, bez stavové lišty, oznámení a pole pro psaní). Když je stejná, snímek se nečte a hned přijde druhý nápad, který model napsal už s první odpovědí: nečeká se na něj a nic nestojí. Když je obrazovka jiná, model přečte poslední zprávy a podle nich se pozná, jestli v chatu něco přibylo. Třetí a další návrh se píše jen z textu a model ví, co už nesedlo. Připravený nápad se zahodí, když si člověk mezitím změní tón nebo co o sobě napsal, a když pečlivý přepis zjistí, že rychlé čtení popletlo strany. Poslední chat, jeho rozbor a návrhy jsou jen v paměti serveru.
 
-Aby odpověď přišla co nejdřív: vedle odpovědi s krátkým rozmyšlením běží rychlé čtení bez něj, které jen pozná, kdo psal poslední (když poslední zprávu napsal sám uživatel, druhé krátké volání s `REPLY_MINE` dostane chat jako rozhovor, ve kterém je model uživatelem, jinak si strany plete), server odpověď odešle hned, jak je celá (nečeká na zbytek JSON), zadání si API hodinu pamatuje a u zkratky použité v poslední půlhodině se píše zároveň s odečtením odpovědi v databázi. Když je na snímku jiný chat než minule, na druhou odpověď se nečeká.
+Aby odpověď přišla co nejdřív: model nepřemýšlí předem a rozbor píše zkráceně rovnou do odpovědi, server ji odešle hned, jak je vybraný lepší nápad (nečeká na zbytek JSON), zadání si API pamatuje a u zkratky použité v posledních 12 hodinách se píše zároveň s odečtením odpovědi v databázi. Když model včas nezačne psát, dostane tentýž chat i záložní (`CODEPSAT_SLOW`).
 
 Odpověď, která se nepovede (na snímku není chat, chyba AI, strop), se nepočítá. Odpověď zdarma se vrátí.
 
@@ -79,8 +79,8 @@ Spustí všechny testy (`tests/`): server se spustí naostro proti napodobeniná
 
 Běží jen se zapnutým placením a jen u zkratek verze 3 a novějších (`LEARN_SINCE` v `server.mjs`), protože u jejich přidání stojí, že se text chatu ukládá. Starší zkratce server odpovídá dál, ale nic z jejích chatů neuloží.
 
-1. **Přepis** (`lib/learning.mjs`, zadání `READ`): model přepíše celý chat ze snímku do textu a u každé zprávy určí, kdo ji poslal. Snímek se pak zahodí.
-2. **Bez osobních údajů:** z přepisu se smažou jména, telefony, e-maily, odkazy a profily. Když model chat označí jako citlivý (zdraví, sex, peníze, víra, politika, někdo mladší 18 let), neuloží se vůbec nic.
+1. **Přepis** (`lib/learning.mjs`, zadání `READ`): model přepíše celý chat ze snímku do textu a u každé zprávy určí, kdo ji poslal. Uloží se celý, i se jmény a se snímkem (viz Soukromí).
+2. **Co se neukládá:** když model chat označí jako citlivý (sex, zdraví, víra, politika, hesla a údaje ke kartě, někdo mladší 18 let), neuloží se vůbec nic. Popis stylu a ukázky zpráv, které AI dostává zpátky, jsou bez jmen.
 3. **Co člověk nakonec poslal:** z dalšího snímku stejného chatu se pozná, jestli návrh poslal (`sent`), upravil (`edited`), nebo napsal něco jiného (`own`). Když si ve stejném chatu řekne o další návrh, ten předchozí je odmítnutý (`again`); snímek se kvůli tomu znovu nečte. Ke každému návrhu se uloží i rozbor (`info`): jak AI chat pochopila, kolikátý návrh to byl, kudy šel a za jak dlouho.
 4. **Styl:** po 8 vlastních zprávách člověka vznikne krátký popis, jak píše, a po každých dalších 10 se obnoví. Je v něm i to, co na návrzích mění nebo odmítá. K tomu server spočítá zvyky v číslech (`lib/habits.mjs`: délka, čárky, emoji, smích) a zprávy kamarádům drží zvlášť od těch do práce. Tohle všechno a pár ukázek dostane model ke každé další odpovědi. Návrhy codepsatu mezi jeho zprávy nepatří, ať se AI neučí sama od sebe.
 5. **Vypnutí:** v nastavení. Smaže přepisy i naučený styl. Jinak se přepisy smažou samy po roce (`CODEPSAT_CHAT_DAYS`).
@@ -148,7 +148,7 @@ Další adresy:
 | `CODEPSAT_EFFORT` | `low` | úsilí modelu; vyšší je pomalejší a dražší |
 | `CODEPSAT_THINK` | vypnuté | `1` = vedle rychlé odpovědi poběží i ta s rozmyšlením předem (lepší, ale s příručkou trvá přes 10 s) |
 | `CODEPSAT_WAIT` | `4500` | kolik milisekund nejvýš čekat na odpověď s rozmyšlením, pak odejde ta rychlá |
-| `CODEPSAT_SLOW` | `5000` | jen Sonnet 5.6 a novější: když do téhle doby (ms) nezačne psát, dostane tentýž chat i Sonnet 5.5 a platí, co je dřív hotové |
+| `CODEPSAT_SLOW` | `2500` | jen Sonnet 5.6 a novější: když do téhle doby (ms) nezačne psát, dostane tentýž chat i Sonnet 5.5 a platí, co je dřív hotové |
 | `STRIPE_SECRET_KEY` | – | tajný klíč Stripe; bez něj, ceny a webhooku je placení vypnuté |
 | `STRIPE_PRICE` | – | ID ceny předplatného (`price_…`) |
 | `STRIPE_WEBHOOK_SECRET` | – | podpisový klíč webhooku (`whsec_…`) |

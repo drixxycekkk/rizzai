@@ -8,8 +8,9 @@ process.env.ANTHROPIC_API_KEY = 'sk-test-nic';
 process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${PORT}`;
 delete process.env.ANTHROPIC_AUTH_TOKEN;
 
-const { createAI, wholeEnd, warmNow } = await import('../lib/ai.mjs');
-const { REPLY, REPLY_TEXT, REPLY_MINE, READ, laterShape, textTurns } = await import('../lib/prompt.mjs');
+const { createAI, wholeEnd, warmNow, widen } = await import('../lib/ai.mjs');
+const { REPLY, REPLY_TEXT, REPLY_MINE, READ, laterShape, textTurns, MOVES, WHOM } = await import('../lib/prompt.mjs');
+const { shortly } = await import('./tvar.mjs');
 
 let bad = 0;
 const ok = (label, cond, extra) => { if (!cond) bad += 1; console.log(cond ? 'ok   ' : 'CHYBA', label, cond ? '' : JSON.stringify(extra)?.slice(0, 700)); };
@@ -22,7 +23,7 @@ const seen = []; const warm = [];
 const taskOf = (p) => (p.za_uzivatele ? 'text' : p.kdo ? 'mine' : p.names ? 'read' : p.last ? 'reply' : p.style ? 'style' : 'try');
 const answers = {
   // konec chatu je text: řádek na bublinu, na začátku strana
-  reply: () => ({ kind: 'chat', cizi: scene.cizi || 'ne', last: scene.last.map((m) => `${m.side === 'vpravo' ? 'P' : 'L'}: ${m.text}`).join('\n'), lang: 'cs', rozepsano: scene.rozepsano || '', podvod: scene.podvod || 'ne', pauza: scene.pauza || 'ne', vztah: scene.vztah || 'kamarad', situace: 's', odkud: 'nic_nechce', tah: 'zareaguj', reply: scene.reply, problem: '' }),
+  reply: () => shortly({ vztah: 'kamarad', ...scene, last: scene.last.map((m) => `${m.side === 'vpravo' ? 'P' : 'L'}: ${m.text}`).join('\n') }),
   text: () => ({ za_uzivatele: 'nic', reply: scene.second }),
   mine: () => ({ kdo: 'ja', reply: scene.second }),
   read: () => ({ kind: 'chat', app: 'instagram', messages: scene.last, names: [], private: false }),
@@ -111,7 +112,7 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   ok('…jinak je stejný a původní tvar se nezměnil', Object.keys(s.properties).join() === Object.keys(READ.schema.properties).join() && Object.keys(READ.schema.properties.messages.items.properties).join() === 'side,from,text' && JSON.stringify({ ...s.properties, messages: 0 }) === JSON.stringify({ ...READ.schema.properties, messages: 0 }));
   ok('odpověď má pro všechny modely stejný tvar a konec chatu je v ní text', JSON.stringify(laterShape(REPLY.schema)) === JSON.stringify(REPLY.schema) && REPLY.schema.properties.last.type === 'string');
   // podle pořadí polí se za běhu pozná, co už je přečtené (readTo v lib/ai.mjs)
-  ok('…pole jdou v pořadí, na kterém stojí čtení za běhu', Object.keys(REPLY.schema.properties).join() === 'kind,cizi,dole,last,lang,rozepsano,podvod,pauza,vztah,situace,odkud,tah,navaz,reply,problem', Object.keys(REPLY.schema.properties));
+  ok('…pole jdou v pořadí, na kterém stojí čtení za běhu', Object.keys(REPLY.schema.properties).join() === 'co,last,lang,draft,situace,tah,prvni,druha,lepsi,problem', Object.keys(REPLY.schema.properties));
   // nový model vrací 400 na většinu slov, která do JSON Schema nepatří
   const words = new Set(); const walk = (x) => { if (Array.isArray(x)) return x.forEach(walk); if (x && typeof x === 'object') for (const [k, v] of Object.entries(x)) { words.add(k); if (k === 'properties') Object.values(v).forEach(walk); else walk(v); } return undefined; };
   for (const t of [REPLY, REPLY_TEXT, REPLY_MINE, READ]) walk(laterShape(t.schema));
@@ -206,6 +207,54 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   ok('…a když už velký byl, čte se jednou', r.out.foreign && pics(r) === 'AAAA', [r.out, pics(r)]);
   const note = (info) => textTurns(L('posli mi kod z sms'), { vztah: 'cizi', ...info }, '').at(-1).content;
   ok('jiný nápad u podvodu: ví, že má jen odmítnout', /podvod: jen krátce a slušně odmítni/.test(note({ podvod: 'ano' })) && !/podvod/.test(note({ podvod: 'ne' })), note({ podvod: 'ano' }));
+}
+
+// ---------- zkrácený rozbor ----------
+{
+  const a = (more) => widen({ co: 'kamarad', last: 'L: x', lang: 'cs', draft: '', situace: 's', tah: 'zareaguj', prvni: 'a', druha: 'b', lepsi: 'prvni', problem: '', ...more });
+  ok('rozbor: komu se píše, zůstane tak, jak to model určil', Object.keys(WHOM).every((k) => a({ co: k }).vztah === k && a({ co: k }).kind === 'chat') && a({ co: 'nejasne' }).vztah === 'nejasne', a());
+  ok('…e-mail, profil a obrazovka bez chatu', ['email', 'profil', 'jine'].every((k) => a({ co: k }).kind === k));
+  const scam = a({ co: 'podvod', tah: 'uhni' }); const friend = a({ co: 'chat_kamarada' });
+  ok('…podvod a chat kamaráda', scam.podvod === 'ano' && scam.vztah === 'cizi' && friend.cizi === 'ano' && friend.podvod === 'ne' && a().cizi === 'ne' && a().podvod === 'ne', [scam, friend]);
+  ok('…podle tahu se ví, kdo zná odpověď a jestli chat usnul', Object.entries(MOVES).every(([k, v]) => a({ tah: k }).odkud === v) && a({ tah: 'oziv' }).pauza === 'ano' && a().pauza === 'ne' && a({ tah: 'neznam' }).odkud === 'nic_nechce');
+  ok('…pošle se vybraný nápad, a když je prázdný, ten druhý', a().reply === 'a' && a().jina === 'b' && a({ lepsi: 'druha' }).reply === 'b' && a({ lepsi: 'druha' }).jina === 'a' && a({ prvni: ' ' }).reply === 'b' && a({ lepsi: 'druha', druha: '' }).reply === 'a');
+  ok('…rozečtený rozbor ještě žádnou odpověď nemá a odpovědi z textu se nemění', !('reply' in widen({ co: 'kamarad', last: 'L: x' })) && widen({ reply: 'x' }).reply === 'x' && widen(null) === null);
+}
+
+// ---------- dva nápady: lepší se pošle, druhý počká na další podržení ----------
+{
+  const { ai } = await brain({ CODEPSAT_MODEL: NEW });
+  const tasks = (r) => r.asked.map((x) => x.task).join();
+  const two = { reply: 'jo, kam?', jina: 'a co treba kino' };
+  let r = await hold(ai, two);
+  const first = r.out;
+  ok('ze dvou nápadů se pošle vybraný, druhý zůstane schovaný a stojí to jedno volání', first.reply === 'jo, kam?' && first.next?.reply === 'a co treba kino' && r.asked.length === 1, first);
+  r = await hold(ai, { ...two, lepsi: 'druha' });
+  ok('…když je lepší druhý, je to naopak', r.out.reply === 'a co treba kino' && r.out.next?.reply === 'jo, kam?', r.out);
+  const again = (more) => ({ seen: { last: first.last, texts: [first.reply], info: first.info, next: first.next, same: true, ...more } });
+  r = await hold(ai, two, again());
+  ok('druhé podržení: schovaný nápad přijde hned a AI se nevolá', r.out.same && r.out.reply === 'a co treba kino' && r.out.route === 'predem' && r.out.model === NEW && r.out.whom === 'kamarad' && r.out.readable && !r.asked.length && !r.out.spent.length && r.ms < 50, [r.out, r.ms, tasks(r)]);
+  ok('…chat zůstane přečtený pro třetí podržení a schovaný už není nic', r.out.next === null && r.out.info === first.info && r.out.last === first.last, r.out);
+  r = await hold(ai, two, again({ same: false }));
+  await sleep(50);
+  ok('…když obrázky nesedí, stačí přečíst zprávy a zbytek se zastaví', r.out.same && r.out.reply === 'a co treba kino' && tasks(r) === 'reply' && r.out.spent.length === 1, [r.out, tasks(r)]);
+  r = await hold(ai, { ...two, last: L('jdem nekam?', '>jo, kam?', 'do kina'), reply: 'a na co?' }, again({ same: false }));
+  ok('…když v chatu něco přibylo, starý nápad se nepošle', !r.out.same && r.out.reply === 'a na co?', r.out);
+  r = await hold(ai, two, again({ next: null, texts: ['jo, kam?', 'a co treba kino'] }));
+  const asked = JSON.stringify(r.asked[0]?.body.messages);
+  ok('třetí podržení: nový nápad z textu a AI ví o obou, které nesedly', r.out.reply === 'tak v kolik' && tasks(r) === 'text' && asked.includes('jo, kam?') && asked.includes('a co treba kino'), [r.out, asked]);
+  // kdy se druhý nápad neschová
+  const none = async (label, s) => { const x = (await hold(ai, { ...two, ...s })).out; ok(`…neschová se: ${label}`, x.reply && x.next === null, x); return x; };
+  await none('když ho model nenapsal', { jina: '' });
+  await none('když je to skoro stejná věta', { jina: 'jo a kam?' });
+  await none('u e-mailu', { kind: 'email' });
+  await none('když uživatel sám něco rozepsal', { rozepsano: 'jo klidne', reply: 'jo, klidne, kam?' });
+  await none('u podvodu, tam má oznámení varovat pokaždé', { podvod: 'ano', reply: 'Kód nikomu neposílám.' });
+  await none('když by za uživatele něco sliboval', { last: L('mas ten stan?'), tah: 'uhni', reply: 'mrknu a dam vedet', jina: 'jo mam ho doma' });
+  r = await hold(ai, { last: L('mas ten stan?'), tah: 'uhni', reply: 'jo mam ho doma', jina: 'mrknu a dam vedet' });
+  ok('když něco slibuje vybraný nápad, pošle se rovnou ten druhý', r.out.reply === 'mrknu a dam vedet' && r.out.next === null, r.out);
+  r = await hold(ai, { ...two, kind: 'profil', last: [] });
+  ok('profil na seznamce: druhý nápad se schová taky', r.out.next?.reply === 'a co treba kino' && r.out.info === null, r.out);
 }
 
 // ---------- zahřívání ----------

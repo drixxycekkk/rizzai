@@ -227,6 +227,7 @@ function draw() {
     ['Učení z chatů', learnText(data.learning)],
     ...(data.pictures?.ok || data.pictures?.failed ? [['Uložené snímky', `${num(data.pictures.ok)}×${data.pictures.failed ? `, nepovedlo se ${num(data.pictures.failed)}×` : ''}`]] : []),
     ['Navázalo na starší zprávy v chatu', num(data.memory || 0)],
+    ...(data.ready ? [['Jiný nápad byl hotový předem', `${num(data.ready)}×`]] : []),
     ['Zastavily limity', limitsText(data.limits)],
     ['Přišli na pozvánku', `${num(invites.prislo)}${invites.prislo ? `, odměněno ${num(invites.odmeneno)}` : ''}`],
   ];
