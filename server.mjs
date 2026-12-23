@@ -24,7 +24,7 @@ const { createPhones } = await import('./lib/phones.mjs');
 const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
 const { createLearning } = await import('./lib/learning.mjs');
-const { fingerprint, sameScreen } = await import('./lib/screen.mjs');
+const { screenOf, sameScreen } = await import('./lib/screen.mjs');
 const { SCENES, sceneOf } = await import('./public/ukazky.js');
 const { tryText, readyReply } = await import('./lib/try.mjs');
 const { createAssets } = await import('./lib/assets.mjs');
@@ -41,6 +41,7 @@ const shortcutFile = () => [SHORTCUT_FILES[LATEST >= 4 ? 4 : 3], SHORTCUT_FILES[
 const MAX_BODY = 12 * 1024 * 1024; // obrázek v base64 je o třetinu větší
 const MAX_IMAGE = 5 * 1024 * 1024; // větší obrázek Claude API nevezme
 const TIMEOUT = 25000;
+const DB_WAIT = Number(process.env.CODEPSAT_DB_WAIT) || 3000; // jak dlouho nejvýš se čeká na databázi, než odpověď odejde bez ní (ms)
 
 const clean = (v) => String(v ?? '').trim().replace(/^(['"])(.*)\1$/, '$2');
 const odpovedi = (n) => (n === 1 ? 'odpověď' : n >= 2 && n <= 4 ? 'odpovědi' : 'odpovědí');
@@ -98,7 +99,7 @@ const ai = await createAI({
 const billing = await createBilling({ phones });
 const tokens = createTokens(clean(process.env.CODEPSAT_SECRET));
 const invites = createInvites({ phones, billing, log });
-const learning = createLearning({ ai, phones, log, days: CHAT_DAYS });
+const learning = createLearning({ ai, phones, log, days: CHAT_DAYS, hit: stats.hit });
 // odkaz na zkratku sdílenou z iCloudu (https://www.icloud.com/shortcuts/…)
 const SHORTCUT_URL = /^https:\/\/\S+$/.test(clean(process.env.SHORTCUT_ICLOUD_URL)) ? clean(process.env.SHORTCUT_ICLOUD_URL) : null;
 // Kam se mají zkratky přestěhovat (třeba https://blynkr.app). Zkratka od verze 4 si adresu uloží a příště volá ji.
@@ -241,15 +242,15 @@ setInterval(() => { const now = Date.now(); for (const [k, h] of apiHits) if (no
 
 // ---------- Další podržení ve stejném chatu ----------
 // Když člověk podrží tlačítko hned znovu a v chatu nic nepřibylo, návrh mu nesedl a má přijít jiný nápad.
-// Server si proto pár minut pamatuje poslední chat a co v něm navrhl. Je to jen v paměti, nikam se to neukládá.
-const SHOWN_FOR = 3 * 60 * 1000;
+// Server si proto čtvrt hodiny pamatuje poslední chat a co v něm navrhl. Je to jen v paměti, nikam se to neukládá.
+const SHOWN_FOR = 15 * 60 * 1000;
 const inflight = new Map(); // otisk zkratky → { fp, hash, done }: odpověď, která se právě píše (kvůli dvojitému podržení)
 const shown = new Map(); // otisk zkratky → { last: poslední zprávy chatu, texts: co dostal navržené, at, nth: kolikátý návrh to byl, read: číslo přepisu }
 let reads = 0; // každý nový stav chatu má svoje číslo přepisu; další návrh ve stejném chatu ho sdílí a snímek se kvůli učení nečte znovu
-setInterval(() => { for (const [phone, s] of shown) if (Date.now() - s.at > SHOWN_FOR) shown.delete(phone); }, SHOWN_FOR).unref();
+setInterval(() => { for (const [phone, s] of shown) if (Date.now() - s.at > SHOWN_FOR) shown.delete(phone); }, 60 * 1000).unref();
 
 /**
- * Nechá napsat odpověď. Když od minulého návrhu uběhly nejvýš tři minuty, dostane AI i to, co v chatu bylo a co navrhla.
+ * Nechá napsat odpověď. Když od minulého návrhu uběhla nejvýš čtvrthodina, dostane AI i to, co v chatu bylo a co navrhla.
  * Jestli mezitím něco přibylo, pozná sama při čtení (viz seen v lib/ai.mjs): buď rovnou odpoví, nebo přijde s jiným nápadem.
  * Dřív se kvůli tomu psaly dvě odpovědi naráz a platily se obě.
  */
@@ -273,9 +274,13 @@ const remember = (phone, used) => { if (used) spices.set(phone, { at: Date.now()
 // ---------- Známé zkratky ----------
 // Kdo tlačítko používá opakovaně, u toho server už ví tón a styl. Psát proto začne hned a odečtení odpovědi
 // v databázi běží zároveň. Když databáze řekne, že odpovědi došly, rozepsaná odpověď se zahodí.
-const KNOWN_FOR = 30 * 60 * 1000;
+// Kdo se dlouho neozval, tomu se nastavení načte, zatímco ještě chodí snímek (fromRow), takže se nečeká ani tam.
+const KNOWN_FOR = 12 * 60 * 60 * 1000;
 const known = new Map(); // otisk zkratky → { tone, style, learn, plus, left, at }
-setInterval(() => { for (const [phone, k] of known) if (Date.now() - k.at > KNOWN_FOR) known.delete(phone); }, KNOWN_FOR).unref();
+setInterval(() => { for (const [phone, k] of known) if (Date.now() - k.at > KNOWN_FOR) known.delete(phone); while (known.size > 5000) known.delete(known.keys().next().value); }, 10 * 60 * 1000).unref();
+const knownNow = (phone) => { const k = known.get(phone); return k && Date.now() - k.at < KNOWN_FOR ? k : null; };
+const fromRow = (r) => ({ tone: r.tone ?? null, style: r.style ?? null, learn: r.learn ?? null, about: r.about ?? null, plus: Boolean(r.plus_until && new Date(r.plus_until) > new Date()), left: FREE - (r.free_used || 0) });
+const inTime = (work, ms) => { let t; return Promise.race([work, new Promise((_, no) => { t = setTimeout(() => no(new Error(`databáze neodpověděla do ${ms / 1000} s`)), ms); })]).finally(() => clearTimeout(t)); };
 const saveSettings = phones.set;
 phones.set = (phone, fields) => {
   const k = known.get(phone);
@@ -338,7 +343,6 @@ function okTitle(left, lead = 'Zkopírováno', end = ', stačí vložit') {
 
 async function reply(req, res) {
   const started = Date.now();
-  const raw = await readRaw(req); // snímek zůstává jen v paměti, nikam se neukládá
 
   // Číslo zkratky. Když ho zkratka ještě nemá (první použití), dostane nové a uloží si ho.
   // Zkratka od verze 4 pošle i číslo ze starší zkratky codepsat. Platí, jen když vlastní ještě nemá: předplatné i nastavení
@@ -349,6 +353,9 @@ async function reply(req, res) {
   const sent = moved ? before : own;
   const fresh = validPhoneId(sent) ? null : newPhoneId();
   const phone = phoneKey(fresh || sent);
+  // nastavení a styl se načítají hned, zatímco ještě chodí snímek
+  const early = billing.enabled && ai.available && !fresh && !knownNow(phone) ? phones.get(phone).catch(() => null) : null;
+  const raw = await readRaw(req); // snímek zůstává jen v paměti, nikam se neukládá
   // zkratka od verze 4 se umí přestěhovat na novou adresu serveru (uloží si ji a příště volá ji)
   const move = SERVER_URL && serverReady && Number(req.headers['x-codepsat-verze']) >= 4 && new URL(SERVER_URL).host !== String(req.headers.host || '').toLowerCase();
   const extra = { ...(fresh || moved ? { id: fresh || sent } : {}), ...(move ? { server: SERVER_URL } : {}) };
@@ -383,7 +390,7 @@ async function reply(req, res) {
   if (small.tooBig || small.data.length > MAX_IMAGE) return fail('too_large');
   const picture = { type: small.type, data: small.data.toString('base64') };
   const wide = req.headers['x-codepsat-siroky'] === '1'; // snímek z počítače, posílá to stránka /napsat
-  const fp = wide ? null : fingerprint(small.data, small.type); // otisk obrazovky, podle něj se pozná další podržení ve stejném chatu
+  const [fp, lighter] = wide ? [null, null] : await Promise.all([screenOf(small.data, small.type), smaller(small.data, small.type)]); // otisk obrazovky, podle něj se pozná další podržení ve stejném chatu
   // Dvojité podržení: člověk podržel znovu, než přišla první odpověď (myslel si, že to nejde). Stejná obrazovka se už píše,
   // druhé podržení proto počká na první a dostane stejnou odpověď. Neodečte se druhá odpověď zdarma ani se neplatí AI dvakrát.
   const hash = crypto.createHash('sha1').update(small.data).digest('base64');
@@ -398,7 +405,7 @@ async function reply(req, res) {
   res.once('close', () => { settle(res.sent || null); if (inflight.get(phone) === mine) inflight.delete(phone); });
   // Odpověď se čte z menšího snímku (je rychlejší a levnější), přepis na učení z většího. Fotka cizího telefonu se čte velká:
   // většinou se pozná už tady (flat), jinak si o velkou řekne AI (big).
-  const less = fp?.flat ? await smaller(small.data, small.type) : null;
+  const less = fp?.flat ? lighter : null;
   const forReply = less ? { type: less.type, data: less.data.toString('base64') } : picture;
   const smartOkFor = (settings) => !billing.enabled || SMART_FREE || Boolean(settings.plus);
   const write = (settings) => writeFor(phone, (seen) => ai.reply(
@@ -406,18 +413,27 @@ async function reply(req, res) {
   ), fp);
   let writing = null; // odpověď rozepsaná dřív, než se ozvala databáze
   if (billing.enabled) {
-    const k = known.get(phone);
-    if (k && Date.now() - k.at < KNOWN_FOR && (k.plus || k.left > 0) && !capFor(ip, phone, k.plus)) {
+    const start = (k) => {
+      if (!(k.plus || k.left > 0) || capFor(ip, phone, k.plus)) return;
       writing = write({ ...settingsOf(k), plus: k.plus });
       writing.catch(() => {}); // chyba se vyřeší níž, až se na odpověď čeká
+    };
+    let k = knownNow(phone) || (fresh ? { plus: false, left: FREE } : null); // o úplně nové zkratce není co zjišťovat
+    if (k) start(k);
+    const taking = inTime(phones.take(phone, FREE), DB_WAIT);
+    taking.catch(() => {});
+    if (!k && early) {
+      const row = await Promise.race([early, taking.then(() => null, () => null)]);
+      if (row) { k = fromRow(row); start(k); }
     }
-    let t;
-    try { t = await phones.take(phone, FREE); } catch (e) { controller.abort(); stats.error('databaze'); log(`úložiště: ${e.message}`); return fail('failed'); }
+    let t = null;
+    // Databáze neodpovídá: odpověď přijde i tak, jen se neodečte a nic se z ní neučí. Stropy proti zneužití platí dál.
+    try { t = await taking || {}; } catch (e) { stats.error('databaze'); log(`úložiště: ${e.message}, odpovídám bez něj`); }
     if (t && !t.ok) { // než pošleme člověka platit, zkusíme odměny za pozvané kamarády
       const won = await invites.refresh(phone, codeFrom(req));
       if (won?.claimed || won?.added) t = await phones.take(phone, FREE).catch(() => t);
     }
-    if (!t?.ok) {
+    if (t && !t.ok) {
       controller.abort();
       known.delete(phone);
       log('odpověď: odpovědi zdarma došly');
@@ -425,19 +441,19 @@ async function reply(req, res) {
     }
     // Číslo, které server nevydal (vymyšlené), by obešlo limit nových zkratek z jedné sítě. Nová zkratka se proto pozná
     // i podle databáze: ještě neměla žádnou odpověď zdarma.
-    if (!fresh && !t.plus && t.left === FREE - 1 && !newAllowed(ip)) {
+    if (t && !fresh && !t.plus && t.left === FREE - 1 && !newAllowed(ip)) {
       controller.abort();
       await phones.refund(phone, false).catch((e) => log(`úložiště: ${e.message}`));
       stats.hit('strop_nove_zkratky');
       log('odpověď: z téhle sítě už je dnes moc nových zkratek (číslo od zkratky)');
       return sendJSON(res, 200, { title: TITLE.ip_cap, message: MSG.ip_cap, error: 'ip_cap' });
     }
-    // i „pár věcí o mně“: bez nich by druhá a další odpověď do půl hodiny (psaná dřív, než odpoví databáze) údaje o člověku neznala
-    known.set(phone, { tone: t.tone ?? null, style: t.style ?? null, learn: t.learn, about: t.about ?? null, plus: Boolean(t.plus), left: t.left ?? 0, at: Date.now() });
-    const learn = t.learn === true;
-    plan = { plus: Boolean(t.plus), left: t.plus ? null : t.left, taken: true, ...settingsOf(t), learn };
+    // i „pár věcí o mně“: bez nich by druhá a další odpověď (psaná dřív, než odpoví databáze) údaje o člověku neznala
+    if (t) known.set(phone, { tone: t.tone ?? null, style: t.style ?? null, learn: t.learn, about: t.about ?? null, plus: Boolean(t.plus), left: t.left ?? 0, at: Date.now() });
+    const learn = t?.learn === true;
+    plan = t ? { plus: Boolean(t.plus), left: t.plus ? null : t.left, taken: true, ...settingsOf(t), learn } : { plus: Boolean(k?.plus), left: null, taken: false, ...settingsOf(k || {}), learn: false };
     // první použití nové zkratky: učení se zapne a platí, dokud ho člověk v nastavení nevypne
-    if (t.learn === null && Number(req.headers['x-codepsat-verze']) >= LEARN_SINCE) {
+    if (t?.learn === null && Number(req.headers['x-codepsat-verze']) >= LEARN_SINCE) {
       plan.learn = true;
       phones.set(phone, { learn: true, learn_at: new Date().toISOString() }).catch((e) => log(`úložiště (učení): ${e.message}`));
     }
@@ -691,6 +707,7 @@ async function api(req, res, url) {
       log(`úložiště (tón): ${e.message}${/tone/.test(e.message) ? ' → v Supabase spusť znovu supabase/schema.sql' : ''}`);
       return sendJSON(res, 502, { code: 'storage' });
     }
+    known.delete(phone); // další odpověď už v novém tónu
     return sendJSON(res, 200, { tone: body.tone });
   }
 
@@ -703,6 +720,7 @@ async function api(req, res, url) {
     try {
       if (body.on) await phones.set(phone, { learn: true, learn_at: new Date().toISOString() });
       else { await learning.forget(phone); spices.delete(phone); }
+      known.delete(phone); // smazaný styl nesmí použít ani jediná další odpověď
       return sendJSON(res, 200, { learn: await learnView(await phones.get(phone)) });
     } catch (e) {
       log(`úložiště (učení): ${e.message}`);

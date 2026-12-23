@@ -15,6 +15,9 @@ export async function database(...files) {
 const ident = (s) => { if (!/^[a-z_]+$/.test(s)) throw new Error(`divný název ${s}`); return `"${s}"`; };
 const readBody = (req) => new Promise((r) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => r(b)); });
 
+/** Zkouška výpadku: wait = za kolik ms odpoví, fail = vrací chybu, only = jen u adres, které sedí. */
+export const trouble = { wait: 0, fail: false, only: null };
+
 export function supabase(db, port) {
   const seen = [];
   const server = http.createServer(async (req, res) => {
@@ -24,6 +27,11 @@ export function supabase(db, port) {
     const prefer = req.headers.prefer || '';
     seen.push({ method: req.method, path: req.url, apikey: req.headers.apikey, auth: req.headers.authorization, prefer, body });
     const send = (s, o, h = {}) => { res.writeHead(s, { 'content-type': 'application/json', ...h }); res.end(o === undefined ? '' : JSON.stringify(o)); };
+    if (!trouble.only || trouble.only.test(req.url)) {
+      const { wait, fail } = trouble;
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      if (fail) return send(503, { message: 'databáze neběží' });
+    }
     try {
       const out = await db.transaction(async (tx) => {
         await tx.exec('set local role service_role');

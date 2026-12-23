@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import jpeg from 'jpeg-js';
-import { database, supabase } from './supabase-mock.mjs';
+import { database, supabase, trouble } from './supabase-mock.mjs';
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRATCH = fs.mkdtempSync(path.join(os.tmpdir(), 'blynkr-test-'));
@@ -68,6 +68,7 @@ const claude = http.createServer(async (req, res) => {
   }
   if (task === 'style') return send(200, msg(styleAnswer));
   if (task === 'text') {
+    if (data.emptyAll) return send(200, msg({ za_uzivatele: 'nic', reply: '' }));
     if (data.smartFail && body.model.includes('sonnet')) return send(400, { type: 'error', error: { type: 'invalid_request_error', message: 'ne' } });
     if (data.other && /jiným nápadem/.test(first)) return send(200, msg({ za_uzivatele: 'nic', reply: data.other }));
     return send(200, msg({ za_uzivatele: 'nic', reply: body.model.includes('sonnet') ? (data.smartReply || 'chytra') : 'zaloha od haiku' }));
@@ -183,7 +184,7 @@ ok('status: AI, placení, 2 zdarma, zkratka jako soubor', r.ai === true && r.bil
 r = await a(null);
 const id1 = r.id;
 ok('1. odpověď bez čísla → odpověď + nové číslo', r.reply === 'jj v pohode, a co ty?' && /^[A-Za-z0-9_-]{24}$/.test(id1 || '') && r.title === 'Zkopírováno · zbývá 1 zdarma' && !r.error, r);
-ok('…bez zvoleného tónu jde do Claude jen základní pokyn', replies().at(-1).text === 'Napiš, co mám odepsat.', replies().at(-1));
+ok('…bez zvoleného tónu jde do Claude jen základní pokyn', /^Napiš, co mám odepsat\. Dnes je \S+ [\d.\s]+ \(jen kvůli tomu, jak staré jsou zprávy\)\.$/.test(replies().at(-1).text), replies().at(-1).text);
 r = await a(id1);
 ok('2. odpověď s číslem → poslední zdarma, číslo už nepřijde', !!r.reply && /^(Zkopírováno|Jiná odpověď) · to byla poslední zdarma$/.test(r.title) && !('id' in r), r);
 r = await a(id1);
@@ -225,7 +226,7 @@ ok('tón: neznámý → 400', t.status === 400 && t.body.code === 'bad_tone', t)
 t = await postJSON(A, '/api/tone', { t: 'x.y', tone: 'flirt' });
 ok('tón: bez platného lístku → 400', t.status === 400 && t.body.code === 'bad_token', t);
 r = await a(id2);
-ok('odpověď s tónem flirt → pokyn v požadavku na Claude', !!r.reply && replies().at(-1).text.startsWith('Napiš, co mám odepsat.\n\nUživatel chce odpovědi víc do flirtu') && replies().at(-1).text.includes('háčky'), replies().at(-1));
+ok('odpověď s tónem flirt → pokyn v požadavku na Claude', !!r.reply && /^Napiš, co mám odepsat\.[^\n]*\n\nUživatel chce odpovědi víc do flirtu/.test(replies().at(-1).text) && replies().at(-1).text.includes('háčky'), replies().at(-1));
 acc = await postJSON(A, '/api/account', { t: homeToken });
 ok('…účet ukazuje tón flirt', acc.body.tone === 'flirt', acc.body);
 
@@ -824,8 +825,10 @@ ok('odpověď s krátkým rozmyšlením a vedle ní rychlé čtení, zadání se
     ok('dvojité podržení, než přijde odpověď: stejná odpověď a odečte se jen jedna', x1.reply === 'v sest' && x2.reply === 'v sest' && before - after === 1, [x1, x2, before, after]);
   }
   {
-    const e = await ask(null, 'ok', { tah: 'odpovez', vztah: 'kamarad', last: L('hm?'), emptyReply: true });
-    ok('chat přečtený, ale AI nic nenapsala: „nepovedlo se“, ne „na obrazovce není chat“', e.error === 'empty' && !e.reply && /nic nenapadlo/.test(e.message || ''), e);
+    const again = await ask(null, 'ok', { tah: 'odpovez', vztah: 'kamarad', last: L('a co ty na to?'), emptyReply: true });
+    ok('chat přečtený, ale AI nic nenapsala: zkusí to ještě jednou, ať se nemusí držet znovu', !!again.reply && !again.error, again);
+    const e = await ask(null, 'ok', { tah: 'odpovez', vztah: 'kamarad', last: L('hm?'), emptyReply: true, emptyAll: true });
+    ok('…a když nenapíše nic ani podruhé: „nepovedlo se“, ne „na obrazovce není chat“', e.error === 'empty' && !e.reply && /nic nenapadlo/.test(e.message || ''), e);
   }
   {
     const fresh = await ask(null, 'ok', { last: L('ahoj nova'), vztah: 'kamarad', tah: 'odpovez', reply: 'cau' });
@@ -1250,6 +1253,36 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   const dead = await replyFrom(4229, { 'x-codepsat-verze': '4' })(null);
   ok('…na adresu, kde server neodpovídá, se zkratky nestěhují', dead.reply && dead.id && !dead.server, dead);
   srvX.kill();
+}
+
+// ---------- databáze: nastavení se načítá dopředu a výpadek odpověď nezastaví ----------
+{
+  const env = { ...stripeEnv, CODEPSAT_FREE: '50', CODEPSAT_DB_WAIT: '400', SUPABASE_URL: `http://127.0.0.1:${SUPA}`, SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test' };
+  const s1 = await start('W', 4233, env);
+  const w1 = await replyFrom(4233)(null);
+  s1.kill();
+  const s2 = await start('W2', 4234, env); // po restartu o zkratce nic neví
+  const w = replyFrom(4234);
+  Object.assign(trouble, { wait: 350, only: /codepsat_take/ });
+  let n = claudeSeen.length; let t0 = Date.now();
+  const w2 = await w(w1.id);
+  const began = claudeSeen.slice(n).find((x) => x.task === 'reply')?.at - t0;
+  ok(`databáze: nastavení se načte, zatímco chodí snímek, a píše se dřív, než se odpověď odečte (${began} ms)`, w2.reply && w2.left === 48 && began < 330, [w1, w2, began]);
+  Object.assign(trouble, { wait: 2500, only: null }); t0 = Date.now();
+  const w3 = await w(w1.id);
+  ok('databáze se zasekla: odpověď přijde i tak, jen bez počtu zbývajících', w3.reply && w3.left === null && !w3.error && Date.now() - t0 < 1800, [w3, Date.now() - t0]);
+  Object.assign(trouble, { wait: 0, fail: true });
+  const w4 = await w(null);
+  ok('databáze neběží: i nová zkratka dostane odpověď a svoje číslo', w4.reply && w4.id && w4.left === null && /odpovídám bez něj/.test(logs.W2), w4);
+  trouble.fail = false;
+  const w5 = await w(w4.id);
+  ok('…a až naběhne, počítá se normálně dál', w5.reply && w5.left >= 47 && w5.left <= 49, w5);
+  const tk = (await (await fetch('http://127.0.0.1:4234/api/link', { method: 'POST', headers: { 'x-codepsat-id': w4.id } })).json()).t;
+  const tone = await postJSON(4234, '/api/tone', { t: tk, tone: 'flirt' });
+  n = claudeSeen.length;
+  await w(w4.id);
+  ok('změna tónu v nastavení platí hned pro další odpověď', tone.status === 200 && /víc do flirtu/.test(claudeSeen.slice(n).find((x) => x.task === 'reply')?.text || ''), [tone, claudeSeen.slice(n).map((x) => x.text)]);
+  s2.kill();
 }
 
 for (const [k, v] of Object.entries(logs)) console.log(`\n--- log serveru ${k} ---\n` + v.trim());

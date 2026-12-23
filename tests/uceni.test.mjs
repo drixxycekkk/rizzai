@@ -96,7 +96,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ---------- zvyky v číslech ----------
 const FRIEND = ['uz jedu domu a nestiham to', 'jj', 'ty jo to je hustý vole', 'nevim jestli to dneska stihnu', 'kdyz prijdes tak mi napis', 'mam ted hodne prace doma', 'proc jsi mi to nerekl driv', 'dneska vecer hrajem u nas', 'ok', 'to je uplne stejny jako vcera', 'kup mi cestou rohliky', 'asi to nechame na zitra', 'ja uz jsem tam byl', 'musim jeste vyvencit psa', 'nn', 'zitra uz mam volno', '😭😭', 'nekde to tu bude'];
 const WORK = ['Dobrý den, podklady pošlu zítra dopoledne.', 'Děkuji, v pondělí se Vám ozvu.', 'Dobrý den, faktura je v příloze.'];
-const LEARNED = { v: 2, zpravy: [...FRIEND.map((t) => ({ k: 'kamarad', t })), ...WORK.map((t) => ({ k: 'prace', t }))], text: 'Píšeš krátce a malými písmeny.', navrhy: 'Návrhy zkracuješ.', gender: 'muz' };
+const LEARNED = { v: 3, zpravy: [...FRIEND.map((t) => ({ k: 'kamarad', t })), ...WORK.map((t) => ({ k: 'prace', t }))], text: 'Píšeš krátce a malými písmeny.', navrhy: 'Návrhy zkracuješ.', gender: 'muz' };
 {
   const h = habits(ownMessages(LEARNED));
   ok('zvyky: délka, písmena, háčky, čárky, začátek, smích, otázky', /obvykle \d až \d slov/.test(h) && h.includes('začíná malým písmenem') && h.includes('bez háčků') && h.includes('čárky ve větě nepíše') && h.includes('nezačíná slovy') && h.includes('„haha“ ani „xd“ nepíše') && h.includes('otázku na konec přidává málokdy'), h);
@@ -117,7 +117,7 @@ const LEARNED = { v: 2, zpravy: [...FRIEND.map((t) => ({ k: 'kamarad', t })), ..
   const only = { ...LEARNED, zpravy: LEARNED.zpravy.filter((m) => m.k === 'kamarad') };
   ok('do práce ještě nepsal: řekne se, že má být slušně', /piš slušně a s háčky/.test(replyRequest({ style: only, mine: true, whom: 'prace' })) && !replyRequest({ style: only, mine: true, whom: 'prace' }).includes('rohliky'));
   ok('ukázky pomáhají už od třetí zprávy, popis být nemusí', replyRequest({ style: { zpravy: FRIEND.slice(0, 4).map((t) => ({ k: null, t })) } }).includes('Ukázky jeho zpráv') && !replyRequest({ style: { zpravy: FRIEND.slice(0, 2).map((t) => ({ k: null, t })) } }).includes('Ukázky'));
-  ok('nikdo naučený: zadání jako dřív', replyRequest({}) === 'Napiš, co mám odepsat.' && replyRequest({ style: null, mine: true }) === '');
+  ok('nikdo naučený: zadání jako dřív', /^Napiš, co mám odepsat\. Dnes je [^\n]+$/.test(replyRequest({})) && replyRequest({ style: null, mine: true }) === '');
   const last = [me('jj'), them('co delas?')];
   ok('nejvýš tolik slov, kolik sám píše', /nejvýš 6 slov/.test(textTurns(last, { vztah: 'kamarad', lang: 'cz' }, '', 6).at(-1).content) && /nejvýš 8 slov/.test(mineTurns([them('a'), me('jj')], '', 'cs', 'kamarad', 8).at(-1).content));
   ok('jazyk „cz“ je čeština, ne cizí jazyk', langOf('cz') === 'cs' && langOf('Czech') === 'cs' && langOf('slk') === 'sk' && langOf('en-US') === 'en' && !/jazyk/.test(textTurns(last, { lang: 'cz' }, '').at(-1).content) && !/Jazyk/.test(mineTurns([them('a'), me('jj')], '', 'CZ').at(-1).content) && /jazyk: en/.test(textTurns(last, { lang: 'English' }, '').at(-1).content));
@@ -148,7 +148,7 @@ const LEARNED = { v: 2, zpravy: [...FRIEND.map((t) => ({ k: 'kamarad', t })), ..
 // ---------- celé učení ----------
 function world({ row = {}, read, style } = {}) {
   const phone = { learn: true, style: null, ...row };
-  const chats = []; const logs = []; const seen = { read: 0, style: [] };
+  const chats = []; const logs = []; const hits = {}; const seen = { read: 0, style: [] };
   const phones = {
     get: async () => structuredClone(phone), set: async (id, f) => { Object.assign(phone, structuredClone(f)); },
     chats: {
@@ -161,8 +161,8 @@ function world({ row = {}, read, style } = {}) {
     read: async (x) => { seen.read += 1; return { kind: 'chat', app: 'instagram', names: [], private: false, ...(await read(x, seen.read)) }; },
     style: async (x) => { seen.style.push(structuredClone(x)); return style || { text: 'Píšeš krátce.', navrhy: 'Návrhy zkracuješ.', gender: 'muz' }; },
   };
-  const L = createLearning({ ai, phones, log: (x) => logs.push(x), days: 0 });
-  return { L, phone, chats, logs, seen, hold: async (job) => { L.observe({ phone: 'p', ...job }); await L.drain(); } };
+  const L = createLearning({ ai, phones, log: (x) => logs.push(x), days: 0, hit: (k) => { hits[k] = (hits[k] || 0) + 1; } });
+  return { L, phone, chats, logs, seen, hits, hold: async (job) => { L.observe({ phone: 'p', ...job }); await L.drain(); } };
 }
 {
   let chat = [me('asi nic moc dneska'), them('nechces nekam zajit vecer s Honzou?')];
@@ -181,6 +181,16 @@ function world({ row = {}, read, style } = {}) {
   ok('…v ukázkách je jen to, co napsal sám', JSON.stringify(w.phone.style.zpravy.map((m) => m.t)) === JSON.stringify(['asi nic moc dneska']), w.phone.style.zpravy);
   ok('komu píše, se u stejného chatu doplní z minula', w.chats[2].whom === 'kamarad', w.chats[2].whom);
   ok('v logu není text chatu', !/pivo|kina|nechces|Honz/.test(w.logs.join('\n')), w.logs);
+}
+{
+  // rychlé čtení a pečlivý přepis se neshodly, kdo co napsal: do stylu by se dostala cizí slova
+  let chat = [them('kam pujdem'), me('nekam ven asi')];
+  const w = world({ read: async () => ({ messages: chat }) });
+  await w.hold({ id: 1, reply: 'tak jo', last: chat, whom: 'kamarad' });
+  chat = [me('ja uz jsem v posteli'), them('tak dobrou'), me('zitra ti napisu hned rano')];
+  await w.hold({ id: 2, reply: 'dobrou', last: chat.map((m) => ({ ...m, from: m.from === 'me' ? 'them' : 'me' })), whom: 'kamarad' });
+  ok('když není jisté, kdo co napsal, nic se z chatu nenaučí', JSON.stringify(w.phone.style.zpravy.map((m) => m.t)) === '["nekam ven asi"]', w.phone.style);
+  ok('…uloží se s poznámkou a v přehledu je vidět, kolikrát se to stalo', w.chats.length === 2 && w.chats[0].sides_ok === true && w.chats[1].sides_ok === false && w.hits.uceni_ok === 2 && w.hits.uceni_strany === 1, [w.chats, w.hits]);
 }
 {
   const w = world({ read: async () => ({ messages: [me('tajne zdravi'), them('co je ti')], private: true }) });
@@ -209,7 +219,7 @@ function world({ row = {}, read, style } = {}) {
   add([...c1, me('v osm u kina jak vzdycky'), them('platí')], 'super');
   for (const t of texts) add([them(`zprava k tomu ${t}`), me(t)], 'nic');
   await w.hold({ id: 7, reply: 'uvidime' });
-  ok('starší záznam se jednou přepočítá ze všech uložených chatů', w.phone.style.v === 2 && !w.phone.style.zpravy.some((m) => /kina/.test(m.t)) && w.phone.style.zpravy.length === 11 && w.chats[0].outcome === 'again' && w.chats[1].outcome === 'sent', [w.phone.style, w.chats.slice(0, 3)]);
+  ok('starší záznam se jednou přepočítá ze všech uložených chatů', w.phone.style.v === 3 && !w.phone.style.zpravy.some((m) => /kina/.test(m.t)) && w.phone.style.zpravy.length === 11 && w.chats[0].outcome === 'again' && w.chats[1].outcome === 'sent', [w.phone.style, w.chats.slice(0, 3)]);
   ok('…a popis stylu se rovnou napíše znovu, i s tím, co na návrzích mění', w.seen.style.length === 1 && w.phone.style.text === 'Píšeš krátce.' && w.phone.style.navrhy === 'Návrhy zkracuješ.' && w.phone.style.fresh === 0 && w.seen.style[0].cases.length === 2, w.seen.style[0]?.cases);
   await w.hold({ id: 8, reply: 'dobry' });
   ok('…podruhé už ne', w.logs.filter((x) => /přepočítaný/.test(x)).length === 1, w.logs);

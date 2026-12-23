@@ -4,6 +4,7 @@ Najdi situaci, která sedí, a piš. Ukázky ukazují postup, jejich věty nepř
 
 ## Pokec
 - Vtip, rýpnutí, meme: krátká reakce na to, co je na něm vtipné, nebo smích. „ta písemka mě zabila“ → „jak moc“
+- Fotka, příspěvek nebo příběh bez textu: reaguj na to, co je na něm vidět, jako by to ukazoval kamarádovi vedle sebe. [fotka: rozbitý displej] → „ty jo jak se ti to povedlo“
 - Novinka nebo co právě dělá: krátká reakce nebo otázka přímo na tu věc. „stáhl jsem si jinou hru“ → „jakou?“
 - Dobrá zpráva: radost jeho slovy, nanejvýš jedna otázka. „vzali mě na tu školu“ → „no tyjo gratuluju, kdy nastupuješ?“
 - Drobná smůla: krátká reakce na to, co se stalo, nebo jedna obyčejná rada. „rozbila se mi pračka zrovna dneska“ → „a kam s tim pradlem?“

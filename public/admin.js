@@ -169,6 +169,10 @@ function draw() {
     const parts = l ? [['denní strop', l.den], ['hodinový strop', l.hodina], ['moc z jedné sítě', l.sit], ['předplatitel nad denní limit', l.predplatne], ['nastavení', l.nastaveni]].filter(([, x]) => x) : [];
     return parts.length ? parts.map(([t, x]) => `${t} ${num(x)}×`).join(', ') : 'nikoho';
   };
+  const learnText = (l) => {
+    const parts = l ? [['uloženo', l.ok], ['z toho nejisté, kdo co psal', l.sides], ['citlivé, neuložené', l.private], ['bez použitelného textu', l.none], ['nepovedlo se', l.failed]].filter(([, x]) => x) : [];
+    return parts.length ? parts.map(([t, x]) => `${t} ${num(x)}×`).join(', ') : 'zatím nic';
+  };
   const KURZ = 22; // přibližně korun za dolar, jen aby šla cena číst v korunách
   const kc = (usd) => { const k = usd * KURZ; return k < 1 ? `${(k * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })}\u00a0hal` : `${k.toLocaleString('cs-CZ', { maximumFractionDigits: 2 })}\u00a0Kč`; };
   const facts = [
@@ -183,6 +187,7 @@ function draw() {
     ['Posledních pár odpovědí', cost.recent?.length ? cost.recent.slice(0, 5).map((x) => { const also = x.models.filter((m) => m !== cost.model && !m.includes('haiku')); return `${kc(x.usd)}${also.length ? ` (i ${also.map(modelName).join(' a ')})` : ''}`; }).join(', ') : 'zatím žádné od restartu'],
     ['Otevřeli platbu', num(data.checkouts)],
     ['Odpovědi do chatu kamaráda', num(data.friend || 0)],
+    ['Učení z chatů', learnText(data.learning)],
     ['Zastavily limity', limitsText(data.limits)],
     ['Přišli na pozvánku', `${num(invites.prislo)}${invites.prislo ? `, odměněno ${num(invites.odmeneno)}` : ''}`],
   ];

@@ -1,7 +1,7 @@
 // Porovnání obrazovek bez AI (lib/screen.mjs): stejný chat se pozná i přes jinou kompresi, hodiny nebo oznámení,
 // jiný chat, nová zpráva nebo posun se nikdy nesmí splést se stejným.
 import jpeg from 'jpeg-js';
-import { fingerprint, sameScreen } from '../lib/screen.mjs';
+import { fingerprint, sameScreen, screenOf } from '../lib/screen.mjs';
 
 let bad = 0;
 const ok = (label, cond) => { if (!cond) bad += 1; console.log(cond ? 'ok   ' : 'CHYBA', label); };
@@ -37,6 +37,12 @@ ok('PNG a jiné formáty se neporovnávají (null)', fingerprint(Buffer.from('x'
   ok('…i s barevným přechodem v pozadí', fp(paint(screen(many), (v, x, y) => (v === 255 ? 120 + y / 20 : v))).flat);
   ok('fotka displeje (nerovné světlo a šum) screenshot není', !fp(paint(screen(many), (v, x, y, rnd) => v * (0.92 - 0.25 * ((x - 180) / W) ** 2 - 0.2 * ((y - 400) / H) ** 2) + rnd() * 14)).flat);
   ok('…ani přepálená fotka tmavého displeje', !fp(paint(screen(many), (v, x, y, rnd) => (dark(v) - 6) * (1.1 - 0.3 * ((x - 180) / W) ** 2) + rnd() * 14)).flat);
+}
+{
+  const shot = enc(screen(chatA)); const fast = await screenOf(shot, 'image/jpeg');
+  const off = Math.max(...fast.grid.map((v, i) => Math.abs(v - base.grid[i])));
+  ok(`rychlé rozbalení mimo hlavní vlákno dá stejný otisk (největší rozdíl ${off.toFixed(2)})`, off < 1 && fast.flat === base.flat && sameScreen(base, fast) && sameScreen(fast, base));
+  ok('…a poškozený obrázek server neshodí', await screenOf(Buffer.from('nic'), 'image/jpeg') === null && await screenOf(shot, 'image/png') === null);
 }
 ok('stejný chat, jiná komprese → stejný', sameScreen(base, fp(screen(chatA), 55)));
 ok('jiné hodiny ve stavové liště → stejný', sameScreen(base, fp(screen(chatA, (r) => r(10, 8, 90, 30, 0)))));

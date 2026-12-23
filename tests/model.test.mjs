@@ -8,7 +8,7 @@ process.env.ANTHROPIC_API_KEY = 'sk-test-nic';
 process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${PORT}`;
 delete process.env.ANTHROPIC_AUTH_TOKEN;
 
-const { createAI } = await import('../lib/ai.mjs');
+const { createAI, wholeEnd } = await import('../lib/ai.mjs');
 const { REPLY, REPLY_TEXT, REPLY_MINE, READ, laterShape, textTurns } = await import('../lib/prompt.mjs');
 
 let bad = 0;
@@ -81,7 +81,7 @@ const server = http.createServer(async (req, res) => {
 }).listen(PORT);
 
 async function brain(env) {
-  for (const k of ['MODEL', 'SMART', 'EFFORT', 'THINK', 'READER', 'WAIT']) delete process.env[`CODEPSAT_${k}`];
+  for (const k of ['MODEL', 'SMART', 'EFFORT', 'THINK', 'READER', 'WAIT', 'DVE_KOLA']) delete process.env[`CODEPSAT_${k}`];
   Object.assign(process.env, { CODEPSAT_WARM: '0', CODEPSAT_SLOW: '600', ...env });
   const notes = []; const paid = [];
   const ai = await createAI({ onSpare: (t) => notes.push(t), onUsage: (u, model) => paid.push([model, u?.output_tokens]) });
@@ -145,9 +145,18 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   r = await hold(ai, { vztah: 'rande' });
   ok('flirt píše taky on, žádné druhé kolo na starším modelu', r.out.reply === 'jo, kam?' && r.asked.length === 1 && r.asked[0].model === NEW, r.asked.map((x) => [x.task, x.model]));
   r = await hold(ai, { pauza: 'ano' });
-  ok('usnulý chat: i druhé kolo píše nový model', r.out.reply === 'tak v kolik' && r.asked.map((x) => `${x.task} ${x.model}`).join() === `reply ${NEW},text ${NEW}` && isNew(r.asked[1].body), r.asked.map((x) => [x.task, x.model]));
+  ok('usnulý chat: nový model ho oživí na jeden zátah', r.out.reply === 'jo, kam?' && r.asked.length === 1, r.asked.map((x) => [x.task, x.model]));
   r = await hold(ai, { last: L('cau', '>jdem vecer ven?') });
-  ok('naposled psal uživatel: pozná se to a druhé kolo jede taky na nejnižší úsilí', r.out.reply === 'tak v kolik' && r.asked.map((x) => x.task).join() === 'reply,mine' && r.asked[1].model === NEW && isNew(r.asked[1].body), r.asked.map((x) => [x.task, x.model, x.body.output_config.effort]));
+  ok('naposled psal uživatel: taky na jeden zátah', r.out.reply === 'jo, kam?' && r.asked.length === 1, r.asked.map((x) => [x.task, x.model]));
+  r = await hold(ai, { reply: '' });
+  ok('chat přečtený, ale odpověď prázdná: zkusí to ještě jednou z textu', r.out.reply === 'tak v kolik' && r.asked.map((x) => x.task).join() === 'reply,text', [r.out, r.asked.map((x) => x.task)]);
+  r = await hold(ai, { reply: '', last: L('cau', '>jdem vecer ven?') });
+  ok('…i když naposled psal uživatel', r.out.reply === 'tak v kolik' && r.asked.map((x) => x.task).join() === 'reply,mine', [r.out, r.asked.map((x) => x.task)]);
+  const two = (await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_DVE_KOLA: '1' })).ai;
+  r = await hold(two, { pauza: 'ano' });
+  ok('CODEPSAT_DVE_KOLA=1, usnulý chat: i druhé kolo píše nový model', r.out.reply === 'tak v kolik' && r.asked.map((x) => `${x.task} ${x.model}`).join() === `reply ${NEW},text ${NEW}` && isNew(r.asked[1].body), r.asked.map((x) => [x.task, x.model]));
+  r = await hold(two, { last: L('cau', '>jdem vecer ven?') });
+  ok('…a když naposled psal uživatel, pozná se to a druhé kolo jede taky na nejnižší úsilí', r.out.reply === 'tak v kolik' && r.asked.map((x) => x.task).join() === 'reply,mine' && r.asked[1].model === NEW && isNew(r.asked[1].body), r.asked.map((x) => [x.task, x.model, x.body.output_config.effort]));
   r = await hold(ai, { neu: 'dvakrat' });
   ok('nedopsaný první pokus v odpovědi nevadí', r.out.reply === 'jo, kam?' && r.asked.length === 1, r.out);
   scene = { reply: 'nic moc, co ty' }; const from = seen.length;
@@ -199,6 +208,15 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   ok('jiný nápad u podvodu: ví, že má jen odmítnout', /podvod: jen krátce a slušně odmítni/.test(note({ podvod: 'ano' })) && !/podvod/.test(note({ podvod: 'ne' })), note({ podvod: 'ano' }));
 }
 
+// ---------- co je na fotce ----------
+{
+  const m = (from, text) => ({ from, text });
+  const end = (last, full) => wholeEnd(last, full).map((x) => x.text).join(' | ');
+  ok('pečlivý přepis přidá starší zprávy a nesmaže, co je na fotce', end([m('them', '[fotka: pes v autě]'), m('them', 'koukej na nej')], [m('me', 'co delas'), m('them', '[fotka]'), m('them', 'koukej na nej')]) === 'co delas | [fotka: pes v autě] | koukej na nej');
+  ok('…ani když fotka přišla jako poslední', end([m('them', '[fotka: pes v autě]')], [m('me', 'co delas'), m('them', '[fotka]')]) === 'co delas | [fotka: pes v autě]');
+  ok('…cizí popis se k jiné zprávě nepřilepí', end([m('them', '[fotka: pes v autě]'), m('them', 'koukej na nej')], [m('them', 'cus'), m('me', '[fotka]'), m('them', 'koukej na nej')]) === '[fotka: pes v autě] | koukej na nej' || !/me: \[fotka: pes/.test(JSON.stringify(wholeEnd([m('them', '[fotka: pes v autě]'), m('them', 'koukej na nej')], [m('them', 'cus'), m('me', '[fotka]'), m('them', 'koukej na nej')]))));
+}
+
 // ---------- záloha ----------
 {
   const { ai, notes, paid } = await brain({ CODEPSAT_MODEL: NEW });
@@ -226,7 +244,7 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   r = await hold(ai, { neu: 'premysli' }, {}, { signal: stop.signal });
   await sleep(600);
   ok('člověk to zruší: nic dalšího se neposílá', r.out.error === 'aborted' && r.ms < 450 && seen.at(-1).model === NEW, [r.out, r.ms]);
-  r = await hold(ai, { pauza: 'ano', neu: 'premysli' });
+  r = await hold((await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_DVE_KOLA: '1' })).ai, { pauza: 'ano', neu: 'premysli' });
   ok('záloha funguje v obou kolech', r.out.reply === 'tak v kolik' && r.out.model === OLD && r.asked.map((x) => `${x.task} ${x.model}`).join() === `reply ${NEW},reply ${OLD},text ${NEW},text ${OLD}`, r.asked.map((x) => [x.task, x.model]));
 }
 
@@ -246,7 +264,7 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   ok('Sonnet 5.5 jako hlavní: požadavek beze změny', r.out.reply === 'jo, kam?' && r.out.model === OLD && r.asked.length === 1 && isOld(r.asked[0].body), { ...r.asked[0].body, system: '', messages: '' });
   r = await hold(ai, { vztah: 'rande' });
   ok('…flirt na jedno kolo', r.asked.length === 1 && r.out.model === OLD, r.asked.map((x) => [x.task, x.model]));
-  r = await hold(ai, { last: L('cau', '>jdem vecer ven?') });
+  r = await hold((await brain({ CODEPSAT_MODEL: OLD, CODEPSAT_DVE_KOLA: '1' })).ai, { last: L('cau', '>jdem vecer ven?') });
   ok('…druhé kolo se středním úsilím', r.asked[1].model === OLD && r.asked[1].body.output_config.effort === 'medium' && isOld(r.asked[1].body, REPLY_MINE), { ...r.asked[1]?.body, system: '', messages: '' });
   r = await hold(ai, { alt: '400' });
   ok('…chyba se nikam nepřeposílá', r.out.error === 'bad_request' && r.asked.length === 1 && !notes.length, [r.out, r.asked.length]);
