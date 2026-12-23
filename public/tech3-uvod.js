@@ -283,11 +283,11 @@ async function answer(tone) {
     await wait(700);
     if (!ok()) return;
     shift([...talk.children, $('act')], () => only('after'));
-    [...moods, $('retry')].forEach((b, k) => { if (!calm) b.animate([{ transform: 'scale(0.4)', opacity: 0 }, { opacity: 1, offset: 0.14 }, { transform: 'none', opacity: 1 }], { duration: 614, delay: k * 50, easing: curve('--pop'), fill: 'backwards' }); });
+    [...moods, $('take'), $('retry')].forEach((b, k) => { if (!calm) b.animate([{ transform: 'scale(0.4)', opacity: 0 }, { opacity: 1, offset: 0.14 }, { transform: 'none', opacity: 1 }], { duration: 614, delay: k * 50, easing: curve('--pop'), fill: 'backwards' }); });
   }
   for (const b of moods) b.disabled = false;
   if (d.ready) note('Tuhle odpověď máme napsanou dopředu. V\u00a0telefonu ji napíše AI podle tvého chatu.', 'Takhle nějak to vypadá');
-  else note('Napsala to AI podle tvojí jedné zprávy. Nic jsme si neuložili.', 'Zní to jako ty?');
+  else note('Napsala to AI a\u00a0viděla přitom jedinou tvoji zprávu. V\u00a0telefonu uvidí celý chat. Nic jsme si neuložili.', 'Zní to jako ty?');
 }
 
 function clock() { const d = new Date(); $('try-clock').textContent = $('qr-clock').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; } // na telefonu je opravdu tolik, kolik je
@@ -581,7 +581,7 @@ function keep(change) {
   const d = at?.getClientRects().length ? at.getBoundingClientRect().top - y : 0;
   if (Math.abs(d) > 0.5) scrollBy({ top: d, behavior: 'instant' });
 }
-let part = null, ended = false, queued = false, freeName = '5 odpovědí zdarma';
+let part = null, ended = false, queued = false, freeName = '5 odpovědí zadarmo';
 let spot = null; // kde čtenář je: část a jak hluboko v ní
 function scrolled() {
   queued = false;
@@ -725,8 +725,15 @@ async function invite(terms) {
   const gift = s?.invite && /(?:^|; )codepsat_p=/.test(document.cookie) ? s.invite.friend : 0; // přišel přes odkaz od kamaráda
   if (s) {
     const all = free + gift, first = `${free === 1 ? 'První' : free < 5 ? 'První' : 'Prvních'} ${free}\u00a0${odpovedi(free)}`;
-    $('freeN').textContent = !free ? 'Bez registrace.' : gift ? `Od kamaráda máš ${gift}\u00a0${odpovedi(gift)} navíc, dohromady ${all}\u00a0zadarmo.` : `${first} máš zadarmo.`;
-    $('endFree').textContent = all ? `${gift ? `Máš ${all}\u00a0${odpovedi(all)} zadarmo` : `${first} máš zadarmo`} a\u00a0přidání zabere\u00a0minutu.` : 'Přidání zabere minutu a\u00a0registrovat se nemusíš.';
+    // nabídku nese tlačítko; na Androidu vede na nahrání screenshotu, tak ji tam řekne text
+    const add = iphone || !phone, copy = document.querySelector('.hero-copy'), was = copy.offsetHeight;
+    if (add) for (const a of document.querySelectorAll('[data-free]')) a.textContent = all ? `Chci ${all}\u00a0${odpovedi(all)} zadarmo` : 'Přidat do iPhonu';
+    if (gift) $('freeN').textContent = `Od kamaráda máš ${gift}\u00a0${odpovedi(gift)} navíc, dohromady ${all}\u00a0zadarmo.`;
+    else if (!free) $('freeN').textContent = 'Bez registrace';
+    else if (!add) $('freeN').textContent = `${first} máš zadarmo`;
+    if (!all) $('endFree').textContent = 'Přidání zabere minutu a\u00a0registrovat se nemusíš.';
+    else if (!add) $('endFree').textContent = `${first} máš zadarmo, bez karty a\u00a0registrace.`;
+    if (copy.offsetHeight !== was) film.begun.then(film.fit);
     freeName = all ? `${all} ${odpovedi(all)} zadarmo` : 'Přidat do iPhonu';
     if (gift) { film.begun.then(() => setTimeout(() => toast('Dárek od kamaráda', `Máš ${gift}\u00a0${odpovedi(gift)} navíc, dohromady ${all}\u00a0zadarmo.`, 6500), 1600)); }
     if (free) $('price-h').textContent = `${free === 1 ? 'První odpověď' : first.replace(/\u00a0(?=\D)/, ' ')} ${free > 1 && free < 5 ? 'jsou' : 'je'}\u00a0na\u00a0nás`;

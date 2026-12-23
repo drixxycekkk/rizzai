@@ -1162,5 +1162,5 @@ Promise.all([begun, document.fonts?.ready]).then(() => { layout(); liftOf = null
 // pro obsah pod záběrem na úvodní stránce
 export const film = {
   L, R, END, isl, styled, begun, calm, curve, studio, lend, shoot, letters, hang, follow, pose, aim, mix, project, matrix: screenMatrix, pace, ptr, go, wave, squeeze, snap, BLACK, dy: 0,
-  label, measureIsland, tint, wake, show, drawEnd, islandWork, idleIsland, flash: (el) => blink(el), scene: () => scenes[cur], after: null, over: false,
+  label, measureIsland, tint, wake, show, drawEnd, islandWork, idleIsland, fit: relayout, flash: (el) => blink(el), scene: () => scenes[cur], after: null, over: false,
 };
