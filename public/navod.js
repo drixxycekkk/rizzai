@@ -18,7 +18,9 @@ function guess() {
 }
 
 const friend = document.cookie.match(/(?:^|; )codepsat_p=([a-z2-9]{8})/)?.[1] || null; // kód od kamaráda
-const update = new URLSearchParams(location.search).has('nova'); // mění starší zkratku za novou
+const nova = new URLSearchParams(location.search).get('nova'); // mění starší zkratku: 1 = ještě codepsat, 2 = už blynkr (iPhone nabídne Nahradit)
+const update = nova !== null;
+const same = nova === '2';
 const state = { step: 1, kind: null, ...memory() };
 if (update && !state.nova) state.step = 1; // výměna začíná od začátku, ale po návratu z Nastavení pokračuje, kde byla
 let face = null;
@@ -71,12 +73,13 @@ $('paste').addEventListener('paste', (e) => {
 if (friend) $('qr').src = `/qr.svg?p=${friend}&k=navod`;
 if (update) {
   document.querySelector('#krok-1 h1').textContent = 'Vyměň si zkratku';
-  for (const el of document.querySelectorAll('[data-nova]')) el.textContent = el.dataset.nova; // stará je na tlačítku už vybraná
+  const how = same ? 'stejna' : 'nova'; // stará je na tlačítku už vybraná
+  for (const el of document.querySelectorAll(`[data-${how}]`)) el.textContent = el.dataset[how];
   $('update').hidden = false;
-  $('old').hidden = false;
+  $('old').hidden = same; // codepsat zůstane v telefonu vedle nové, blynkr se nahradí
 }
 if (iphone) {
-  if (inApp) { $('inapp').hidden = false; $('file-how').hidden = true; $('get').textContent = 'Otevřít v Safari'; $('get').href = `x-safari-https://${location.host}/navod${update ? '?nova=1' : friend ? `?p=${friend}` : ''}`; }
+  if (inApp) { $('inapp').hidden = false; $('file-how').hidden = true; $('get').textContent = 'Otevřít v Safari'; $('get').href = `x-safari-https://${location.host}/navod${update ? `?nova=${same ? 2 : 1}` : friend ? `?p=${friend}` : ''}`; }
   go([1, 2, 3].includes(state.step) ? state.step : 1, false);
 } else {
   $('krok-1').hidden = true;

@@ -1,5 +1,6 @@
 // Celkový test serveru (spustí se přes npm test):  napodobeniny Claude API, Stripe a Supabase, server se spouští naostro (node server.mjs).
 import http from 'node:http';
+import { buildShortcut, stepsOf, hold } from './iphone.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -150,6 +151,12 @@ const chunk = (t, d) => { const len = Buffer.alloc(4); len.writeUInt32BE(d.lengt
 const png = (kase = 'ok', data = null) => { const ih = Buffer.alloc(13); ih.writeUInt32BE(1, 0); ih.writeUInt32BE(1, 4); ih[8] = 8; ih[9] = 2; return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(Buffer.from([0, 255, 255, 255]))), chunk('tEXt', Buffer.from(`c\0CASE:${kase};${data ? `DATA:${Buffer.from(JSON.stringify(data)).toString('base64')};` : ''}`)), chunk('IEND', Buffer.alloc(0))]); };
 
 const replyFrom = (port, headers = {}) => async (id, kase = 'ok', data = null) => (await fetch(`http://127.0.0.1:${port}/api/reply`, { method: 'POST', headers: { 'content-type': 'image/png', ...headers, ...(id ? { 'x-codepsat-id': id } : {}) }, body: png(kase, data) })).json();
+/** Totéž, ale přes jinou adresu serveru: fetch hlavičku Host přepsat nedovolí, proto přímo přes node:http. */
+const via = (port, host, headers = {}, body = png(headers['x-test'] || 'ok')) => new Promise((resolve, reject) => {
+  const own = Object.fromEntries(Object.entries(headers).filter(([k, v]) => k !== 'x-test' && v !== null && v !== undefined));
+  const q = http.request({ host: '127.0.0.1', port, path: '/api/reply', method: 'POST', headers: { 'content-type': 'image/png', ...own, host, 'content-length': body.length } }, (rs) => { let d = ''; rs.on('data', (c) => (d += c)); rs.on('end', () => { try { resolve(JSON.parse(d)); } catch { reject(new Error(d.slice(0, 200))); } }); });
+  q.on('error', reject); q.end(body);
+});
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Počká, až log serveru obsahuje n řádků, které sedí. */
 const logged = async (name, re, n = 1) => { for (let i = 0; i < 100; i++) { if ((logs[name].match(re) || []).length >= n) return true; await sleep(50); } return false; };
@@ -505,7 +512,7 @@ console.log('\n— P: vypnutí a obří obrázek —');
 console.log('\n— E: učení z chatů, Supabase —');
 const E = 4200;
 const srvE = await start('E', E, { ...stripeEnv, CODEPSAT_FREE: '50', CODEPSAT_PER_IP: '0', SUPABASE_URL: `http://127.0.0.1:${SUPA}`, SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test' });
-const e3 = replyFrom(E, { 'x-codepsat-verze': '4' });
+const e3 = replyFrom(E, { 'x-codepsat-verze': '5' });
 const eOld = replyFrom(E);
 const chatsOf = async (id) => (await db.query('select * from public.codepsat_chats where phone = $1 order by id', [sha(id)])).rows;
 const phoneOf = (id) => sqlRow('select * from public.codepsat_phones where id = $1', [sha(id)]);
@@ -688,7 +695,7 @@ for (const v of [2, 1]) {
   const oldDb = await database(path.join(path.dirname(fileURLToPath(import.meta.url)), `fixtures/schema-${v}.sql`));
   const { server: oldSupa } = supabase(oldDb, 4203 + v);
   const srvF = await start(`F${v}`, port, { ...stripeEnv, SUPABASE_URL: `http://127.0.0.1:${4203 + v}`, SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test' });
-  const f = replyFrom(port, { 'x-codepsat-verze': '4' });
+  const f = replyFrom(port, { 'x-codepsat-verze': '5' });
   const seenBefore = claudeSeen.filter((x) => x.task !== 'reply').length;
   r = await f(null, 'ok', { messages: [me('ahoj')] });
   ok('nová zkratka nad starou databází: odpověď normálně přijde', !!r.reply && r.title === 'Zkopírováno · zbývá 1 zdarma' && !!r.id, r);
@@ -706,7 +713,7 @@ for (const v of [2, 1]) {
 console.log('\n— G: učení v souborech —');
 const G = 4206, dataG = clean(`${SCRATCH}/data-g`);
 const srvG = await start('G', G, { ...stripeEnv, CODEPSAT_FREE: '50', CODEPSAT_DATA_DIR: dataG });
-const g = replyFrom(G, { 'x-codepsat-verze': '4' });
+const g = replyFrom(G, { 'x-codepsat-verze': '5' });
 r = await g(null, 'ok', { messages: many.map(me), names: [] });
 const idG = r.id;
 await logged('G', /styl obnovený/g, 1);
@@ -924,7 +931,7 @@ console.log('\n— T: web —');
   x = await postJSON(T, '/api/try', { text: 'Jde to, mám se fajn.', scene: 'rande' });
   ok('…nad stropem přijde připravená ukázka ve stejném stylu a AI se nevolá', x.body.ready === true && /^\p{Lu}.*\.$/u.test(x.body.reply) && claudeSeen.length === nT, x);
   // /napsat
-  const web = replyFrom(T, { 'x-codepsat-verze': '4', 'x-codepsat-siroky': '1' });
+  const web = replyFrom(T, { 'x-codepsat-verze': '5', 'x-codepsat-siroky': '1' });
   r = await web(null);
   const idT = r.id;
   ok('/napsat: první odpověď vrátí číslo a kolik zbývá', r.reply && idT && r.left === 2, r);
@@ -1228,7 +1235,7 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   };
   const port = 4223;
   const srv = await start('V', port, { ...stripeEnv, CODEPSAT_THINK: '', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-v`) });
-  const send = async (body) => (await fetch(`http://127.0.0.1:${port}/api/reply`, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-codepsat-verze': '4' }, body })).json();
+  const send = async (body) => (await fetch(`http://127.0.0.1:${port}/api/reply`, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-codepsat-verze': '5' }, body })).json();
   let n = claudeSeen.length;
   let x = await send(paint(false));
   await logged('V', /učení: uložený přepis/g, 1);
@@ -1251,11 +1258,11 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   srvW.kill();
 }
 
-// ---------- finální zkratka (verze 4): stažení a stěhování na novou adresu ----------
+// ---------- zkratka: stažení, stěhování na novou adresu a výměna starších verzí ----------
 {
   const srvV = await start('V', 4224, { CODEPSAT_SERVER_URL: 'https://blynkr.example/', CODEPSAT_SERVER_CHECK: '0', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-v`) });
   let r = await fetch('http://127.0.0.1:4224/zkratka', { redirect: 'manual' });
-  ok('zkratka 4: web nabízí blynkr.shortcut sám, bez nastavování', r.status === 302 && r.headers.get('location') === '/blynkr.shortcut', r.headers.get('location'));
+  ok('zkratka: web nabízí blynkr.shortcut sám, bez nastavování', r.status === 302 && r.headers.get('location') === '/blynkr.shortcut', r.headers.get('location'));
   r = await fetch('http://127.0.0.1:4224/blynkr.shortcut');
   const f4 = Buffer.from(await r.arrayBuffer());
   ok('…soubor se jmenuje blynkr.shortcut (= název zkratky) a je podepsaný', r.status === 200 && /filename="blynkr.shortcut"/.test(r.headers.get('content-disposition') || '') && f4.subarray(0, 4).toString() === 'AEA1', r.headers.get('content-disposition'));
@@ -1264,33 +1271,42 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   ok('…verze 4 dostane číslo zkratky i novou adresu serveru (bez lomítka na konci)', first.reply && first.id && first.server === 'https://blynkr.example', first);
   const again4 = await v4(first.id, 'unreadable');
   ok('…novou adresu dostane i u chyby, ať se přestěhuje vždycky', again4.error === 'unreadable' && again4.server === 'https://blynkr.example', again4);
-  const old3 = await replyFrom(4224, { 'x-codepsat-verze': '3' })(first.id);
+  const old3 = await replyFrom(4224, { 'x-codepsat-verze': '3' })(null); // vlastní číslo: připomínka chodí jednou denně na telefon a tamten už ji dostal
   ok('…verze 3 adresu nedostane (neumí ji uložit) a připomene se jí nová verze', old3.reply && !old3.server && /nová verze/.test(old3.title), old3);
-  // fetch hlavičku Host přepsat nedovolí, proto přímo přes node:http
-  const there = await new Promise((resolve, reject) => {
-    const body = png('ok');
-    const q = http.request({ host: '127.0.0.1', port: 4224, path: '/api/reply', method: 'POST', headers: { host: 'blynkr.example', 'content-type': 'image/png', 'content-length': body.length, 'x-codepsat-verze': '4', 'x-codepsat-id': first.id } }, (rs) => { let d = ''; rs.on('data', (c) => (d += c)); rs.on('end', () => resolve(JSON.parse(d))); });
-    q.on('error', reject); q.end(body);
-  });
+  const there = await via(4224, 'blynkr.example', { 'x-codepsat-verze': '4', 'x-codepsat-id': first.id });
   ok('…na nové adrese už se stěhovat nemusí', there.reply && !there.server, there);
+
+  // Verze 5 má číslo i adresu v jedné vizitce, kterou celou řídí server.
+  const v5 = (host, card, more = {}) => via(4224, host, { 'x-codepsat-verze': '5', 'x-codepsat-id': card, ...more });
+  const HOME = 'rizzai-production.up.railway.app'; const NEW = 'https://blynkr.example/api/reply#';
+  const n5 = await v5(HOME, '');
+  ok('verze 5: nové číslo přijde rovnou s novou adresou ve vizitce', n5.reply && n5.id.startsWith(NEW) && /^[\w-]{24}$/.test(n5.id.slice(NEW.length)) && !n5.server, n5);
+  const n5b = await v5('blynkr.example', n5.id);
+  ok('…s platnou vizitkou se nic neukládá', n5b.reply && !('id' in n5b) && !n5b.server, n5b);
+  const from4 = await v5(HOME, first.id);
+  ok('…číslo z verze 4 zůstane a dostane k sobě adresu', from4.reply && from4.id === NEW + first.id, from4);
+  const from5 = await v5(HOME, `https://${HOME}/api/reply#${first.id}`);
+  ok('…kdo má vizitku se starou adresou, přestěhuje se i s číslem', from5.reply && from5.id === NEW + first.id, from5);
+  const err5 = await v5(HOME, first.id, { 'x-test': 'unreadable' });
+  ok('…vizitka přijde i u chyby', err5.error === 'unreadable' && err5.id === NEW + first.id, err5);
   srvV.kill();
 
   // výměna starší zkratky codepsat za blynkr: nová pošle i staré číslo, takže počet odpovědí i předplatné zůstanou
   const srvY = await start('Y', 4231, { ...stripeEnv, CODEPSAT_FREE: '3', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-y`) });
   const was = await replyFrom(4231, { 'x-codepsat-verze': '3' })(null);
-  const swap = await replyFrom(4231, { 'x-codepsat-verze': '4', 'x-codepsat-stare-id': was.id })(null);
+  const swap = await replyFrom(4231, { 'x-codepsat-verze': '5', 'x-codepsat-stare-id': was.id })(null);
   ok('výměna zkratky: staré číslo platí dál, odpovědi se počítají od něj a zkratka si ho uloží', swap.reply && swap.id === was.id && swap.left === was.left - 1, [was, swap]);
-  const after = await replyFrom(4231, { 'x-codepsat-verze': '4', 'x-codepsat-stare-id': was.id })(swap.id);
+  const after = await replyFrom(4231, { 'x-codepsat-verze': '5', 'x-codepsat-stare-id': was.id })(swap.id);
   ok('…podruhé už jede na svoje číslo a nic nového neukládá', after.reply && !after.id && after.left === was.left - 2, after);
   const ticket = await (await fetch('http://127.0.0.1:4231/api/link', { method: 'POST', headers: { 'x-codepsat-id': was.id } })).json();
   await postJSON(4231, '/api/checkout', { t: ticket.t });
   await hook(4231, { type: 'checkout.session.completed', data: { object: { id: 'cs_test_1', object: 'checkout.session', mode: 'subscription', subscription: 'sub_1', client_reference_id: sha(was.id), metadata: { phone: sha(was.id) }, customer: 'cus_1', payment_status: 'paid', status: 'complete' } } });
-  const paid = await replyFrom(4231, { 'x-codepsat-verze': '4', 'x-codepsat-stare-id': was.id })(null);
+  const paid = await replyFrom(4231, { 'x-codepsat-verze': '5', 'x-codepsat-stare-id': was.id })(null);
   ok('…a předplatné ze staré zkratky platí i v nové', paid.reply && paid.left === null && paid.id === was.id, paid);
-  const own = await replyFrom(4231, { 'x-codepsat-verze': '4' })(null);
-  const both = await replyFrom(4231, { 'x-codepsat-verze': '4', 'x-codepsat-stare-id': was.id })(own.id);
+  const own = await replyFrom(4231, { 'x-codepsat-verze': '5' })(null);
+  const both = await replyFrom(4231, { 'x-codepsat-verze': '5', 'x-codepsat-stare-id': was.id })(own.id);
   ok('…když má zkratka vlastní číslo, staré se nepoužije', both.reply && !both.id && both.left === own.left - 1, [own, both]);
-  const junk = await replyFrom(4231, { 'x-codepsat-verze': '4', 'x-codepsat-stare-id': 'nesmysl' })(null);
+  const junk = await replyFrom(4231, { 'x-codepsat-verze': '5', 'x-codepsat-stare-id': 'nesmysl' })(null);
   ok('…neplatné staré číslo se nepřevezme, zkratka dostane nové', junk.reply && junk.id && junk.id !== 'nesmysl' && junk.left === 2, junk);
   // chat kamaráda: nadpis „Ať kamarád odepíše“ má přednost, stará zkratka dostane připomínku až u další odpovědi
   const y3 = replyFrom(4231, { 'x-codepsat-verze': '3' });
@@ -1299,7 +1315,34 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   ok('stará zkratka: připomínka nepřebije „Ať kamarád odepíše“, přijde s další odpovědí a pak až zítra', /^Ať kamarád odepíše/.test(pal.title) && /nová verze v nastavení/.test(next3.title) && !/nová verze/.test(later3.title), [pal.title, next3.title, later3.title]);
   const plan3 = await y3(was.id, 'unreadable'); // má předplatné, takže neskončí u placení
   ok('…a z plochy otevře nastavení s výměnou', /[?&]nova=1/.test(plan3.url), plan3.url);
-  ok('nová zkratka výměnu nenabízí', !/nova=1/.test((await replyFrom(4231, { 'x-codepsat-verze': '4' })(was.id, 'unreadable')).url));
+  ok('nová zkratka výměnu nenabízí', !/nova=/.test((await replyFrom(4231, { 'x-codepsat-verze': '5' })(was.id, 'unreadable')).url));
+  const slow4 = replyFrom(4231, { 'x-codepsat-verze': '4' }); const w4 = await slow4(null); const w4b = await slow4(w4.id, 'ok', { messages: [them('dorazis?')], reply: 'jo' });
+  ok('…verze 4 dostane návod na výměnu za stejně pojmenovanou', /[?&]nova=2/.test((await slow4(was.id, 'unreadable')).url));
+  ok('verze 4 dál funguje, jen jí připomene rychlejší', w4.reply && w4b.reply && [w4.title, w4b.title].filter((x) => /nová verze v nastavení/.test(x)).length === 1, [w4.title, w4b.title]);
+
+  // Bez stěhování: vizitka má adresu, na kterou se zkratka právě dovolala, ale jen když ji server zná.
+  const y5 = (host, card, more = {}) => via(4231, host, { 'x-codepsat-verze': '5', 'x-codepsat-id': card, ...more });
+  const known5 = await y5(HOME, own.id);
+  ok('vizitka: skutečná adresa serveru a stejné číslo', known5.id === `https://${HOME}/api/reply#${own.id}`, known5);
+  ok('…podruhé už se neposílá a počítá se stejnému číslu', await y5(HOME, known5.id).then((x) => !('id' in x) && (x.left === known5.left - 1 || x.error === 'paywall')), known5);
+  const alien = await y5('podvrh.example', null, { 'x-forwarded-host': 'podvrh.example', 'x-forwarded-proto': 'https' });
+  ok('…cizí adresa se do ní nedostane, přijde jen číslo', alien.id && /^[\w-]{24}$/.test(alien.id), alien);
+
+  // Celá cesta: skutečný obsah zkratky (tools/zkratka.py) krok po kroku proti tomuhle serveru.
+  const steps = stepsOf(buildShortcut());
+  const kase = (reply) => png('ok', { messages: [them(`zprava ${reply}`)], reply });
+  const sendTo = (port) => async (url, { headers, body }) => JSON.stringify(await via(port, url.host, headers, body));
+  const files = new Map(); const press = (reply, port = 4231) => hold({ steps, files, shot: kase(reply), send: sendTo(port) });
+  const h1 = await press('prvni'); const saved = files.get('blynkr.txt');
+  ok('skutečná zkratka, první podržení: odpověď ve schránce a vizitka uložená', h1.clipboard === 'prvni' && h1.notes.length === 1 && !h1.error && saved?.startsWith(`https://${HOME}/api/reply#`), [h1, saved]);
+  const h2 = await press('druha');
+  ok('…druhé podržení: čte jediný soubor, číslo sedí a nic se nepřepisuje', h2.clipboard === 'druha' && h2.read.join() === 'blynkr.txt' && files.get('blynkr.txt') === saved && /poslední|zbývá|zbývají/.test(h2.notes[0][0]) && !h2.error, [h2, files.get('blynkr.txt')]);
+  files.clear(); files.set('codepsat.txt', was.id); const h3 = await press('treti');
+  ok('…výměna za codepsat: předplatné platí hned napoprvé a číslo si uloží', h3.clipboard === 'treti' && /stačí vložit/.test(h3.notes[0][0]) && files.get('blynkr.txt') === `https://${HOME}/api/reply#${was.id}`, [h3, [...files]]);
+  files.clear(); files.set('blynkr.txt', was.id); files.set('codepsat.txt', own.id); const h4 = await press('ctvrta'); const h5 = await press('pata');
+  ok('…výměna za verzi 4: platí vlastní číslo, podruhé už jede zkrácenou cestou', h4.clipboard === 'ctvrta' && /stačí vložit/.test(h4.notes[0][0]) && files.get('blynkr.txt') === `https://${HOME}/api/reply#${was.id}` && h5.clipboard === 'pata' && h5.read.join() === 'blynkr.txt', [h4, h5]);
+  files.clear(); for (const x of ['a', 'b', 'c']) await press(x); const h6 = await press('d');
+  ok('…po odpovědích zdarma otevře předplatné a schránku nechá být', h6.clipboard === null && h6.notes[0][0] === 'Odpovědi zdarma došly' && /\/ucet/.test(h6.opened) && !h6.vibrated, h6);
   srvY.kill();
 
   // pojistka: CODEPSAT_SHORTCUT_LATEST=3 na Railway vrátí na web starší zkratku a nikomu nic nepřipomíná
@@ -1309,10 +1352,18 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   ok('pojistka: s CODEPSAT_SHORTCUT_LATEST=3 web zase nabízí codepsat.shortcut', r.headers.get('location') === '/codepsat.shortcut' && back3.reply && !/nová verze/.test(back3.title), [r.headers.get('location'), back3]);
   srvB3.kill();
 
+  // stěhování celou cestou: zkratka si novou adresu uloží a příště volá ji
+  const srvZ = await start('Z', 4239, { CODEPSAT_SERVER_URL: 'https://blynkr.example', CODEPSAT_SERVER_CHECK: '0', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-z`) });
+  files.clear(); const z1 = await press('pred stehovanim', 4239); const z2 = await press('po stehovani', 4239);
+  ok('skutečná zkratka: po stěhování volá novou adresu', z1.host === HOME && z2.host === 'blynkr.example' && z2.clipboard === 'po stehovani' && !z2.error, [z1.host, z2.host, [...files]]);
+  srvZ.kill();
+
   // adresa, kde server neodpovídá (překlep, doména ještě nefunguje): zkratky se nestěhují, jinak by se odřízly
-  const srvX = await start('X', 4229, { CODEPSAT_SERVER_URL: 'https://blynkr.invalid', CODEPSAT_SHORTCUT_LATEST: '4', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-x`) });
+  const srvX = await start('X', 4229, { CODEPSAT_SERVER_URL: 'https://blynkr.invalid', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-x`) });
   const dead = await replyFrom(4229, { 'x-codepsat-verze': '4' })(null);
   ok('…na adresu, kde server neodpovídá, se zkratky nestěhují', dead.reply && dead.id && !dead.server, dead);
+  const dead5 = await via(4229, HOME, { 'x-codepsat-verze': '5' });
+  ok('…ani verze 5, ta dostane vizitku s adresou, která funguje', dead5.id?.startsWith(`https://${HOME}/api/reply#`), dead5);
   srvX.kill();
 }
 
@@ -1324,7 +1375,7 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
     const messages = lines.map((t) => ({ from: t[0] === '>' ? 'me' : 'them', text: t.replace('>', '') }));
     const j = chatScreen(lines); const txt = Buffer.from(`CASE:ok;DATA:${Buffer.from(JSON.stringify({ messages, vztah: 'kamarad', tah: 'odpovez', reply: 'jo jasne' })).toString('base64')};`);
     const com = Buffer.alloc(4); com[0] = 0xff; com[1] = 0xfe; com.writeUInt16BE(txt.length + 2, 2);
-    return (await fetch(`http://127.0.0.1:${port}/api/reply`, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-codepsat-verze': '4', ...(id ? { 'x-codepsat-id': id } : {}) }, body: Buffer.concat([j.subarray(0, 2), com, txt, j.subarray(2)]) })).json();
+    return (await fetch(`http://127.0.0.1:${port}/api/reply`, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-codepsat-verze': '5', ...(id ? { 'x-codepsat-id': id } : {}) }, body: Buffer.concat([j.subarray(0, 2), com, txt, j.subarray(2)]) })).json();
   };
   const first = ['pojedem na tu chatu', '>jj vezmu stan', '>ten zelenej pro tri', 'to bude paradni vylet', '>uz se tesim', 'ja taky moc', 'a co spacaky', '>ty ma bracha', 'super tak jo', 'ja beru varic', '>a konvici taky ne'];
   const later = [...first.slice(3), 'konvici mam', '>tak dobry', 'a kolik se nas vejde do stanu'];
@@ -1388,7 +1439,7 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
     const txt = Buffer.from(`CASE:ok;DATA:${Buffer.from(JSON.stringify({ messages, last: messages.slice(-4).map((m) => ({ side: m.from === 'me' ? 'vpravo' : 'vlevo', ...m })), vztah: 'kamarad', tah: 'odpovez', reply: 'jo jasne', ...more })).toString('base64')};`);
     const com = Buffer.alloc(4); com[0] = 0xff; com[1] = 0xfe; com.writeUInt16BE(txt.length + 2, 2);
     const body = Buffer.concat([j.subarray(0, 2), com, txt, j.subarray(2)]);
-    const out = await (await fetch(`${base}/api/reply`, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'user-agent': 'Zkratky/1.0 CFNetwork/3860.1 Darwin/25.6.0', 'x-codepsat-verze': '4', ...(id ? { 'x-codepsat-id': id } : {}) }, body })).json();
+    const out = await (await fetch(`${base}/api/reply`, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'user-agent': 'Zkratky/1.0 CFNetwork/3860.1 Darwin/25.6.0', 'x-codepsat-verze': '5', ...(id ? { 'x-codepsat-id': id } : {}) }, body })).json();
     return { ...out, body };
   };
   const a1 = await hold(null, ['prijede i Honza', '>jo Honza taky a veme varic', 'dobre tak v kolik'], { names: ['Honza'], title: 'Bara, @bara', reply: 'v osm, Honza prijede pozdeji', rozepsano: 'v os' });

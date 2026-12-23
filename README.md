@@ -103,12 +103,12 @@ Cena v kódu není. Mění se ve Stripu (nová cena → nové `STRIPE_PRICE`).
 
 ## API
 
-`POST /api/reply`: v těle obrázek (PNG, JPEG, WebP nebo GIF). Bere ho přímo, jako multipart, nebo jako JSON s base64 pod klíčem `image`. Volitelně hlavičky `X-Codepsat-Id` s číslem zkratky, `X-Codepsat-Stare-Id` s číslem ze starší zkratky a `X-Codepsat-Verze` s její verzí (od verze 3 se zapne učení). Odpovídá vždycky **200**, aby zkratka uměla ukázat i chybu:
+`POST /api/reply`: v těle obrázek (PNG, JPEG, WebP nebo GIF). Bere ho přímo, jako multipart, nebo jako JSON s base64 pod klíčem `image`. Volitelně hlavičky `X-Codepsat-Id` s číslem zkratky (nebo celou vizitkou), `X-Codepsat-Stare-Id` s číslem ze starší zkratky a `X-Codepsat-Verze` s její verzí (od verze 3 se zapne učení). Odpovídá vždycky **200**, aby zkratka uměla ukázat i chybu:
 
 - povedlo se: `{"title": "Zkopírováno · zbývají 4 zdarma", "reply": "…"}`
 - nepovedlo se: `{"title": "Odpověď se nepovedla", "message": "…", "error": "kód"}` (pole `reply` chybí)
 - došly odpovědi zdarma: navíc `"url": "https://…/ucet#t=…"` (se zapnutým placením i u `unreadable`, s `?z=plocha`)
-- zkratka ještě nemá číslo: navíc `"id": "…"`, které si má uložit
+- zkratka má uloženo něco jiného, než má mít: navíc `"id": "…"`, které si uloží. Verze 5 dostává vizitku `https://server/api/reply#číslo` (adresa i číslo v jednom), starší jen číslo.
 - zkratka verze 4 a na Railway je `CODEPSAT_SERVER_URL`: navíc `"server": "https://…"`, kam se má zkratka přestěhovat (viz [zkratka-iphone.md](zkratka-iphone.md))
 - `left` u povedené odpovědi: kolik odpovědí zdarma zbývá (`null` = předplatné). Čte ho `/napsat`, zkratka ne.
 
@@ -168,7 +168,7 @@ Další adresy:
 | `CODEPSAT_TRY_PER_IP` | `60` | vyzkoušení na úvodu: kolik odpovědí od AI denně z jedné IP adresy, pak připravená ukázka |
 | `CODEPSAT_TRY_DAILY` | `1500` | vyzkoušení na úvodu: kolik odpovědí od AI denně celkem |
 | `SHORTCUT_ICLOUD_URL` | – | odkaz iCloudu na zkratku; dokud chybí, tlačítko na webu stáhne soubor `public/blynkr.shortcut` |
-| `CODEPSAT_SHORTCUT_LATEST` | `4` | nejnovější verze zkratky. Starší jednou denně připomenou výměnu. `3` vrátí na web starší `codepsat.shortcut`. |
+| `CODEPSAT_SHORTCUT_LATEST` | `5` | nejnovější verze zkratky. Starší jednou denně připomenou výměnu. `3` vrátí na web starší `codepsat.shortcut`. |
 | `TRUST_PROXY` | na Railway samo | `1` za jinou proxy, aby server viděl skutečnou IP adresu |
 | `CODEPSAT_DATA_DIR` | `data` | složka pro `phones.json` a `chats.json`, když není Supabase |
 | `PORT` | `4174` | port serveru |

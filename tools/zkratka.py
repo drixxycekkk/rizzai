@@ -2,8 +2,15 @@
 """Vyrobí zkratku „blynkr“ pro iPhone (akční tlačítko).
 
 Zkratka vyfotí obrazovku, pošle snímek na server a odpověď zkopíruje do schránky. Všechno ostatní řídí server:
-texty oznámení, co se zkopíruje, jestli se otevře odkaz, číslo zkratky i adresa serveru. Proto by tahle verze
-měla být poslední, kterou si lidé musí přidat.
+texty oznámení, co se zkopíruje, jestli se otevře odkaz, číslo zkratky i adresa serveru. Nová verze je proto potřeba
+jen výjimečně.
+
+Každý krok tu stojí čas, na který člověk čeká. Při úpravách platí:
+  - Snímek je první krok, nic před něj.
+  - Nejdřív JPEG, pak zmenšit. Zmenšení ukládá obrázek ve stejném formátu, v jakém ho dostane. Z čistého snímku by proto
+    dvakrát ukládalo velké PNG (na Macu M4 stejnými funkcemi Apple 230 ms místo 44).
+  - Před odesláním se čte jediný soubor. Čtení z iCloud Drivu je z drobných kroků nejpomalejší.
+  - Vibrace až po oznámení. Zkratky čekají, až telefon dovibruje, a do té doby by oznámení nepřišlo.
 
 Spouští se na Macu (podepisuje ji příkaz `shortcuts`, který je jen v macOS):
 
@@ -16,12 +23,13 @@ Pak ve Zkratkách Sdílet → Kopírovat odkaz iCloudu a odkaz dej do SHORTCUT_I
 Jedna zkratka pro všechny iPhony: používá jen akce, které má už iOS 14.5, žádné novinky z iOS 26 ani 27.
 
 Co server může poslat (JSON, všechno nepovinné; co neposílá, musí vynechat, prázdný text by se bral jako hodnota):
-    reply   text do schránky (a krátké zavibrování)
-    title   nadpis oznámení; bez něj se oznámení neukáže (když přišlo reply, zkopíruje se potichu)
-    message text oznámení; bez něj se ukáže reply
+    reply   text do schránky a do oznámení (a krátké zavibrování)
+    title   nadpis oznámení; když přišlo reply bez něj, zkopíruje se potichu
+    message text oznámení, když reply nepřišlo
     url     odkaz, který se otevře (i po úspěšné odpovědi)
-    id      číslo zkratky, uloží se do blynkr.txt
-    server  nová adresa serveru, uloží se do blynkr-server.txt a od příštího podržení se volá ona
+    id      vizitka do blynkr.txt: „https://adresa-serveru/api/reply#číslo“. Příště zkratka volá tuhle adresu a celou vizitku
+            pošle v hlavičce X-Codepsat-Id. Server tak jedním textem řídí číslo zkratky i to, kam se posílá (stěhování na
+            vlastní doménu). Co je za #, se v adrese po síti neposílá. V souboru může být i samotné číslo z verze 4.
 Když nepřijde nic (server neběží), ukáže se oznámení, že se odpověď nepovedla.
 """
 import argparse
@@ -33,12 +41,11 @@ import sys
 import tempfile
 import uuid
 
-DEFAULT_URL = 'https://rizzai-production.up.railway.app'
-# Verze zkratky, posílá se serveru v hlavičce X-Codepsat-Verze. 3 = učení z chatů, 4 = finální verze řízená serverem.
-VERSION = '4'
-ID_FILE = 'blynkr.txt'            # číslo zkratky, ve složce Zkratky (iCloud Drive)
-OLD_ID_FILE = 'codepsat.txt'      # číslo ze starší zkratky codepsat: posílá se taky, ať zůstane předplatné i nastavení
-SERVER_FILE = 'blynkr-server.txt'  # adresa serveru, když ji server změnil (třeba na vlastní doménu)
+DEFAULT_URL = 'https://rizzai-production.up.railway.app'  # stejná je v server.mjs (SHORTCUT_HOME)
+# Verze zkratky, posílá se serveru v hlavičce X-Codepsat-Verze. 3 = učení z chatů, 4 = všechno řídí server, 5 = rychlejší.
+VERSION = '5'
+ID_FILE = 'blynkr.txt'        # vizitka od serveru (adresa a číslo zkratky), ve složce Zkratky (iCloud Drive)
+OLD_ID_FILE = 'codepsat.txt'  # číslo ze starší zkratky codepsat: čte se jen napoprvé, ať zůstane předplatné i nastavení
 NAME = 'blynkr'
 # logo do oznámení (malý náhled vpravo), je přímo ve zkratce, takže se nic nestahuje
 LOGO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logo-oznameni.png')
@@ -49,9 +56,8 @@ ICON_COLOR = 0x55DAE1FF  # LIGHT_BLUE
 
 NOTE = (f'{NAME} · Vyfotí obrazovku, pošle ji na server {NAME} a hotovou odpověď ti zkopíruje do schránky. '
         'Aby blynkr psal přesně jako ty, ukládá se celý chat i se jmény a snímkem. Vypneš to v nastavení: '
-        'podrž tlačítko kdekoli mimo chat. Ve složce Zkratky je soubor blynkr.txt (číslo téhle zkratky, podle něj se '
-        'počítají odpovědi a předplatné) a blynkr-server.txt (adresa serveru, když se změní). '
-        'Zkratku není potřeba aktualizovat, všechno se mění na serveru.')
+        'podrž tlačítko kdekoli mimo chat. Ve složce Zkratky je soubor blynkr.txt: adresa serveru a číslo téhle zkratky, '
+        'podle kterého se počítají odpovědi a předplatné. Nikomu ho neposílej.')
 
 
 def uid():
@@ -64,12 +70,10 @@ def var(action_uuid, name):
             'WFSerializationType': 'WFTextTokenAttachment'}
 
 
-def text(value=None, action_uuid=None, name=None, after=''):
-    """Text: buď pevný, nebo výstup jiné akce (a za ním případně pevný text)."""
-    if action_uuid is None:
-        return {'Value': {'string': value, 'attachmentsByRange': {}}, 'WFSerializationType': 'WFTextTokenString'}
-    return {'Value': {'string': '\ufffc' + after, 'attachmentsByRange': {'{0, 1}': {'OutputName': name, 'OutputUUID': action_uuid, 'Type': 'ActionOutput'}}},
-            'WFSerializationType': 'WFTextTokenString'}
+def text(value='', *outputs):
+    """Text: pevný, nebo složený z výstupů jiných akcí za sebou (dvojice číslo akce a název výstupu)."""
+    spots = {f'{{{i}, 1}}': {'OutputName': name, 'OutputUUID': action_uuid, 'Type': 'ActionOutput'} for i, (action_uuid, name) in enumerate(outputs)}
+    return {'Value': {'string': '\ufffc' * len(outputs) + value, 'attachmentsByRange': spots}, 'WFSerializationType': 'WFTextTokenString'}
 
 
 def headers(pairs):
@@ -103,11 +107,6 @@ def save_file(source, name, output='Text'):
                   WFFileDestinationPath=name, WFSaveFileOverwrite=True)
 
 
-def same_text(source, output):
-    """Akce Text s výstupem jiné akce: poslední akce ve větvi Když, ať je její výsledek k dispozici za ní."""
-    return action('is.workflow.actions.gettext', UUID=uid(), WFTextActionText=text(action_uuid=source, name=output))
-
-
 def when_has_value(group, action_uuid, name):
     """Když přišla hodnota ze serveru. Jen na ni: Zkratky berou i prázdný text jako hodnotu (ověřeno na jejich jádru
     v macOS 26), takže na soubor, který možná není, se tahle podmínka nehodí."""
@@ -115,104 +114,101 @@ def when_has_value(group, action_uuid, name):
                   WFCondition=100, WFInput={'Type': 'Variable', 'Variable': var(action_uuid, name)})
 
 
-def when_address(group, action_uuid, name):
-    """Když text obsahuje https://. Platí jen pro skutečnou adresu, ať iOS vrátí za chybějící soubor nic, nebo prázdný text."""
+def when_no_address(group, action_uuid, name):
+    """Když text neobsahuje https://. Platí pro nic, prázdný text i samotné číslo z verze 4 (ověřeno na jádru Zkratek v macOS 26)."""
     source = var(action_uuid, name)
     source['Value']['Aggrandizements'] = [{'Type': 'WFCoercionVariableAggrandizement', 'CoercionItemClass': 'WFStringContentItem'}]
     return action('is.workflow.actions.conditional', UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=0,
-                  WFCondition=99, WFConditionalActionString='https://', WFInput={'Type': 'Variable', 'Variable': source})
+                  WFCondition=999, WFConditionalActionString='https://', WFInput={'Type': 'Variable', 'Variable': source})
 
 
 def otherwise(group):
     return action('is.workflow.actions.conditional', UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=1)
 
 
-def end_if(group, end_uuid=None):
-    """Konec bloku Když. Jeho výstup (If Result) je výstup poslední akce ve větvi, která proběhla."""
-    return action('is.workflow.actions.conditional', UUID=end_uuid or uid(), GroupingIdentifier=group, WFControlFlowMode=2)
+def end_if(group):
+    return action('is.workflow.actions.conditional', UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=2)
 
 
-def notify(title, body, logo):
+def logo():
+    """Logo do oznámení: text v base64 → obrázek blynkr.png. Vrátí kroky a číslo hotového obrázku."""
+    with open(LOGO, 'rb') as fh:
+        data = base64.b64encode(fh.read()).decode()
+    raw, decoded, named = (uid() for _ in range(3))
+    return [action('is.workflow.actions.gettext', UUID=raw, WFTextActionText=text(data)),
+            action('is.workflow.actions.base64encode', UUID=decoded, WFEncodeMode='Decode', WFInput=var(raw, 'Text')),
+            action('is.workflow.actions.setitemname', UUID=named, WFName=f'{NAME}.png', WFInput=var(decoded, 'Base64 Encoded'))], named
+
+
+def notify(title, body, picture):
     return action('is.workflow.actions.notification', UUID=uid(), WFNotificationActionTitle=title,
-                  WFNotificationActionBody=body, WFNotificationActionSound=False, WFInput=var(logo, 'Renamed Item'))
+                  WFNotificationActionBody=body, WFNotificationActionSound=False, WFInput=var(picture, 'Renamed Item'))
 
 
 def build(url):
-    shot, small, jpeg, http = (uid() for _ in range(4))
-    f_id, t_id, f_old, t_old = (uid() for _ in range(4))
-    f_srv, t_srv, saved, srv_result = (uid() for _ in range(4))
-    reply, title, message, link, new_id, new_srv, body_result = (uid() for _ in range(7))
-    logo_text, logo_data, logo = (uid() for _ in range(3))
-    g = {k: uid() for k in ('srv', 'copy', 'body', 'note', 'silent', 'link', 'new_id', 'new_srv')}
-    with open(LOGO, 'rb') as fh:
-        logo_b64 = base64.b64encode(fh.read()).decode()
+    shot, jpeg, small, http = (uid() for _ in range(4))
+    f_card, t_card, card, f_old, t_old, first = (uid() for _ in range(6))
+    reply, title, bad, message, link, new_card = (uid() for _ in range(6))
+    g = {k: uid() for k in ('first', 'reply', 'title', 'bad', 'link', 'card')}
+    logo_ok, picture_ok = logo()
+    logo_bad, picture_bad = logo()
     dv = 'Dictionary Value'
-    result = 'If Result'
     return {
         'WFWorkflowActions': [
-            action('is.workflow.actions.comment', UUID=uid(), WFCommentActionText=NOTE),
-            # snímek hned po podržení: šířka 800 px a JPEG, text je dobře čitelný a odešle se rychle (server si ho zmenší sám)
+            # snímek hned po podržení, před ním nic. Poznámka je až za ním, i ona je krok.
             action('is.workflow.actions.takescreenshot', UUID=shot),
-            action('is.workflow.actions.image.resize', UUID=small, WFImageResizeKey='Size', WFImageResizeWidth='800',
-                   WFImage=var(shot, 'Screenshot')),
-            action('is.workflow.actions.image.convert', UUID=jpeg, WFImageFormat='JPEG', WFImageCompressionQuality=0.8,
-                   WFImagePreserveMetadata=False, WFInput=var(small, 'Resized Image')),
+            action('is.workflow.actions.comment', UUID=uid(), WFCommentActionText=NOTE),
 
-            # číslo zkratky: z blynkr.txt i ze starší zkratky (codepsat.txt). Pošlou se obě, každé ve své hlavičce. Server vezme
-            # vlastní, a když ještě není, to starší a nechá ho uložit. Na telefonu se nic nerozhoduje a předplatné zůstane.
+            # nejdřív JPEG, pak šířka 800 px (proč v tomhle pořadí, je nahoře). Text je dobře čitelný a odešle se rychle, server si
+            # snímek zmenší sám.
+            action('is.workflow.actions.image.convert', UUID=jpeg, WFImageFormat='JPEG', WFImageCompressionQuality=0.9,
+                   WFImagePreserveMetadata=False, WFInput=var(shot, 'Screenshot')),
+            action('is.workflow.actions.image.resize', UUID=small, WFImageResizeKey='Size', WFImageResizeWidth='800',
+                   WFImage=var(jpeg, 'Converted Image')),
+
+            # vizitka od serveru. Akce Text z chybějícího souboru udělá prázdný text, takže se dál vždycky pracuje s textem.
             nothing(),
-            *read_file(f_id, t_id, ID_FILE),
+            *read_file(f_card, t_card, ID_FILE),
+            action('is.workflow.actions.gettext', UUID=card, WFTextActionText=text('', (t_card, 'Text'))),
+
+            # jen napoprvé, než server vizitku pošle: výchozí adresa a číslo ze starší zkratky codepsat (server vezme vlastní číslo,
+            # a když ještě není, to starší). Příště se tenhle blok přeskočí.
+            when_no_address(g['first'], card, 'Text'),
             nothing(),
             *read_file(f_old, t_old, OLD_ID_FILE),
+            action('is.workflow.actions.gettext', UUID=first, WFTextActionText=text(f"{url.rstrip('/')}/api/reply#")),
+            end_if(g['first']),
 
-            # adresa serveru: uložená (server ji jednou změnil), jinak výchozí. Akce Text z chybějícího souboru udělá prázdný text,
-            # takže podmínka vždycky dostane text a nezáleží na tom, co která verze iOS dělá s ničím.
-            nothing(),
-            *read_file(f_srv, t_srv, SERVER_FILE),
-            action('is.workflow.actions.gettext', UUID=saved, WFTextActionText=text(action_uuid=t_srv, name='Text')),
-            when_address(g['srv'], saved, 'Text'),
-            same_text(saved, 'Text'),
-            otherwise(g['srv']),
-            action('is.workflow.actions.gettext', UUID=uid(), WFTextActionText=text(url.rstrip('/'))),
-            end_if(g['srv'], srv_result),
-
-            action('is.workflow.actions.downloadurl', UUID=http, WFURL=text(action_uuid=srv_result, name=result, after='/api/reply'),
+            # adresa = vizitka; napoprvé výchozí adresa a za # to, co v souboru je (nic, nebo číslo z verze 4)
+            action('is.workflow.actions.downloadurl', UUID=http, WFURL=text('', (first, 'Text'), (card, 'Text')),
                    WFHTTPMethod='POST', ShowHeaders=True,
-                   WFHTTPHeaders=headers([('X-Codepsat-Id', text(action_uuid=t_id, name='Text')),
-                                          ('X-Codepsat-Stare-Id', text(action_uuid=t_old, name='Text')),
+                   WFHTTPHeaders=headers([('X-Codepsat-Id', text('', (card, 'Text'))),
+                                          ('X-Codepsat-Stare-Id', text('', (t_old, 'Text'))),
                                           ('X-Codepsat-Verze', text(VERSION))]),
-                   WFHTTPBodyType='File', WFRequestVariable=var(jpeg, 'Converted Image')),
+                   WFHTTPBodyType='File', WFRequestVariable=var(small, 'Resized Image')),
 
-            # nejdřív to hlavní: odpověď do schránky a krátce zavibrovat. Kdyby se cokoli dalšího nepovedlo, odpověď už tam je.
+            # nejdřív to hlavní, odpověď do schránky. Kdyby se cokoli dalšího nepovedlo, už tam je. Pak oznámení a nakonec vibrace.
             value_of(reply, http, 'reply'),
-            when_has_value(g['copy'], reply, dv),
+            when_has_value(g['reply'], reply, dv),
             action('is.workflow.actions.setclipboard', UUID=uid(), WFInput=var(reply, dv)),
-            action('is.workflow.actions.vibrate', UUID=uid()),
-            end_if(g['copy']),
-
-            # logo do oznámení: text v base64 → obrázek blynkr.png
-            action('is.workflow.actions.gettext', UUID=logo_text, WFTextActionText=text(logo_b64)),
-            action('is.workflow.actions.base64encode', UUID=logo_data, WFEncodeMode='Decode', WFInput=var(logo_text, 'Text')),
-            action('is.workflow.actions.setitemname', UUID=logo, WFName=f'{NAME}.png', WFInput=var(logo_data, 'Base64 Encoded')),
-
-            # text oznámení: message, jinak odpověď
+            *logo_ok,
             value_of(title, http, 'title'),
-            value_of(message, http, 'message'),
-            when_has_value(g['body'], message, dv),
-            same_text(message, dv),
-            otherwise(g['body']),
-            same_text(reply, dv),
-            end_if(g['body'], body_result),
+            when_has_value(g['title'], title, dv),
+            notify(text('', (title, dv)), text('', (reply, dv)), picture_ok),
+            end_if(g['title']),
+            action('is.workflow.actions.vibrate', UUID=uid()),
 
-            # oznámení: s nadpisem od serveru; bez nadpisu potichu, nebo „nepovedlo se“, když nepřišlo vůbec nic
-            when_has_value(g['note'], title, dv),
-            notify(text(action_uuid=title, name=dv), text(action_uuid=body_result, name=result), logo),
-            otherwise(g['note']),
-            when_has_value(g['silent'], reply, dv),
-            otherwise(g['silent']),
-            notify(text('Odpověď se nepovedla'), text('Server teď neodpovídá. Zkus to za chvíli.'), logo),
-            end_if(g['silent']),
-            end_if(g['note']),
+            # bez odpovědi: proč to nešlo, nebo „nepovedlo se“, když nepřišlo vůbec nic
+            otherwise(g['reply']),
+            *logo_bad,
+            value_of(bad, http, 'title'),
+            value_of(message, http, 'message'),
+            when_has_value(g['bad'], bad, dv),
+            notify(text('', (bad, dv)), text('', (message, dv)), picture_bad),
+            otherwise(g['bad']),
+            notify(text('Odpověď se nepovedla'), text('Server teď neodpovídá. Zkus to za chvíli.'), picture_bad),
+            end_if(g['bad']),
+            end_if(g['reply']),
 
             # odkaz od serveru (předplatné, nastavení, novinka) se otevře, až je odpověď ve schránce
             value_of(link, http, 'url'),
@@ -220,15 +216,11 @@ def build(url):
             action('is.workflow.actions.openurl', UUID=uid(), WFInput=var(link, dv)),
             end_if(g['link']),
 
-            # až na konci, ať nic nezdrží odpověď: nové číslo zkratky a nová adresa serveru
-            value_of(new_id, http, 'id'),
-            when_has_value(g['new_id'], new_id, dv),
-            save_file(new_id, ID_FILE, dv),
-            end_if(g['new_id']),
-            value_of(new_srv, http, 'server'),
-            when_has_value(g['new_srv'], new_srv, dv),
-            save_file(new_srv, SERVER_FILE, dv),
-            end_if(g['new_srv']),
+            # až na konci, ať nic nezdrží odpověď: nová vizitka
+            value_of(new_card, http, 'id'),
+            when_has_value(g['card'], new_card, dv),
+            save_file(new_card, ID_FILE, dv),
+            end_if(g['card']),
         ],
         'WFWorkflowClientVersion': '2607.0.2',
         'WFWorkflowMinimumClientVersion': 900,

@@ -4,6 +4,6 @@ data/
 .DS_Store
 *.shortcut
 
-# podepsané zkratky, které web nabízí ke stažení (codepsat = verze 3, blynkr = finální verze 4)
+# podepsané zkratky, které web nabízí ke stažení (codepsat = verze 3, blynkr = od verze 4)
 !public/codepsat.shortcut
 !public/blynkr.shortcut

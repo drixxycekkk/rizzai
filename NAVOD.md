@@ -95,6 +95,8 @@ Zkratka blynkr je hotová a podepsaná (`public/blynkr.shortcut`) a míří na `
 
 **Máš už v iPhonu starší zkratku codepsat?** Přidej novou, v bodě 2 ji vyber místo staré a jednou podrž tlačítko. Pak můžeš starou v appce Zkratky smazat. O nic nepřijdeš: nová si číslo přečte ze souboru `codepsat.txt` ve složce Zkratky, ten nech být.
 
+**Máš už blynkr, jen starší?** Přidej novou a na dotaz iPhonu dej **Nahradit**. Pak zkontroluj, že je na tlačítku pořád vybraný blynkr.
+
 1. V iPhonu otevři v **Safari** `https://rizzai-production.up.railway.app` a klepni na **Přidat do iPhonu**. Otevře se průvodce (`/navod`), který tě provede třemi kroky. Na počítači ukáže QR kód, ten stačí naskenovat iPhonem.
    - S odkazem iCloudu (`SHORTCUT_ICLOUD_URL`) se rovnou otevřou Zkratky, tam dej **Přidat zkratku**.
    - Bez něj se stáhne soubor. Klepni na šipku stahování v adresním řádku Safari, otevři `blynkr.shortcut` a dej **Přidat zkratku**.

@@ -42,12 +42,12 @@
       <div class="inapp" id="inapp" hidden>
         <p><strong>Tady to nepůjde, je to potřeba otevřít v&nbsp;Safari.</strong> Klepni vpravo nahoře na <b>⋯</b> a&nbsp;vyber <b>Otevřít v&nbsp;externím prohlížeči</b>.</p>
       </div>
-      <p class="lead" id="update" hidden>Nová se jmenuje blynkr. Odpovědi, předplatné i&nbsp;nastavení ti zůstanou.</p>
-      <p class="lead" id="icloud-p" hidden>Otevře se appka Zkratky. Dole klepni na Přidat zkratku.</p>
+      <p class="lead" id="update" hidden><span data-stejna="Nová je rychlejší.">Nová se jmenuje blynkr.</span> Odpovědi, předplatné i&nbsp;nastavení ti zůstanou.</p>
+      <p class="lead" id="icloud-p" hidden data-stejna="Otevře se appka Zkratky. Dole klepni na Přidat zkratku a&nbsp;pak na Nahradit.">Otevře se appka Zkratky. Dole klepni na Přidat zkratku.</p>
       <ol class="how" id="file-how">
         <li>Klepni na Stáhnout zkratku a&nbsp;potvrď to.</li>
         <li>Klepni na ikonu stahování <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="M12 7.2v9.2M8.2 12.8l3.8 3.8 3.8-3.8"/></svg> u&nbsp;adresy a&nbsp;na blynkr.</li>
-        <li>Otevřou se Zkratky. Dej Přidat zkratku.</li>
+        <li data-stejna="Otevřou se Zkratky. Dej Přidat zkratku a&nbsp;pak Nahradit.">Otevřou se Zkratky. Dej Přidat zkratku.</li>
       </ol>
       <a class="cta" id="get" href="/zkratka">Stáhnout zkratku</a>
       <!-- Zkratka od verze 3 ukládá chaty i snímky. Musí to být napsané tady u tlačítka (viz LEARN_SINCE v server.mjs). -->
@@ -74,7 +74,7 @@
       <ol class="how">
         <li>Otevři Nastavení → Akční tlačítko.</li>
         <li>Přejeď prstem až na Zkratka.</li>
-        <li data-nova="Klepni na codepsat a&nbsp;zvol místo něj blynkr.">Klepni na Vybrat zkratku a&nbsp;zvol blynkr.</li>
+        <li data-nova="Klepni na codepsat a&nbsp;zvol místo něj blynkr." data-stejna="Má tam být vybraný blynkr. Když není, vyber ho.">Klepni na Vybrat zkratku a&nbsp;zvol blynkr.</li>
       </ol>
       <button class="cta" type="button" data-go="3">Hotovo, vyzkoušet</button>
       <button class="link" type="button" data-kind="zada">Nemám akční tlačítko</button>
@@ -84,7 +84,7 @@
       <ol class="how">
         <li>Otevři Nastavení → Zpřístupnění → Dotyk.</li>
         <li>Úplně dole klepni na Klepnutí na zadní stranu → Poklepání.</li>
-        <li data-nova="Místo codepsat vyber blynkr. Pak stačí dvakrát ťuknout na záda.">Vyber blynkr. Pak stačí dvakrát ťuknout na záda.</li>
+        <li data-nova="Místo codepsat vyber blynkr. Pak stačí dvakrát ťuknout na záda." data-stejna="Má tam být vybraný blynkr. Když není, vyber ho.">Vyber blynkr. Pak stačí dvakrát ťuknout na záda.</li>
       </ol>
       <button class="cta" type="button" data-go="3">Hotovo, vyzkoušet</button>
       <button class="link" type="button" data-kind="akcni">Mám akční tlačítko</button>

@@ -146,6 +146,7 @@ function render(a) {
   $('pay-btn').textContent = ended ? 'Obnovit předplatné' : 'Předplatit';
 
   $('newer').hidden = viaWeb || !query.has('nova');
+  if (query.get('nova') === '2') { $('newer-what').textContent = 'Je rychlejší.'; $('newer-a').href = '/navod?nova=2'; } // už má blynkr, jen starší
   if (a.invite !== undefined) renderInvite(a.invite, over);
   renderTones(a);
   renderAbout(a);

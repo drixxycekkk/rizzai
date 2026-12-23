@@ -2,7 +2,7 @@
 
 Podržíš tlačítko, přijde jedna hotová odpověď a vložíš ji. Zkratka se na nic neptá a nic se v ní nevybírá. Tón odpovědí a učení jsou jen v nastavení na webu.
 
-Verze 4 je finální: zkratka jen vyfotí obrazovku a udělá, co jí server odpoví. Texty, odkazy, číslo zkratky i adresu serveru řídí server, takže další změny už nepotřebují novou zkratku.
+Zkratka jen vyfotí obrazovku a udělá, co jí server odpoví. Texty, odkazy, číslo zkratky i adresu serveru řídí server, takže další změny už nepotřebují novou zkratku. Verze 5 dělá totéž co čtyřka, jen rychleji.
 
 Zkratku vyrábí skript, ne ruční klikání. Na Macu (podepisuje ji příkaz `shortcuts`):
 
@@ -16,24 +16,25 @@ Vzhled: bílá bublina chatu na světle modré (`CHATBUBBLE`, `LIGHT_BLUE`, z ba
 
 ## Co zkratka dělá
 
-1. **Komentář** nahoře: co zkratka dělá, co se ukládá a jak to vypnout
-2. **Pořídit snímek obrazovky**, **Změnit velikost** na šířku 800 a **Převést** na JPEG (kvalita 0,8). Server si ho pak zmenší sám, jak potřebuje.
-3. **Číslo zkratky** ze souboru `blynkr.txt` ve složce Zkratky a číslo ze starší zkratky (`codepsat.txt`), když v telefonu je.
-4. **Adresa serveru** ze souboru `blynkr-server.txt`, když v něm je `https://`, jinak výchozí.
-5. **Načíst obsah URL**: POST na `…/api/reply`, tělo **Soubor** = obrázek. Hlavičky:
-   - `X-Codepsat-Id`: číslo zkratky, napoprvé prázdné
-   - `X-Codepsat-Stare-Id`: číslo ze starší zkratky. Server ho vezme, jen když vlastní ještě není, a pošle ho zpátky jako `id`. Předplatné i nastavení tak po výměně zůstanou.
-   - `X-Codepsat-Verze: 4`
-6. Podle odpovědi serveru (všechno nepovinné, co neposílá, musí vynechat):
+1. **Pořídit snímek obrazovky**. Hned první krok, nic ho nesmí zdržet.
+2. **Komentář**: co zkratka dělá, co se ukládá a jak to vypnout.
+3. **Převést** na JPEG (kvalita 0,9) a **Změnit velikost** na šířku 800. V tomhle pořadí: obráceně by iPhone dvakrát ukládal velké PNG. Server si snímek pak zmenší sám, jak potřebuje.
+4. **Vizitka** ze souboru `blynkr.txt` ve složce Zkratky: `https://server/api/reply#číslo`. Adresa i číslo v jednom, takže se čte jediný soubor.
+   Když v něm `https://` není (první podržení, nebo tam je samotné číslo z verze 4), použije se výchozí adresa a přečte se i číslo ze starší zkratky (`codepsat.txt`).
+5. **Načíst obsah URL**: POST na adresu z vizitky, tělo **Soubor** = obrázek. Část za `#` se po síti neposílá, číslo jde v hlavičce:
+   - `X-Codepsat-Id`: celá vizitka (server si z ní vezme číslo), napoprvé prázdné
+   - `X-Codepsat-Stare-Id`: číslo ze starší zkratky. Server ho vezme, jen když vlastní ještě není, a pošle ho zpátky ve vizitce. Předplatné i nastavení tak po výměně zůstanou.
+   - `X-Codepsat-Verze: 5`
+6. Podle odpovědi serveru (všechno nepovinné, co neposílá, musí vynechat), v tomhle pořadí:
 
 | Pole | Co zkratka udělá |
 |---|---|
-| `reply` | zkopíruje do schránky a krátce zavibruje |
-| `title` | nadpis oznámení. Bez něj se oznámení neukáže, odpověď se zkopíruje potichu. |
-| `message` | text oznámení, jinak se v oznámení ukáže `reply` |
+| `reply` | zkopíruje do schránky |
+| `title` | nadpis oznámení, pod ním `reply`. Bez nadpisu se oznámení neukáže, odpověď se zkopíruje potichu. |
+| `reply` | krátce zavibruje. Až po oznámení, Zkratky totiž na konec vibrace čekají. |
+| `message` | text oznámení, když `reply` nepřišla (chyba, došly odpovědi zdarma) |
 | `url` | otevře odkaz, i po úspěšné odpovědi (předplatné, nastavení, novinka) |
-| `id` | uloží jako číslo zkratky do `blynkr.txt` |
-| `server` | uloží do `blynkr-server.txt` a od příštího podržení volá novou adresu |
+| `id` | uloží do `blynkr.txt` jako vizitku. Od příštího podržení volá adresu, která v ní je. |
 
 Když nepřijde nic (server neběží), ukáže oznámení „Odpověď se nepovedla“.
 
@@ -47,13 +48,13 @@ Jedna zkratka pro iOS 27, 26 i 18, žádné zvláštní verze (iOS 19 až 25 nee
 2. **Nic nestojí na tom, co iOS vrátí za chybějící soubor.** Zkratky berou i prázdný text jako hodnotu, takže „má jakoukoli hodnotu“ je jen na pole ze serveru. U souborů se rozhoduje podle obsahu, nebo až na serveru.
 3. **Ozdoby až za odpovědí.** Když se něco z nich nepovede, odpověď už je ve schránce.
 
-Hlídá to `tests/zkratka.test.mjs`: vezme skutečný obsah zkratky, provede ho akci po akci proti napodobenině serveru a na Macu zkontroluje i to, že `public/blynkr.shortcut` odpovídá nástroji. Skutečný iPhone to nenahradí, před zveřejněním ji vyzkoušej aspoň na jednom.
+Hlídá to `tests/zkratka.test.mjs`: vezme skutečný obsah zkratky, provede ho akci po akci proti napodobenině serveru a na Macu zkontroluje i to, že `public/blynkr.shortcut` odpovídá nástroji. Hlídá i rychlost: pořadí kroků a kolik jich smí proběhnout, než přijde oznámení. `tests/server.test.mjs` pak stejnou zkratku pustí proti skutečnému serveru. Skutečný iPhone to nenahradí, před zveřejněním ji vyzkoušej aspoň na jednom.
 
 ## Přestěhování na novou adresu (vlastní doména)
 
 1. Přidej doménu ke službě na Railway (Settings → Networking → Custom Domain) a počkej, až na ní web běží (`https://nova-adresa/api/status`).
 2. Na Railway nastav `CODEPSAT_SERVER_URL=https://nova-adresa`.
-3. Každá zkratka verze 4 dostane adresu v příští odpovědi, uloží si ji a od dalšího podržení volá novou adresu. iPhone se jednou zeptá, jestli se smí připojit.
+3. Každá zkratka od verze 4 dostane novou adresu s příští odpovědí, uloží si ji a od dalšího podržení ji volá. iPhone se jednou zeptá, jestli se smí připojit.
 
 Starou adresu nech běžet aspoň pár měsíců, ať se přestěhují i ti, kdo zkratku dlouho nepoužili. **Pozor:** nastav jen adresu, na které server opravdu běží. Zkratka, která si uloží špatnou adresu, se už sama nevrátí.
 
@@ -65,9 +66,15 @@ Starou adresu nech běžet aspoň pár měsíců, ať se přestěhují i ti, kdo
 |---|---|
 | bez hlavičky | první zkratky. Odpovídají dál, ale nic z chatů se neukládá. |
 | 3 | zapne učení: server ukládá celé chaty i se snímkem. Stojí to u tlačítka na webu i v komentáři zkratky. |
-| 4 | blynkr, finální: všechno řídí server včetně adresy (`server`), `url` i po odpovědi, oznámení jde vypnout |
+| 4 | blynkr: všechno řídí server včetně adresy (`server`, uloží se do `blynkr-server.txt`), `url` i po odpovědi, oznámení jde vypnout |
+| 5 | totéž, jen rychleji: snímek jako první krok, JPEG před zmenšením, jeden soubor s vizitkou místo tří a oznámení před vibrací. Do oznámení proběhne 20 kroků místo 35. |
 
-Nová verze se do iPhonu sama nedostane. Web od 23. 12. 2026 nabízí verzi 4 (`LATEST` v `server.mjs`). Starší zkratky fungují dál a jednou denně v oznámení připomenou novou verzi. Výměnou provede `/navod?nova=1`: nová se jmenuje jinak, takže se na akčním tlačítku musí vybrat znovu.
+Nová verze se do iPhonu sama nedostane. Kterou web nabízí, říká `LATEST` v `server.mjs`. Starší zkratky fungují dál a jednou denně v oznámení připomenou novou verzi. Výměnou provede:
+
+- `/navod?nova=1` u zkratky codepsat (do verze 3): nová se jmenuje jinak, takže se na akčním tlačítku musí vybrat znovu,
+- `/navod?nova=2` u zkratky blynkr (od verze 4): jmenuje se stejně, iPhone nabídne **Nahradit**.
+
+**Návrat serveru na verzi před vizitkou** (před 23. 12. 2026 večer): starší server vizitce nerozumí, bral by ji jako neplatné číslo a dal telefonu nové. Lidé by přišli o předplatné a nastavení. Když je potřeba se vrátit, nech v kódu aspoň `idFrom` z `lib/ids.mjs`.
 
 ## Dostat ji do iPhonu
 

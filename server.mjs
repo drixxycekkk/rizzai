@@ -16,7 +16,7 @@ loadEnv(path.join(here, '.env'));
 const { createAI, AIError } = await import('./lib/ai.mjs');
 const { imageFrom, imageType, shrink, smaller } = await import('./lib/image.mjs');
 const { netOf } = await import('./lib/net.mjs');
-const { newPhoneId, validPhoneId, phoneKey, createTokens } = await import('./lib/ids.mjs');
+const { newPhoneId, validPhoneId, phoneKey, cardFor, idFrom, createTokens } = await import('./lib/ids.mjs');
 const { createStats, usdOf } = await import('./lib/stats.mjs');
 const { createAdmin } = await import('./lib/admin.mjs');
 const { createData } = await import('./lib/data.mjs');
@@ -37,11 +37,11 @@ const { createInvites, codeFrom, validCode } = await import('./lib/invites.mjs')
 const PORT = Number(process.env.PORT) || 4174;
 const PUBLIC = path.join(here, 'public');
 // podepsaná zkratka (vyrábí ji tools/zkratka.py); stáhne se, dokud není odkaz z iCloudu.
-// Web nabízí blynkr.shortcut (verze 4). Starší codepsat.shortcut (3) zůstává pro odkazy, které už kolují, a jako pojistka:
+// Web nabízí blynkr.shortcut (verze 5). Starší codepsat.shortcut (3) zůstává pro odkazy, které už kolují, a jako pojistka:
 // CODEPSAT_SHORTCUT_LATEST=3 na Railway ho na web vrátí.
-const SHORTCUT_FILES = { 3: path.join(PUBLIC, 'codepsat.shortcut'), 4: path.join(PUBLIC, 'blynkr.shortcut') };
+const SHORTCUT_FILES = { codepsat: path.join(PUBLIC, 'codepsat.shortcut'), blynkr: path.join(PUBLIC, 'blynkr.shortcut') };
 /** Soubor zkratky, který web nabídne, nebo null. */
-const shortcutFile = () => [SHORTCUT_FILES[LATEST >= 4 ? 4 : 3], SHORTCUT_FILES[3]].find((f) => fs.existsSync(f)) || null;
+const shortcutFile = () => [LATEST >= 4 && SHORTCUT_FILES.blynkr, SHORTCUT_FILES.codepsat].find((f) => f && fs.existsSync(f)) || null;
 const MAX_BODY = 12 * 1024 * 1024; // obrázek v base64 je o třetinu větší
 const MAX_IMAGE = 5 * 1024 * 1024; // větší obrázek Claude API nevezme
 const TIMEOUT = 25000;
@@ -73,7 +73,7 @@ const LEARN_SINCE = 3;
 // Verze zkratky (VERSION v tools/zkratka.py). Skoro všechno řídí server, takže nová zkratka je potřeba jen výjimečně.
 // Když vyjde, zvedni LATEST: starší zkratky fungují dál a jednou denně v oznámení připomenou, že je nová.
 // Pod OLDEST zkratka místo odpovědi otevře průvodce s novou verzí. To jen když by stará opravdu přestala fungovat.
-const LATEST = num(process.env.CODEPSAT_SHORTCUT_LATEST, 4);
+const LATEST = num(process.env.CODEPSAT_SHORTCUT_LATEST, 5);
 const OLDEST = num(process.env.CODEPSAT_SHORTCUT_OLDEST, 0);
 const reminded = new Map(); // otisk zkratky → den poslední připomínky
 const aboutTip = new Map(); // otisk zkratky → den, kdy dostal tip na „Pár věcí o mně“
@@ -108,6 +108,8 @@ const invites = createInvites({ phones, billing, log });
 const learning = createLearning({ ai, phones, pictures, log, days: CHAT_DAYS, hit: stats.hit });
 // odkaz na zkratku sdílenou z iCloudu (https://www.icloud.com/shortcuts/…)
 const SHORTCUT_URL = /^https:\/\/\S+$/.test(clean(process.env.SHORTCUT_ICLOUD_URL)) ? clean(process.env.SHORTCUT_ICLOUD_URL) : null;
+// Adresa zapsaná přímo ve zkratce (DEFAULT_URL v tools/zkratka.py). Volá ji každý napoprvé, dokud si neuloží vizitku od serveru.
+const SHORTCUT_HOME = 'https://rizzai-production.up.railway.app';
 // Kam se mají zkratky přestěhovat (třeba https://blynkr.app). Zkratka od verze 4 si adresu uloží a příště volá ji.
 // Pozor: špatná adresa by zkratky odřízla, proto jen https a nastavit až ve chvíli, kdy na ní server opravdu běží.
 const SERVER_URL = /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(clean(process.env.CODEPSAT_SERVER_URL).replace(/\/+$/, '')) ? clean(process.env.CODEPSAT_SERVER_URL).replace(/\/+$/, '') : null;
@@ -180,6 +182,16 @@ function appUrl(req) {
   const proto = (BEHIND_PROXY && first('x-forwarded-proto')) || 'http';
   const host = (BEHIND_PROXY && first('x-forwarded-host')) || req.headers.host || `localhost:${PORT}`;
   return `${proto}://${host}`;
+}
+
+// Adresy, na kterých tenhle server určitě běží. Zkratka od verze 5 si uloží, kam má příště volat, a sama se zpátky vrátit neumí:
+// cokoli jiného v hlavičce (překlep, cizí adresa) se proto nikdy neposílá.
+const HOMES = new Set([SHORTCUT_HOME, RAILWAY_URL, APP_URL, SERVER_URL].filter((u) => u?.startsWith('https://')).map((u) => new URL(u).host));
+/** Kam má zkratka příště poslat snímek: na novou adresu, když už na ní server běží, jinak tam, kam se právě dovolala. null = neznámá. */
+function homeFor(req) {
+  if (SERVER_URL && serverReady) return SERVER_URL;
+  const host = String(req.headers.host || '').toLowerCase();
+  return HOMES.has(host) ? `https://${host}` : null;
 }
 
 /** Odkaz na nastavení jedné zkratky. Lístek je v části za #, takže se neposílá serveru ani nezůstává v logu. */
@@ -322,6 +334,7 @@ const settingsOf = (t) => ({ tone: t.tone ?? null, style: (t.learn === true && t
 // Když ne, "reply" chybí a v "message" je věta pro uživatele. Když přijde i "url", zkratka ho otevře.
 // "left" = kolik odpovědí zdarma zbývá (null = předplatné); zkratka ho nečte, ukazuje ho stránka /napsat.
 // "id" je nové číslo zkratky (nebo číslo převzaté ze starší zkratky); zkratka si ho uloží a příště ho pošle v hlavičce X-Codepsat-Id.
+// Od verze 5 je to vizitka: adresa, kterou má příště volat, a za # číslo (viz cardFor). Pošle se, jen když má uloženo něco jiného.
 // Když člověk podrží tlačítko mimo chat (třeba na ploše), zkratka mu otevře nastavení.
 const TITLE = {
   paywall: 'Odpovědi zdarma došly',
@@ -374,7 +387,9 @@ async function reply(req, res) {
   // Číslo zkratky. Když ho zkratka ještě nemá (první použití), dostane nové a uloží si ho.
   // Zkratka od verze 4 pošle i číslo ze starší zkratky codepsat. Platí, jen když vlastní ještě nemá: předplatné i nastavení
   // tak zůstanou a zkratka si ho uloží jako svoje.
-  const own = String(req.headers['x-codepsat-id'] || '').trim();
+  const version = req.headers.origin ? 0 : Number(req.headers['x-codepsat-verze']) || 0; // prohlížeč (stránka /napsat) posílá Origin, zkratka ne
+  const card = String(req.headers['x-codepsat-id'] || '').trim();
+  const own = idFrom(card);
   const before = String(req.headers['x-codepsat-stare-id'] || '').trim();
   const moved = !validPhoneId(own) && validPhoneId(before);
   const sent = moved ? before : own;
@@ -383,17 +398,17 @@ async function reply(req, res) {
   // nastavení a styl se načítají hned, zatímco ještě chodí snímek
   const early = billing.enabled && ai.available && !fresh && !knownNow(phone) ? phones.get(phone).catch(() => null) : null;
   const raw = await readRaw(req);
-  // zkratka od verze 4 se umí přestěhovat na novou adresu serveru (uloží si ji a příště volá ji)
-  const move = SERVER_URL && serverReady && Number(req.headers['x-codepsat-verze']) >= 4 && new URL(SERVER_URL).host !== String(req.headers.host || '').toLowerCase();
-  const extra = { ...(fresh || moved ? { id: fresh || sent } : {}), ...(move ? { server: SERVER_URL } : {}) };
+  // Co si má zkratka uložit. Od verze 5 vizitku s adresou i číslem, takže se umí sama přestěhovat. Verze 4 má na adresu zvláštní soubor.
+  const keep = version >= 5 ? cardFor(homeFor(req), fresh || sent) : fresh || sent;
+  const move = version === 4 && SERVER_URL && serverReady && new URL(SERVER_URL).host !== String(req.headers.host || '').toLowerCase();
+  const extra = { ...(fresh || moved || (version >= 5 && keep !== card) ? { id: keep } : {}), ...(move ? { server: SERVER_URL } : {}) };
   const fail = (code, text, more) => sendJSON(res, 200, {
     ...extra, ...more, title: TITLE[code] || TITLE.default, message: text || MSG[code] || MSG.failed, error: code,
   });
 
-  // prohlížeč (stránka /napsat) posílá Origin, zkratka ne: verze se hlídá jen u zkratky
-  const version = req.headers.origin ? 0 : Number(req.headers['x-codepsat-verze']) || 0;
+  // nova=1: mění codepsat za blynkr (jiný název). nova=2: má už blynkr (od verze 4), iPhone nabídne Nahradit.
   const old = version > 0 && version < LATEST;
-  if (version > 0 && version < OLDEST) return fail('old', null, { url: `${appUrl(req)}/navod?nova=1` });
+  if (version > 0 && version < OLDEST) return fail('old', null, { url: `${appUrl(req)}/navod?nova=${version >= 4 ? 2 : 1}` });
 
   if (!ai.available) return fail('ai_off');
   const image = await imageFrom(raw, req.headers['content-type']);
@@ -509,7 +524,7 @@ async function reply(req, res) {
       log(`odpověď: na snímku není chat (${Date.now() - started} ms)`);
       const why = r.problem ? `${r.problem.replace(/[.!\s]+$/, '')}. ` : '';
       // se zapnutým placením otevře zkratka nastavení: tak se do něj člověk dostane (podrží tlačítko na ploše)
-      if (billing.enabled) return fail('unreadable', `${why}${MSG.unreadable_account}`, { url: accountUrl(req, phone, old ? '?z=plocha&nova=1' : '?z=plocha') });
+      if (billing.enabled) return fail('unreadable', `${why}${MSG.unreadable_account}`, { url: accountUrl(req, phone, old ? `?z=plocha&nova=${version >= 4 ? 2 : 1}` : '?z=plocha') });
       return fail('unreadable', why ? `${why}${MSG.unreadable}` : null);
     }
     countReply(ip, phone, plan.plus);
