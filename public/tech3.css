@@ -1,0 +1,23 @@
+/* Náčrt nových textů. Nadpisy jsou celé věty, takže potřebují jiné velikosti než jednoslovné z hlavní stránky. */
+.benz .foot-row h2 { max-width: 15em; }
+.whom-head { top: 12.5svh; }
+.whom-head h2 { font-size: clamp(34px, min(4.3vw, 7.2svh), 88px); }
+#stA h2, .inv-t h2 { font-size: clamp(36px, min(5vw, 8.4svh), 104px); }
+#stB h2 { max-width: none; font-size: clamp(40px, min(7.7vw, 13.6svh), 164px); text-wrap: wrap; }
+.faq h2 { font-size: clamp(60px, min(10.4vw, 18.4svh), 216px); }
+
+@media (max-width: 900px) {
+  .fan-head h2 { font-size: min(10.3vw, 6.4svh); }
+  .whom-head { top: 66px; }
+  .whom-head h2 { font-size: min(9vw, 5.8svh); }
+  #stA h2 { max-width: none; font-size: min(9.5vw, 6.2svh); }
+  #stB h2 { font-size: min(11.8vw, 7.4svh); }
+  .inv-t h2 { font-size: min(11vw, 6.6svh); }
+  .faq h2 { font-size: min(10.4vw, 7.4svh); }
+  .end-row h2 { font-size: min(9.2vw, 5.8svh); }
+}
+/* nejužší telefony: v patičce zůstane jen značka, ať se vejdou všechny odkazy */
+@media (max-width: 350px) { .foot .brand { gap: 0; font-size: 0; } }
+
+/* bez skriptů: mezi oznámením a nadpisem je mezera */
+html:not(.on) .foot-row { margin-top: 28px; }
