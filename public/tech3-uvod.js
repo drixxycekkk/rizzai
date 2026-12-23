@@ -510,7 +510,7 @@ function studioLayout() {
     } else {
       K.c = film.pose(vw * 0.255, sh * 0.012, 0.915 * U, -2, -15, -2);
       K.gain = K.gain.length ? K.gain : K.plus.map((n) => film.letters(`+${n}`));
-      onFloor(K.gain, stC.querySelectorAll('.gain'), vw * 0.6 - side, Math.max(sh * 0.14, Math.min(sh * 0.4, (sh * 0.935 - under - 62) / 0.86)));
+      onFloor(K.gain, stC.querySelectorAll('.gain'), vw * 0.575 - side, Math.max(sh * 0.14, Math.min(sh * 0.4, (sh * 0.935 - under - 62) / 0.86)));
     }
     K.d = { ...K.c, x: K.c.x + vw * (m ? 0.1 : 0.16), y: K.c.y + sh * 1.15, ry: -64 * rad, rz: -16 * rad }; // odkud telefon přijede
   }
