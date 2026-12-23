@@ -1,4 +1,4 @@
-# Jak codepsat rozjet a otestovat na iPhonu
+# Jak blynkr rozjet a otestovat na iPhonu
 
 Co budeš potřebovat: Mac s tímhle repem, iPhone a účty Railway (už máš), Claude Console, Supabase (projekt už máš) a Stripe.
 
@@ -91,16 +91,16 @@ Kdyby tam bylo `úložiště: soubor data/phones.json`, server nevidí Supabase.
 
 ## 6. Zkratka do iPhonu
 
-Zkratka je hotová a podepsaná (`public/codepsat.shortcut`) a míří na `rizzai-production.up.railway.app`. Přidáš ji stejně jako kdokoli jiný:
+Zkratka blynkr je hotová a podepsaná (`public/blynkr.shortcut`) a míří na `rizzai-production.up.railway.app`. Přidáš ji stejně jako kdokoli jiný:
 
-**Máš už v iPhonu starší zkratku?** Nejdřív ji v appce Zkratky smaž, pak přidej novou a v bodě 2 ji znovu vyber. O nic nepřijdeš: předplatné i počty odpovědí patří k souboru `codepsat.txt` ve složce Zkratky, ten nech být. Učení se zapne až s novou zkratkou (verze 3).
+**Máš už v iPhonu starší zkratku codepsat?** Přidej novou, v bodě 2 ji vyber místo staré a jednou podrž tlačítko. Pak můžeš starou v appce Zkratky smazat. O nic nepřijdeš: nová si číslo přečte ze souboru `codepsat.txt` ve složce Zkratky, ten nech být.
 
 1. V iPhonu otevři v **Safari** `https://rizzai-production.up.railway.app` a klepni na **Přidat do iPhonu**. Otevře se průvodce (`/navod`), který tě provede třemi kroky. Na počítači ukáže QR kód, ten stačí naskenovat iPhonem.
    - S odkazem iCloudu (`SHORTCUT_ICLOUD_URL`) se rovnou otevřou Zkratky, tam dej **Přidat zkratku**.
-   - Bez něj se stáhne soubor. Klepni na šipku stahování v adresním řádku Safari, otevři `codepsat.shortcut` a dej **Přidat zkratku**.
-   - Jde to i přes AirDrop: soubor `public/codepsat.shortcut` pošli do iPhonu a otevři ho v aplikaci **Soubory**.
-2. **Nastavení → Akční tlačítko** → přejeď na **Zkratka** → vyber **codepsat**.
-   Bez akčního tlačítka (starší než iPhone 15 Pro): **Nastavení → Zpřístupnění → Dotyk → Klepnutí na zadní stranu → Poklepání** → codepsat.
+   - Bez něj se stáhne soubor. Klepni na šipku stahování v adresním řádku Safari, otevři `blynkr.shortcut` a dej **Přidat zkratku**.
+   - Jde to i přes AirDrop: soubor `public/blynkr.shortcut` pošli do iPhonu a otevři ho v aplikaci **Soubory**.
+2. **Nastavení → Akční tlačítko** → přejeď na **Zkratka** → vyber **blynkr**.
+   Bez akčního tlačítka (starší než iPhone 15 Pro): **Nastavení → Zpřístupnění → Dotyk → Klepnutí na zadní stranu → Poklepání** → blynkr.
 3. V posledním kroku průvodce je zkušební chat. Podrž na něm tlačítko a odpověď vlož do pole. Spotřebuje to jednu odpověď zdarma.
 
 Když zkratku později vyrobíš znovu (`python3 tools/zkratka.py`, uloží ji do `public/`), je potřeba ji pushnout a v iPhonu přidat znovu.
@@ -109,10 +109,10 @@ Když zkratku později vyrobíš znovu (`python3 tools/zkratka.py`, uloží ji d
 
 1. Otevři chat (WhatsApp, Instagram, Zprávy…) a podrž akční tlačítko.
    - Nejlíp, když je klávesnice schovaná. Na snímek se vejde víc zpráv a iOS 27 pak po klepnutí do pole nabídne Vložit rovnou nad klávesnicí.
-   - Napoprvé se iPhone zeptá na povolení: poslat obrázek na `rizzai-production.up.railway.app`, možná i přístup k souboru `codepsat.txt`. Dej pokaždé **Povolit vždy**, jinak se bude ptát při každém podržení.
+   - Napoprvé se iPhone zeptá na povolení: poslat obrázek na `rizzai-production.up.railway.app`, možná i přístup k souboru `blynkr.txt`. Dej pokaždé **Povolit vždy**, jinak se bude ptát při každém podržení.
    - Za pár vteřin telefon zavibruje a ukáže oznámení **„Zkopírováno · zbývají 4 zdarma“** s odpovědí. Klepni do pole pro zprávu a dej **Vložit**.
 2. **Nejdůležitější test:** podrž tlačítko znovu. Má se ukázat „zbývají 3“. Když tam je pokaždé „zbývají 4“, iPhone neukládá číslo zkratky. Pošli mi, co se stalo.
-   Číslo je v **Soubory → iCloud Drive → Zkratky → codepsat.txt**. Bez Stripu se odpovědi nepočítají, tak zkontroluj aspoň, že ten soubor existuje.
+   Číslo je v **Soubory → iCloud Drive → Zkratky → blynkr.txt**. Bez Stripu se odpovědi nepočítají, tak zkontroluj aspoň, že ten soubor existuje.
    Při druhém podržení ve stejném chatu má přijít **jiný nápad**, ne ta samá věta.
 3. Podrž tlačítko na ploše nebo v jiné appce než chat. Má přijít „Na obrazovce není chat“, odpověď zdarma se neodečte a v Safari se otevře **nastavení**: kolik ti zbývá zdarma, předplatné, tón odpovědí a učení. Takhle si ho otevře každý, heslo ani e-mail nepotřebuje.
 4. V nastavení vyber tón, třeba **Víc humoru**. Má se ukázat „Uloženo“. Další odpověď v chatu má být vtipnější, ale pořád tvým stylem.
@@ -148,7 +148,7 @@ Když přepis v `codepsat_chats` prohodí, kdo co napsal, pošli mi, z jaké app
 | nastavení píše „Odkaz vypršel“ | odkaz platí 30 dní. Podrž tlačítko kdekoli mimo chat a otevře se nový. Když se to děje pořád, chybí `CODEPSAT_SECRET`. |
 | v nastavení chybí **Spravovat předplatné** | ve Stripu není uložené nastavení Customer portal (krok 4, bod 5) |
 | v nastavení „Tón se teď nedá uložit“ nebo chybí celé **Učení** | znovu spusť `supabase/schema.sql` (krok 3) |
-| učení je v nastavení vypnuté a chaty nepřibývají | v iPhonu je ještě stará zkratka. Smaž ji a přidej novou (krok 6), nebo učení v nastavení zapni ručně. |
+| učení je v nastavení vypnuté a chaty nepřibývají | v iPhonu je ještě stará zkratka. Vyměň ji za novou (krok 6), nebo učení v nastavení zapni ručně. |
 | v logu `učení chyba: …` | odpověď to neovlivní, jen se tenhle chat neuložil. Když se to opakuje, pošli mi ten řádek. |
 | zkratka spadne s chybou u „Načíst hodnotu ze slovníku“ | server vrátil webovou stránku místo odpovědi, nejspíš se zrovna nasazuje nebo spadl. Mrkni do logu na Railway. |
 | oznámení nepřijde vůbec | Nastavení → Oznámení → Zkratky → povolit |
@@ -156,7 +156,7 @@ Když přepis v `codepsat_chats` prohodí, kdo co napsal, pošli mi, z jaké app
 ## Než to pustíte lidem
 
 - Stripe naostro: živé klíče, skutečná cena, nový webhook a odkaz na portál bez `test_`. Proměnnou `CODEPSAT_FREE` smaž.
-- Vlastní doména: adresa je ve zkratce natvrdo, takže zkratku vyrob s doménou dřív, než ji sdílíš (`python3 tools/zkratka.py --url https://tvoje-domena`). Doménu pak uvidí i lidi v dotazu na povolení.
-- Odkaz pro ostatní: Zkratky → codepsat → **Sdílet → Kopírovat odkaz iCloudu** a vlož ho na Railway do `SHORTCUT_ICLOUD_URL`. Tlačítko na webu pak místo stažení souboru otevře rovnou Zkratky, je to pro lidi o pár kroků kratší.
+- Vlastní doména: až na ní web poběží, nastav na Railway `CODEPSAT_SERVER_URL=https://tvoje-domena`. Zkratka blynkr na ni přejde sama, iPhone se jen jednou zeptá na povolení. Nové lidi ať doménu vidí od začátku: vyrob zkratku znovu s ní (`python3 tools/zkratka.py --url https://tvoje-domena`).
+- Odkaz pro ostatní: Zkratky → blynkr → **Sdílet → Kopírovat odkaz iCloudu** a vlož ho na Railway do `SHORTCUT_ICLOUD_URL`. Tlačítko na webu pak místo stažení souboru otevře rovnou Zkratky, je to pro lidi o pár kroků kratší.
 - Odkaz do storky: adresa webu (`https://rizzai-production.up.railway.app`, později vlastní doména). Instagram ho otevře ve svém prohlížeči, odkud zkratka přidat nejde. Web to pozná, zkusí otevřít Safari sám, a když to nevyjde, ukáže jak na to.
 - Obchodní podmínky a zásady ochrany osobních údajů: prodáváte předplatné, snímky cizích chatů jdou do Claude API a jejich text se ukládá.

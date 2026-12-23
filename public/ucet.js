@@ -170,7 +170,7 @@ function renderInvite(i, over) {
   $('inv-state').textContent = nbsp(got.join(' '));
 }
 $('inv-send').addEventListener('click', async () => {
-  const text = `Nevíš, co odepsat? codepsat to napíše tak, jak píšeš ty. Ode mě máš ${invite.friend} ${odpovedi(invite.friend)} navíc.`;
+  const text = `Nevíš, co odepsat? blynkr to napíše tak, jak píšeš ty. Ode mě máš ${invite.friend} ${odpovedi(invite.friend)} navíc.`;
   if (navigator.share) { try { await navigator.share({ text, url: invite.url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(invite.url); $('inv-send').textContent = 'Odkaz je zkopírovaný'; setTimeout(() => { $('inv-send').textContent = 'Poslat odkaz'; }, 2500); } catch { $('inv-state').textContent = invite.url; }
 });
@@ -228,7 +228,7 @@ $('about-save').addEventListener('click', async () => {
 });
 
 /** Učení. l = null, když ho server ještě neumí (starší databáze). */
-const LEARN_ON = 'Ukládá se celý chat i se jmény a snímkem obrazovky. Čteme to i my, abychom codepsat zlepšovali. Chaty o zdraví, sexu, víře a politice a chaty s hesly nebo kartami se neukládají. Po roce se všechno smaže samo.';
+const LEARN_ON = 'Ukládá se celý chat i se jmény a snímkem obrazovky. Čteme to i my, abychom blynkr zlepšovali. Chaty o zdraví, sexu, víře a politice a chaty s hesly nebo kartami se neukládají. Po roce se všechno smaže samo.';
 const LEARN_OFF = 'Teď se neukládá nic. Když učení zapneš, budou se ukládat celé chaty i se jmény a snímkem obrazovky.';
 function renderLearn(l) {
   $('learn').hidden = !l;

@@ -1,4 +1,4 @@
-// codepsat: zkratka v iPhonu pošle screenshot chatu a dostane jednu odpověď napsanou stylem uživatele.
+// blynkr (dřív codepsat): zkratka v iPhonu pošle screenshot chatu a dostane jednu odpověď napsanou stylem uživatele.
 // Server servíruje web (./public), odpovídá zkratce na /api/reply a hlídá odpovědi zdarma a předplatné.
 // Spuštění: npm start  (port 4174, jde změnit přes PORT)
 
@@ -37,9 +37,10 @@ const { createInvites, codeFrom, validCode } = await import('./lib/invites.mjs')
 const PORT = Number(process.env.PORT) || 4174;
 const PUBLIC = path.join(here, 'public');
 // podepsaná zkratka (vyrábí ji tools/zkratka.py); stáhne se, dokud není odkaz z iCloudu.
-// blynkr.shortcut je finální verze 4, web ji nabídne, až je CODEPSAT_SHORTCUT_LATEST aspoň 4 (do té doby jde stáhnout ručně).
+// Web nabízí blynkr.shortcut (verze 4). Starší codepsat.shortcut (3) zůstává pro odkazy, které už kolují, a jako pojistka:
+// CODEPSAT_SHORTCUT_LATEST=3 na Railway ho na web vrátí.
 const SHORTCUT_FILES = { 3: path.join(PUBLIC, 'codepsat.shortcut'), 4: path.join(PUBLIC, 'blynkr.shortcut') };
-/** Soubor zkratky, který web nabídne (nová verze, až je LATEST aspoň 4), nebo null. */
+/** Soubor zkratky, který web nabídne, nebo null. */
 const shortcutFile = () => [SHORTCUT_FILES[LATEST >= 4 ? 4 : 3], SHORTCUT_FILES[3]].find((f) => fs.existsSync(f)) || null;
 const MAX_BODY = 12 * 1024 * 1024; // obrázek v base64 je o třetinu větší
 const MAX_IMAGE = 5 * 1024 * 1024; // větší obrázek Claude API nevezme
@@ -72,7 +73,7 @@ const LEARN_SINCE = 3;
 // Verze zkratky (VERSION v tools/zkratka.py). Skoro všechno řídí server, takže nová zkratka je potřeba jen výjimečně.
 // Když vyjde, zvedni LATEST: starší zkratky fungují dál a jednou denně v oznámení připomenou, že je nová.
 // Pod OLDEST zkratka místo odpovědi otevře průvodce s novou verzí. To jen když by stará opravdu přestala fungovat.
-const LATEST = num(process.env.CODEPSAT_SHORTCUT_LATEST, 3);
+const LATEST = num(process.env.CODEPSAT_SHORTCUT_LATEST, 4);
 const OLDEST = num(process.env.CODEPSAT_SHORTCUT_OLDEST, 0);
 const reminded = new Map(); // otisk zkratky → den poslední připomínky
 const aboutTip = new Map(); // otisk zkratky → den, kdy dostal tip na „Pár věcí o mně“
@@ -116,7 +117,7 @@ const RAILWAY_URL = /^[a-z0-9.-]+$/i.test(clean(process.env.RAILWAY_PUBLIC_DOMAI
 // Za proxy (Railway) je skutečná adresa návštěvníka v hlavičkách, které proxy sama přepisuje.
 const BEHIND_PROXY = process.env.TRUST_PROXY === '1' || Boolean(process.env.RAILWAY_ENVIRONMENT);
 
-const QR_LOGO = `data:image/webp;base64,${fs.readFileSync(path.join(PUBLIC, 'img', 'klid.webp')).toString('base64')}`;
+const QR_LOGO = `data:image/webp;base64,${fs.readFileSync(path.join(PUBLIC, 'img', 'logo.webp')).toString('base64')}`;
 const sendFile = createAssets({ dir: PUBLIC, frozen: Boolean(process.env.RAILWAY_ENVIRONMENT) });
 
 // ---------- .env ----------
@@ -529,7 +530,7 @@ async function reply(req, res) {
     // úplně první odpověď: ať každý ví, že jiný návrh je jen o podržení dál
     if (FREE >= 4 && plan.left === FREE - 1 && !before.length && !r.foreign) title = 'Zkopírováno · nesedí? Podrž znovu';
     if (r.scam) { title = 'Pozor, vypadá to na podvod · nic neposílej'; stats.hit('podvod'); } // varování má přednost před vším
-    else if (old && reminded.get(phone) !== today()) { reminded.set(phone, today()); title = 'Zkopírováno · nová verze v nastavení'; }
+    else if (old && !r.foreign && reminded.get(phone) !== today()) { reminded.set(phone, today()); title = 'Zkopírováno · nová verze v nastavení'; } // „Ať kamarád odepíše“ má přednost, připomene se příště
     // ptali se na něco, co ví jen on, a v nastavení o sobě nic nemá: jednou denně mu poradíme, že to jde napsat
     else if (r.personal && !r.foreign && !plan.about && billing.enabled && aboutTip.get(phone) !== today()) { aboutTip.set(phone, today()); title = 'Zkopírováno · tip: v nastavení si napiš pár věcí o sobě'; }
     sendJSON(res, 200, { ...extra, title, reply: r.reply, left: plan.left });
@@ -884,7 +885,7 @@ async function adminApi(req, res, url) {
       const file = data.file(type, url.searchParams, appUrl(req));
       const first = await file.next();
       const second = first.done ? first : await file.next(); // chyba databáze se musí ukázat dřív, než se začne stahovat
-      res.writeHead(200, { 'Content-Type': type === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson; charset=utf-8', 'Content-Disposition': `attachment; filename="codepsat-data-${today()}.${type}"`, 'Cache-Control': 'no-store' });
+      res.writeHead(200, { 'Content-Type': type === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson; charset=utf-8', 'Content-Disposition': `attachment; filename="blynkr-data-${today()}.${type}"`, 'Cache-Control': 'no-store' });
       for (const x of [first, second]) if (!x.done) res.write(x.value);
       for await (const part of file) {
         if (res.destroyed) return undefined;
@@ -1021,7 +1022,7 @@ server.listen(PORT, () => {
   const lan = lanAddress();
   const store = phones.kind === 'supabase' ? 'Supabase' : 'soubor data/phones.json (jen na zkoušku)';
   console.log('');
-  console.log('  codepsat běží');
+  console.log('  blynkr běží');
   if (!process.env.RAILWAY_ENVIRONMENT) {
     console.log(`  počítač:   http://localhost:${PORT}`);
     if (lan) console.log(`  mobil:     http://${lan}:${PORT}  (stejná wifi)`);

@@ -18,24 +18,24 @@ function guess() {
 }
 
 const friend = document.cookie.match(/(?:^|; )codepsat_p=([a-z2-9]{8})/)?.[1] || null; // kód od kamaráda
-const update = new URLSearchParams(location.search).has('nova'); // přišel kvůli nové verzi zkratky
+const update = new URLSearchParams(location.search).has('nova'); // mění starší zkratku za novou
 const state = { step: 1, kind: null, ...memory() };
-if (update) state.step = 1;
+if (update && !state.nova) state.step = 1; // výměna začíná od začátku, ale po návratu z Nastavení pokračuje, kde byla
 let face = null;
 
 function go(step, focus = true) {
   state.step = step;
-  memory({ step: step === 4 ? 1 : step, kind: state.kind });
+  memory({ step: step === 4 ? 1 : step, kind: state.kind, nova: update && step !== 4 });
   for (const [i, id] of ['krok-1', 'krok-2', 'krok-3', 'hotovo'].entries()) $(id).hidden = i + 1 !== step;
   if (step === 2) pick(state.kind || guess(), false);
   if (step === 4) { face ||= chromik($('face')); setTimeout(() => face.mood('smich'), 350); setTimeout(() => face.mood('klid'), 3200); }
-  document.querySelector('meta[name=theme-color]').content = step === 3 ? '#111113' : step === 2 && !$('pic-akcni').hidden ? '#05060A' : '#1552BD';
+  document.querySelector('meta[name=theme-color]').content = step === 3 ? '#111113' : step === 2 && !$('pic-akcni').hidden ? '#05060A' : '#00C2F5';
   scrollTo(0, 0);
   if (focus) document.querySelector(`#${['krok-1', 'krok-2', 'krok-3', 'hotovo'][step - 1]} h1:not([hidden])`)?.focus({ preventScroll: true });
 }
 
 function pick(kind, remember = true) {
-  if (remember) { state.kind = kind; memory({ step: 2, kind }); }
+  if (remember) { state.kind = kind; memory({ step: 2, kind, nova: update }); }
   for (const k of ['nevim', 'akcni', 'zada']) $(`co-${k}`).hidden = k !== kind;
   $('pic-akcni').hidden = kind !== 'akcni';
   $('pic-zada').hidden = kind !== 'zada';
@@ -70,11 +70,13 @@ $('paste').addEventListener('paste', (e) => {
 // ---------- start ----------
 if (friend) $('qr').src = `/qr.svg?p=${friend}&k=navod`;
 if (update) {
-  document.querySelector('#krok-1 h1').textContent = 'Vyměň zkratku za novou';
+  document.querySelector('#krok-1 h1').textContent = 'Vyměň si zkratku';
+  for (const el of document.querySelectorAll('[data-nova]')) el.textContent = el.dataset.nova; // stará je na tlačítku už vybraná
   $('update').hidden = false;
+  $('old').hidden = false;
 }
 if (iphone) {
-  if (inApp) { $('inapp').hidden = false; $('file-how').hidden = true; $('get').textContent = 'Otevřít v Safari'; $('get').href = `x-safari-https://${location.host}/navod${friend ? `?p=${friend}` : ''}`; }
+  if (inApp) { $('inapp').hidden = false; $('file-how').hidden = true; $('get').textContent = 'Otevřít v Safari'; $('get').href = `x-safari-https://${location.host}/navod${update ? '?nova=1' : friend ? `?p=${friend}` : ''}`; }
   go([1, 2, 3].includes(state.step) ? state.step : 1, false);
 } else {
   $('krok-1').hidden = true;

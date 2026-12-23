@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Přidat codepsat do iPhonu</title>
+<title>Přidat blynkr do iPhonu</title>
 <meta name="description" content="Tři krátké kroky: přidej zkratku, dej ji na tlačítko a vyzkoušej.">
-<meta property="og:title" content="Přidat codepsat do iPhonu">
+<meta property="og:title" content="Přidat blynkr do iPhonu">
 <meta property="og:type" content="website">
 <meta property="og:url" content="%APP_URL%/navod">
 <meta property="og:image" content="%APP_URL%/icons/nahled.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#1552BD">
+<meta name="theme-color" content="#00C2F5">
 <meta name="color-scheme" content="light">
 <meta name="format-detection" content="telephone=no">
-<link rel="icon" href="icons/favicon.png" type="image/png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/blynkr.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/blynkr-180.png">
 <link rel="stylesheet" href="site.css">
 <link rel="modulepreload" href="chromik.js">
 <script src="navod.js" type="module"></script>
@@ -24,7 +24,7 @@
 
   <!-- počítač a Android: průvodce je pro iPhone -->
   <section class="leaf" id="jinde" hidden>
-    <header class="brand"><a class="brand-link" href="/"><img src="img/klid.webp" width="320" height="320" alt=""><span class="word">codepsat</span></a></header>
+    <header class="brand"><a class="brand-link" href="/"><img src="img/logo.webp" width="320" height="320" alt=""><span class="word">blynkr</span></a></header>
     <div class="pic"><img class="bg" src="img/nebe-d.webp" width="2560" height="1440" alt=""><div class="scan-me"><img class="qr" id="qr" src="/qr.svg" width="260" height="260" alt="QR kód s&nbsp;odkazem na průvodce"><img class="droid" id="droid" src="img/klid.webp" width="320" height="320" alt="" hidden></div></div>
     <div class="body">
       <h1 id="jinde-h">Naskenuj to iPhonem</h1>
@@ -35,23 +35,23 @@
 
   <!-- 1. přidat zkratku -->
   <section class="leaf" id="krok-1">
-    <header class="brand"><a class="brand-link" href="/"><img src="img/klid.webp" width="320" height="320" alt=""><span class="word">codepsat</span></a><span class="top-link">1 ze 3</span></header>
-    <div class="pic" aria-hidden="true"><img class="bg" src="img/nebe-m.webp" width="1170" height="1950" alt=""><div class="tile"><img src="img/klid.webp" width="320" height="320" alt=""><span><b>codepsat</b><small>Zkratka</small></span></div></div>
+    <header class="brand"><a class="brand-link" href="/"><img src="img/logo.webp" width="320" height="320" alt=""><span class="word">blynkr</span></a><span class="top-link">1 ze 3</span></header>
+    <div class="pic" aria-hidden="true"><img class="bg" src="img/nebe-m.webp" width="1170" height="1950" alt=""><div class="tile"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr</b><small>Zkratka</small></span></div></div>
     <div class="body">
       <h1 tabindex="-1">Přidej si zkratku</h1>
       <div class="inapp" id="inapp" hidden>
         <p><strong>Tady to nepůjde, je to potřeba otevřít v&nbsp;Safari.</strong> Klepni vpravo nahoře na <b>⋯</b> a&nbsp;vyber <b>Otevřít v&nbsp;externím prohlížeči</b>.</p>
       </div>
-      <p class="lead" id="update" hidden>Když se iPhone zeptá, dej Nahradit. Odpovědi, předplatné i&nbsp;nastavení ti zůstanou.</p>
+      <p class="lead" id="update" hidden>Nová se jmenuje blynkr. Odpovědi, předplatné i&nbsp;nastavení ti zůstanou.</p>
       <p class="lead" id="icloud-p" hidden>Otevře se appka Zkratky. Dole klepni na Přidat zkratku.</p>
       <ol class="how" id="file-how">
         <li>Klepni na Stáhnout zkratku a&nbsp;potvrď to.</li>
-        <li>Klepni na ikonu stahování <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="M12 7.2v9.2M8.2 12.8l3.8 3.8 3.8-3.8"/></svg> u&nbsp;adresy a&nbsp;na codepsat.</li>
+        <li>Klepni na ikonu stahování <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="M12 7.2v9.2M8.2 12.8l3.8 3.8 3.8-3.8"/></svg> u&nbsp;adresy a&nbsp;na blynkr.</li>
         <li>Otevřou se Zkratky. Dej Přidat zkratku.</li>
       </ol>
       <a class="cta" id="get" href="/zkratka">Stáhnout zkratku</a>
       <!-- Zkratka od verze 3 ukládá chaty i snímky. Musí to být napsané tady u tlačítka (viz LEARN_SINCE v server.mjs). -->
-      <p class="cta-note" data-billing hidden>Aby psal jako ty, ukládá si codepsat celé chaty i&nbsp;se jmény a&nbsp;snímkem obrazovky a&nbsp;my je čteme, ať ho zlepšíme. Vypneš to v&nbsp;nastavení.</p>
+      <p class="cta-note" data-billing hidden>Aby psal jako ty, ukládá si blynkr celé chaty i&nbsp;se jmény a&nbsp;snímkem obrazovky a&nbsp;my je čteme, ať ho zlepšíme. Vypneš to v&nbsp;nastavení.</p>
       <button class="btn" type="button" data-go="2">Mám ji přidanou</button>
     </div>
   </section>
@@ -74,7 +74,7 @@
       <ol class="how">
         <li>Otevři Nastavení → Akční tlačítko.</li>
         <li>Přejeď prstem až na Zkratka.</li>
-        <li>Klepni na výběr a&nbsp;zvol codepsat.</li>
+        <li data-nova="Klepni na codepsat a&nbsp;zvol místo něj blynkr.">Klepni na Vybrat zkratku a&nbsp;zvol blynkr.</li>
       </ol>
       <button class="cta" type="button" data-go="3">Hotovo, vyzkoušet</button>
       <button class="link" type="button" data-kind="zada">Nemám akční tlačítko</button>
@@ -84,7 +84,7 @@
       <ol class="how">
         <li>Otevři Nastavení → Zpřístupnění → Dotyk.</li>
         <li>Úplně dole klepni na Klepnutí na zadní stranu → Poklepání.</li>
-        <li>Vyber codepsat. Pak stačí dvakrát ťuknout na záda.</li>
+        <li data-nova="Místo codepsat vyber blynkr. Pak stačí dvakrát ťuknout na záda.">Vyber blynkr. Pak stačí dvakrát ťuknout na záda.</li>
       </ol>
       <button class="cta" type="button" data-go="3">Hotovo, vyzkoušet</button>
       <button class="link" type="button" data-kind="akcni">Mám akční tlačítko</button>
@@ -109,7 +109,7 @@
       <details>
         <summary>Nic se nestalo?</summary>
         <p><b>iPhone se ptá na povolení:</b> dej Povolit vždy, jinak se bude ptát pokaždé.</p>
-        <p><b>Otevřelo se něco jiného:</b> vrať se o&nbsp;krok a&nbsp;zkontroluj, že je vybraný codepsat.</p>
+        <p><b>Otevřelo se něco jiného:</b> vrať se o&nbsp;krok a&nbsp;zkontroluj, že je vybraný blynkr.</p>
         <p><b>Přišla chyba:</b> počkej chvilku a&nbsp;zkus to znovu.</p>
       </details>
     </div>
@@ -117,11 +117,12 @@
 
   <!-- hotovo -->
   <section class="leaf done" id="hotovo" hidden>
-    <header class="brand"><a class="brand-link" href="/"><img src="img/klid.webp" width="320" height="320" alt=""><span class="word">codepsat</span></a></header>
+    <header class="brand"><a class="brand-link" href="/"><img src="img/logo.webp" width="320" height="320" alt=""><span class="word">blynkr</span></a></header>
     <div class="pic" aria-hidden="true"><img class="bg" src="img/nebe-m.webp" width="1170" height="1950" alt=""><span class="chromik" id="face"><img src="img/klid.webp" width="320" height="320" alt=""></span></div>
     <div class="body">
       <h1 tabindex="-1">Máš to</h1>
       <p class="lead">Otevři opravdový chat a&nbsp;podrž tlačítko. Funguje to v&nbsp;každé appce, kde vidíš konverzaci.</p>
+      <p class="cta-note" id="old" hidden>Starou zkratku codepsat už můžeš v&nbsp;appce Zkratky smazat.</p>
       <p class="cta-note">Tón odpovědí změníš v&nbsp;nastavení. Otevřeš ho tak, že tlačítko podržíš mimo chat.</p>
       <a class="btn" href="/">Zpět na úvod</a>
     </div>

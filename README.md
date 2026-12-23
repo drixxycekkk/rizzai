@@ -1,6 +1,8 @@
-# codepsat
+# blynkr
 
-Podržíš akční tlačítko na iPhonu a zkratka **codepsat** vyfotí obrazovku. Server z chatu vyčte, jak píšeš a jaký má konverzace tón, a vrátí **jednu** odpověď napsanou tvým stylem. Zkratka ji zkopíruje do schránky, takže ji stačí vložit. Bez registrace a bez nastavování.
+Dřív codepsat. Staré jméno zůstalo jen uvnitř: proměnné `CODEPSAT_*`, tabulky `codepsat_*`, hlavičky `X-Codepsat-*` a starší zkratka.
+
+Podržíš akční tlačítko na iPhonu a zkratka **blynkr** vyfotí obrazovku. Server z chatu vyčte, jak píšeš a jaký má konverzace tón, a vrátí **jednu** odpověď napsanou tvým stylem. Zkratka ji zkopíruje do schránky, takže ji stačí vložit. Bez registrace a bez nastavování.
 
 Každá zkratka má 5 odpovědí zdarma. Pak ji tlačítko pošle na web, kde si jde koupit předplatné (Stripe). Kdo nemá iPhone, nahraje screenshot na webu.
 
@@ -135,7 +137,7 @@ Další adresy:
 - `POST /api/try` s `{"text": "…", "tone": "auto"}`: vyzkoušení na úvodu. Odepíše za člověka na další zprávu ukázkového chatu. `"ready": true` znamená připravenou ukázku místo AI (AI nejde, nebo je vyčerpaný strop) a stránka to napíše. Nic se neukládá.
 - `POST /api/link` s hlavičkou `X-Codepsat-Id`: vrátí `{"t": "lístek"}` do nastavení pro lidi z `/napsat`
 - `GET /qr.svg`: QR kód s odkazem na průvodce (`lib/qr.mjs`, bez cizí služby)
-- `GET /zkratka`: přesměruje na odkaz iCloudu, nebo na soubor `/codepsat.shortcut`. Odkazy `/nastaveni` a `/predplatne` ukážou stejnou stránku jako `/ucet`.
+- `GET /zkratka`: přesměruje na odkaz iCloudu, nebo na soubor `/blynkr.shortcut`. Odkazy `/nastaveni` a `/predplatne` ukážou stejnou stránku jako `/ucet`.
 
 ## Nastavení
 
@@ -165,7 +167,8 @@ Další adresy:
 | `CODEPSAT_BUSY_IP` | `8` | kolik odpovědí najednou smí běžet z jedné IP adresy |
 | `CODEPSAT_TRY_PER_IP` | `60` | vyzkoušení na úvodu: kolik odpovědí od AI denně z jedné IP adresy, pak připravená ukázka |
 | `CODEPSAT_TRY_DAILY` | `1500` | vyzkoušení na úvodu: kolik odpovědí od AI denně celkem |
-| `SHORTCUT_ICLOUD_URL` | – | odkaz iCloudu na zkratku; dokud chybí, tlačítko na webu stáhne soubor `public/codepsat.shortcut` |
+| `SHORTCUT_ICLOUD_URL` | – | odkaz iCloudu na zkratku; dokud chybí, tlačítko na webu stáhne soubor `public/blynkr.shortcut` |
+| `CODEPSAT_SHORTCUT_LATEST` | `4` | nejnovější verze zkratky. Starší jednou denně připomenou výměnu. `3` vrátí na web starší `codepsat.shortcut`. |
 | `TRUST_PROXY` | na Railway samo | `1` za jinou proxy, aby server viděl skutečnou IP adresu |
 | `CODEPSAT_DATA_DIR` | `data` | složka pro `phones.json` a `chats.json`, když není Supabase |
 | `PORT` | `4174` | port serveru |
@@ -204,7 +207,7 @@ lib/try.mjs         vyzkoušení na úvodu: připravená odpověď, když AI zro
 lib/assets.mjs      soubory webu: komprese, otisky v adresách (dlouhá cache), bezpečnostní hlavičky
 lib/qr.mjs          QR kód pro průvodce na počítači
 supabase/schema.sql tabulky codepsat_phones a codepsat_chats, funkce codepsat_take / codepsat_refund, přehled codepsat_prehled
-tools/zkratka.py    vyrobí a podepíše zkratku codepsat.shortcut
+tools/zkratka.py    vyrobí a podepíše zkratku blynkr.shortcut
 tools/nahled.html   předloha obrázku, který se ukáže u poslaného odkazu (public/icons/nahled.jpg; úvodní stránka má vlastní nahled2.jpg)
 public/             web: úvod (index.html, uvod.js a záběr nahoře tech2.js s 3D studiem tech2-studio.js), průvodce (navod), screenshot (napsat), nastavení (ucet), 404.html, site.css, codepsat.shortcut
 public/chromik.js   živý Chromík: koule počítaná na grafické kartě (WebGL 2), odráží img/okoli.webp; bez WebGL zůstane obrázek

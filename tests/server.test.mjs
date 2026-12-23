@@ -301,10 +301,12 @@ ok('web: /nastaveni', res.status === 200 && (await res.text()).includes('ucet.js
 res = await fetch(`http://127.0.0.1:${A}/icons/nahled.jpg`);
 ok('web: obrázek k odkazu', res.status === 200 && res.headers.get('content-type') === 'image/jpeg');
 res = await fetch(`http://127.0.0.1:${A}/zkratka`, { redirect: 'manual' });
-ok('/zkratka bez odkazu z iCloudu → soubor', res.status === 302 && res.headers.get('location') === '/codepsat.shortcut');
-res = await fetch(`http://127.0.0.1:${A}/codepsat.shortcut`);
-const file = Buffer.from(await res.arrayBuffer());
-ok('soubor se zkratkou: stažení, podepsaný (AEA1)', res.status === 200 && /attachment; filename="codepsat.shortcut"/.test(res.headers.get('content-disposition') || '') && file.subarray(0, 4).toString() === 'AEA1', res.headers.get('content-disposition'));
+ok('/zkratka bez odkazu z iCloudu → soubor s novou zkratkou', res.status === 302 && res.headers.get('location') === '/blynkr.shortcut', res.headers.get('location'));
+for (const name of ['blynkr', 'codepsat']) {
+  res = await fetch(`http://127.0.0.1:${A}/${name}.shortcut`);
+  const file = Buffer.from(await res.arrayBuffer());
+  ok(`soubor ${name}.shortcut: stažení, podepsaný (AEA1)`, res.status === 200 && (res.headers.get('content-disposition') || '').includes(`attachment; filename="${name}.shortcut"`) && file.subarray(0, 4).toString() === 'AEA1', res.headers.get('content-disposition'));
+}
 res = await fetch(`http://127.0.0.1:${A}/stary/odkaz`);
 ok('starý odkaz → stránka 404 s cestou na úvod', res.status === 404 && (await res.text()).includes('Tady nic není'));
 res = await fetch(`http://127.0.0.1:${A}/js/main.js`);
@@ -503,7 +505,7 @@ console.log('\n— P: vypnutí a obří obrázek —');
 console.log('\n— E: učení z chatů, Supabase —');
 const E = 4200;
 const srvE = await start('E', E, { ...stripeEnv, CODEPSAT_FREE: '50', CODEPSAT_PER_IP: '0', SUPABASE_URL: `http://127.0.0.1:${SUPA}`, SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test' });
-const e3 = replyFrom(E, { 'x-codepsat-verze': '3' });
+const e3 = replyFrom(E, { 'x-codepsat-verze': '4' });
 const eOld = replyFrom(E);
 const chatsOf = async (id) => (await db.query('select * from public.codepsat_chats where phone = $1 order by id', [sha(id)])).rows;
 const phoneOf = (id) => sqlRow('select * from public.codepsat_phones where id = $1', [sha(id)]);
@@ -686,7 +688,7 @@ for (const v of [2, 1]) {
   const oldDb = await database(path.join(path.dirname(fileURLToPath(import.meta.url)), `fixtures/schema-${v}.sql`));
   const { server: oldSupa } = supabase(oldDb, 4203 + v);
   const srvF = await start(`F${v}`, port, { ...stripeEnv, SUPABASE_URL: `http://127.0.0.1:${4203 + v}`, SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test' });
-  const f = replyFrom(port, { 'x-codepsat-verze': '3' });
+  const f = replyFrom(port, { 'x-codepsat-verze': '4' });
   const seenBefore = claudeSeen.filter((x) => x.task !== 'reply').length;
   r = await f(null, 'ok', { messages: [me('ahoj')] });
   ok('nová zkratka nad starou databází: odpověď normálně přijde', !!r.reply && r.title === 'Zkopírováno · zbývá 1 zdarma' && !!r.id, r);
@@ -704,7 +706,7 @@ for (const v of [2, 1]) {
 console.log('\n— G: učení v souborech —');
 const G = 4206, dataG = clean(`${SCRATCH}/data-g`);
 const srvG = await start('G', G, { ...stripeEnv, CODEPSAT_FREE: '50', CODEPSAT_DATA_DIR: dataG });
-const g = replyFrom(G, { 'x-codepsat-verze': '3' });
+const g = replyFrom(G, { 'x-codepsat-verze': '4' });
 r = await g(null, 'ok', { messages: many.map(me), names: [] });
 const idG = r.id;
 await logged('G', /styl obnovený/g, 1);
@@ -922,7 +924,7 @@ console.log('\n— T: web —');
   x = await postJSON(T, '/api/try', { text: 'Jde to, mám se fajn.', scene: 'rande' });
   ok('…nad stropem přijde připravená ukázka ve stejném stylu a AI se nevolá', x.body.ready === true && /^\p{Lu}.*\.$/u.test(x.body.reply) && claudeSeen.length === nT, x);
   // /napsat
-  const web = replyFrom(T, { 'x-codepsat-verze': '3', 'x-codepsat-siroky': '1' });
+  const web = replyFrom(T, { 'x-codepsat-verze': '4', 'x-codepsat-siroky': '1' });
   r = await web(null);
   const idT = r.id;
   ok('/napsat: první odpověď vrátí číslo a kolik zbývá', r.reply && idT && r.left === 2, r);
@@ -1093,7 +1095,7 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
       ok(L('data: znaky v hledání nic nerozbijí'), inj.found === 0 && inj.total === d1.total, inj);
       ok(L('data: otisk zkratky ven nejde'), !JSON.stringify(d1).includes(pk(nid).slice(0, 10)));
       const csv = await raw('data.csv?q=zprava'); const js = await raw('data.jsonl?q=zprava%20c');
-      ok(L('data: tabulka pro Excel'), csv.status === 200 && csv.text.startsWith('\uFEFF"datum";"clovek"') && /attachment; filename="codepsat-data-/.test(csv.disp) && csv.text.includes('""kde""') && csv.text.includes(`"'=poslal 0"`) && (csv.text.match(/navrh \d/g) || []).length === 35 && !csv.text.includes(pk(nid).slice(0, 10)), csv.text.slice(0, 300));
+      ok(L('data: tabulka pro Excel'), csv.status === 200 && csv.text.startsWith('\uFEFF"datum";"clovek"') && /attachment; filename="blynkr-data-/.test(csv.disp) && csv.text.includes('""kde""') && csv.text.includes(`"'=poslal 0"`) && (csv.text.match(/navrh \d/g) || []).length === 35 && !csv.text.includes(pk(nid).slice(0, 10)), csv.text.slice(0, 300));
       const lines = js.text.trim().split('\n').map((x) => JSON.parse(x));
       ok(L('data: soubor pro AI'), lines.length === 35 && lines[0].zpravy[0].od === 'protejsek' && new Set(lines.map((x) => x.clovek)).size === 1 && !js.text.includes(pk(nid).slice(0, 10)), lines[0]);
       const gone = d1.rows[3].id;
@@ -1251,9 +1253,9 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
 
 // ---------- finální zkratka (verze 4): stažení a stěhování na novou adresu ----------
 {
-  const srvV = await start('V', 4224, { CODEPSAT_SERVER_URL: 'https://blynkr.example/', CODEPSAT_SERVER_CHECK: '0', CODEPSAT_SHORTCUT_LATEST: '4', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-v`) });
+  const srvV = await start('V', 4224, { CODEPSAT_SERVER_URL: 'https://blynkr.example/', CODEPSAT_SERVER_CHECK: '0', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-v`) });
   let r = await fetch('http://127.0.0.1:4224/zkratka', { redirect: 'manual' });
-  ok('zkratka 4: web nabídne blynkr.shortcut, až je nejnovější verze 4', r.status === 302 && r.headers.get('location') === '/blynkr.shortcut', r.headers.get('location'));
+  ok('zkratka 4: web nabízí blynkr.shortcut sám, bez nastavování', r.status === 302 && r.headers.get('location') === '/blynkr.shortcut', r.headers.get('location'));
   r = await fetch('http://127.0.0.1:4224/blynkr.shortcut');
   const f4 = Buffer.from(await r.arrayBuffer());
   ok('…soubor se jmenuje blynkr.shortcut (= název zkratky) a je podepsaný', r.status === 200 && /filename="blynkr.shortcut"/.test(r.headers.get('content-disposition') || '') && f4.subarray(0, 4).toString() === 'AEA1', r.headers.get('content-disposition'));
@@ -1274,7 +1276,7 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   srvV.kill();
 
   // výměna starší zkratky codepsat za blynkr: nová pošle i staré číslo, takže počet odpovědí i předplatné zůstanou
-  const srvY = await start('Y', 4231, { ...stripeEnv, CODEPSAT_FREE: '3', CODEPSAT_SHORTCUT_LATEST: '4', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-y`) });
+  const srvY = await start('Y', 4231, { ...stripeEnv, CODEPSAT_FREE: '3', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-y`) });
   const was = await replyFrom(4231, { 'x-codepsat-verze': '3' })(null);
   const swap = await replyFrom(4231, { 'x-codepsat-verze': '4', 'x-codepsat-stare-id': was.id })(null);
   ok('výměna zkratky: staré číslo platí dál, odpovědi se počítají od něj a zkratka si ho uloží', swap.reply && swap.id === was.id && swap.left === was.left - 1, [was, swap]);
@@ -1290,7 +1292,22 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   ok('…když má zkratka vlastní číslo, staré se nepoužije', both.reply && !both.id && both.left === own.left - 1, [own, both]);
   const junk = await replyFrom(4231, { 'x-codepsat-verze': '4', 'x-codepsat-stare-id': 'nesmysl' })(null);
   ok('…neplatné staré číslo se nepřevezme, zkratka dostane nové', junk.reply && junk.id && junk.id !== 'nesmysl' && junk.left === 2, junk);
+  // chat kamaráda: nadpis „Ať kamarád odepíše“ má přednost, stará zkratka dostane připomínku až u další odpovědi
+  const y3 = replyFrom(4231, { 'x-codepsat-verze': '3' });
+  const pal = await y3(null, 'ok', { messages: [them('co mam odepsat?')], reply: 'pro kamose', cizi: 'ano' });
+  const next3 = await y3(pal.id, 'ok', { messages: [them('jdes ven?')], reply: 'jo jasne' }); const later3 = await y3(pal.id, 'ok', { messages: [them('a v kolik?')], reply: 'v osm' });
+  ok('stará zkratka: připomínka nepřebije „Ať kamarád odepíše“, přijde s další odpovědí a pak až zítra', /^Ať kamarád odepíše/.test(pal.title) && /nová verze v nastavení/.test(next3.title) && !/nová verze/.test(later3.title), [pal.title, next3.title, later3.title]);
+  const plan3 = await y3(was.id, 'unreadable'); // má předplatné, takže neskončí u placení
+  ok('…a z plochy otevře nastavení s výměnou', /[?&]nova=1/.test(plan3.url), plan3.url);
+  ok('nová zkratka výměnu nenabízí', !/nova=1/.test((await replyFrom(4231, { 'x-codepsat-verze': '4' })(was.id, 'unreadable')).url));
   srvY.kill();
+
+  // pojistka: CODEPSAT_SHORTCUT_LATEST=3 na Railway vrátí na web starší zkratku a nikomu nic nepřipomíná
+  const srvB3 = await start('B3', 4232, { CODEPSAT_SHORTCUT_LATEST: '3', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-b3`) });
+  r = await fetch('http://127.0.0.1:4232/zkratka', { redirect: 'manual' });
+  const back3 = await replyFrom(4232, { 'x-codepsat-verze': '3' })(null);
+  ok('pojistka: s CODEPSAT_SHORTCUT_LATEST=3 web zase nabízí codepsat.shortcut', r.headers.get('location') === '/codepsat.shortcut' && back3.reply && !/nová verze/.test(back3.title), [r.headers.get('location'), back3]);
+  srvB3.kill();
 
   // adresa, kde server neodpovídá (překlep, doména ještě nefunguje): zkratky se nestěhují, jinak by se odřízly
   const srvX = await start('X', 4229, { CODEPSAT_SERVER_URL: 'https://blynkr.invalid', CODEPSAT_SHORTCUT_LATEST: '4', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-x`) });

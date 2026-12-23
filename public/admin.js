@@ -88,7 +88,7 @@ function talk(r) {
   if (!r.messages.length) lines.append(el('p', 'nothing', 'Zprávy na obrazovce nebyly.'));
   const dl = el('dl', 'result');
   const row = (t, d, cls = '') => { const x = el('div'); x.append(el('dt', '', t), el('dd', cls, d)); dl.append(x); };
-  row('codepsat navrhl', r.reply || '–', 'ours');
+  row('blynkr navrhl', r.reply || '–', 'ours');
   if (r.outcome === 'sent') row('Uživatel poslal', 'Přesně tohle');
   else if (r.outcome === 'again') row('Uživatel chtěl jiný návrh', r.sent ? `Nakonec poslal: ${r.sent}` : 'Podržel tlačítko znovu a návrh neposlal');
   else if (r.sent) row(r.outcome === 'edited' ? 'Uživatel si to upravil' : 'Uživatel napsal něco jiného', r.sent);
