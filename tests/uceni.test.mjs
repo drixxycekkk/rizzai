@@ -1,6 +1,7 @@
 // Učení z chatů: co se z podržení pozná, co se zapamatuje a jak se to dostane k AI. AI i úložiště jsou tu napodobeniny v paměti.
 process.env.CODEPSAT_LEARN_RETRY = '30';
-const { createLearning, outcomeOf, resolve, replay, grow, casesOf, maskMore, similarity, toText, fromText, headOf, newSince } = await import('../lib/learning.mjs');
+const { createLearning, outcomeOf, resolve, replay, grow, casesOf, maskMore, similarity, toText, fromText, headOf, newSince, isGuide } = await import('../lib/learning.mjs');
+import fs from 'node:fs';
 const { ownMessages, habits, examples, usualMax } = await import('../lib/habits.mjs');
 const { replyRequest, styleRequest, textTurns, mineTurns, STYLE } = await import('../lib/prompt.mjs');
 const { fit, langOf } = await import('../lib/fit.mjs');
@@ -293,15 +294,28 @@ function world({ row = {}, read, style, shots = new Map() } = {}) {
 }
 {
   const w = world({ read: async () => { await sleep(40); return { messages: [me('rozdelana zprava'), them('hm')] }; } });
-  w.L.observe({ phone: 'p', id: 1, reply: 'a' });
+  const kept = [];
+  w.L.observe({ phone: 'p', id: 1, reply: 'a', onRead: (m) => kept.push(m) });
   await sleep(10);
-  w.L.observe({ phone: 'p', id: 1, reply: 'b' });
+  w.L.observe({ phone: 'p', id: 1, reply: 'b', onRead: (m) => kept.push(m) });
   await w.L.forget('p');
   await w.L.drain(); await sleep(20);
   ok('vypnutí uprostřed: nezůstane přepis ani další návrh', w.chats.length === 0 && w.phone.style === null, [w.chats, w.phone]);
+  ok('…a server si chat nenechá ani v paměti', kept.length === 0, kept);
   w.phone.learn = true;
   await w.hold({ id: 1, reply: 'c' });
   ok('…a po zapnutí se čte znovu, z paměti nic nezbylo', w.seen.read >= 2 && w.chats.length === 1, w.seen.read);
+}
+
+// ---------- ukázkový chat z návodu ----------
+{
+  const guide = [them('jak se dneska máš?'), me('dneska uz toho mam fakt dost xd'), them('to znám 😅 a co víkend, máš něco v plánu?')];
+  ok('ukázkový chat z návodu se pozná', isGuide(guide) && isGuide(guide.slice(1)) && isGuide([...guide, me('zatim nic, a ty?')]));
+  ok('…i když přepis vynechá smajlík, háčky nebo začátek', isGuide([them('jak se dneska mas'), me('dneska uz toho mam fakt dost xd'), them('to znam a co vikend, mas neco v planu')]) && isGuide([me('dneska uz toho mam fakt dost xd'), them('to znám 😅 a co víkend')]));
+  ok('…skutečný chat s jednou stejnou větou ne', !isGuide([them('jak se dneska máš?'), me('ale jo, jde to'), them('tak to rada slysim')]) && !isGuide([them('jak se dneska máš?'), them('jak se dneska máš?')].slice(1)) && !isGuide([]) && !isGuide(null));
+  const page = fs.readFileSync(new URL('../public/navod.html', import.meta.url), 'utf8').match(/id="talk">([\s\S]*?)<\/div>/)[1];
+  const texts = [...page.matchAll(/<p class="msg (them|me)">([^<]+)<\/p>/g)].map(([, from, text]) => ({ from, text: text.replace(/&nbsp;/g, ' ') }));
+  ok('…a v návodu je pořád ten samý', texts.length === 3 && isGuide(texts.slice(0, 2)) && isGuide(texts.slice(1)), texts);
 }
 
 console.log(bad ? `\nneshod ${bad}` : '\nučení v pořádku');

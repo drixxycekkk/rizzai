@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
-const files = ['fit.test.mjs', 'spice.test.mjs', 'screen.test.mjs', 'net.test.mjs', 'ukazky.test.mjs', 'zkratka.test.mjs', 'uceni.test.mjs', 'model.test.mjs', 'server.test.mjs'];
+const files = ['fit.test.mjs', 'spice.test.mjs', 'screen.test.mjs', 'net.test.mjs', 'ukazky.test.mjs', 'zkratka.test.mjs', 'uceni.test.mjs', 'model.test.mjs', 'penize.test.mjs', 'snimky.test.mjs', 'server.test.mjs'];
 let failed = 0;
 for (const f of files) {
   const r = spawnSync('node', [path.join(dir, f)], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });

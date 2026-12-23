@@ -40,6 +40,7 @@ const shaped = (schema, data, cut) => Object.fromEntries(Object.keys(schema.prop
 const server = http.createServer(async (req, res) => {
   let raw = ''; for await (const c of req) raw += c;
   const body = JSON.parse(raw);
+  if (req.url.startsWith('/rozbite')) { res.writeHead(400, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'takhle zahřívat nejde' } })); }
   const newer = body.model === NEW;
   const task = taskOf(body.output_config.format.schema.properties);
   const entry = { task, model: body.model, body, beta: req.headers['anthropic-beta'] || '', closed: false };
@@ -85,8 +86,9 @@ async function brain(env) {
   for (const k of ['MODEL', 'SMART', 'EFFORT', 'THINK', 'READER', 'WAIT', 'DVE_KOLA']) delete process.env[`CODEPSAT_${k}`];
   Object.assign(process.env, { CODEPSAT_WARM: '0', CODEPSAT_SLOW: '600', ...env });
   const notes = []; const paid = [];
-  const ai = await createAI({ onSpare: (t) => notes.push(t), onUsage: (u, model) => paid.push([model, u?.output_tokens]) });
-  return { ai, notes, paid };
+  const logs = [];
+  const ai = await createAI({ onSpare: (t) => notes.push(t), onUsage: (u, model) => paid.push([model, u?.output_tokens]), log: (t) => logs.push(t) });
+  return { ai, notes, paid, logs };
 }
 const L = (...t) => t.map((x) => (x.startsWith('>') ? { side: 'vpravo', from: 'me', text: x.slice(1) } : { side: 'vlevo', from: 'them', text: x }));
 const CHAT = L('cau', '>no nazdar', 'co vecer', 'jdem nekam?');
@@ -191,6 +193,13 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   ok('nepřibylo nic, ale v poli je vlastní text: dokončí se', !r.out.same && r.out.reply === 'jo, klidne, kam?' && tasks(r) === 'reply', [r.out, tasks(r)]);
   r = await hold(ai, { rozepsano: 'jo, kam?' }, before());
   ok('…náš vložený návrh vlastní text není: chce jiný nápad', r.out.same && r.out.reply === 'tak v kolik' && tasks(r) === 'reply,text' && !JSON.stringify(r.asked[1].body.messages).includes('Uživatel už začal psát'), [r.out, tasks(r)]);
+  // vložený návrh a k tomu zprávy, ze kterých nejde poznat, jestli je to pořád tentýž chat (dvě krátké, které nesedí na minulé)
+  r = await hold(ai, { last: L('ok', '>jj'), rozepsano: 'jo, kam?' }, before());
+  ok('…když nejde poznat, jestli něco přibylo, AI aspoň ví, co už navrhla, a nenapíše to znovu', r.out.reply === 'tak v kolik' && /^reply,(text|mine)$/.test(tasks(r)) && knows(r.asked[1]) && JSON.stringify(r.asked[1].body.messages).includes('jo, kam?'), [r.out, tasks(r)]);
+  r = await hold(ai, { last: L('no nic', 'jj'), rozepsano: 'jo, kam?' }, before());
+  ok('…stejně, když naposled psal ten druhý', r.out.reply === 'tak v kolik' && tasks(r) === 'reply,text' && knows(r.asked[1]), [r.out, tasks(r)]);
+  r = await hold(ai, { last: L('co vecer', 'jdem nekam?', 'halo?'), rozepsano: 'jo, kam?' }, before());
+  ok('…když určitě něco přibylo, může být ten samý návrh pořád správně', r.out.reply === 'tak v kolik' && tasks(r) === 'reply,text' && !knows(r.asked[1]), [r.out, tasks(r)]);
   r = await hold(ai, { reply: 'neco jineho' }, before({ same: true, info: null }));
   ok('e-mail a profil (bez rozboru): znovu ze snímku a ví, co už navrhl', r.out.same && r.out.reply === 'neco jineho' && tasks(r) === 'reply' && knows(r.asked[0]), [r.out, tasks(r)]);
   r = await hold(ai, { last: L('>posli mi to', 'jo hned') }, before());
@@ -338,6 +347,16 @@ for (let i = 0; i < 80 && !warm.length; i += 1) await sleep(50);
   const { asked: [{ body: real }] } = await hold(hot.ai, {});
   const same = (k) => JSON.stringify(w?.[k]) === JSON.stringify(real[k]);
   ok('zahřívání píše jeden token a má stejné zadání, úsilí i tvar jako odpověď (jinak by se paměť netrefila)', w?.max_tokens === 1 && w.model === NEW && same('system') && same('output_config') && same('thinking'), { w: { ...w, system: '' }, real: { ...real, system: '', messages: '' } });
+}
+
+{
+  ok('…a že ho API po jednom tokenu utne, není chyba, do logu nic nejde', hot.logs.length === 0, hot.logs);
+  // zahřívání nejde (tady neznámý model): v logu je to jednou, ne po každém pokusu
+  const n = seen.length;
+  const cold = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1', ANTHROPIC_BASE_URL: `http://127.0.0.1:${PORT}/rozbite` });
+  process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${PORT}`;
+  for (let i = 0; i < 100 && !cold.logs.length; i += 1) await sleep(50);
+  ok('když zahřívání nejde, je to v logu srozumitelně', cold.logs.length === 1 && /zahřívání paměti nejde: .+pomalejší/.test(cold.logs[0]) && !/sk-test/.test(cold.logs[0]), [cold.logs, seen.length - n]);
 }
 
 server.close();

@@ -11,6 +11,8 @@ Každý krok tu stojí čas, na který člověk čeká. Při úpravách platí:
     dvakrát ukládalo velké PNG (na Macu M4 stejnými funkcemi Apple 230 ms místo 44).
   - Před odesláním se čte jediný soubor. Čtení z iCloud Drivu je z drobných kroků nejpomalejší.
   - Vibrace až po oznámení. Zkratky čekají, až telefon dovibruje, a do té doby by oznámení nepřišlo.
+  - Oznámení až po schránce, vizitce a odkazu. Kdo má oznámení pro Zkratky vypnutá, tomu se zkratka na tomhle kroku zastaví.
+    Bez uložené vizitky by byl při každém podržení nový člověk a stránka s předplatným by se mu nikdy neotevřela.
 
 Spouští se na Macu (podepisuje ji příkaz `shortcuts`, který je jen v macOS):
 
@@ -148,10 +150,9 @@ def notify(title, body, picture):
 def build(url):
     shot, jpeg, small, http = (uid() for _ in range(4))
     f_card, t_card, card, f_old, t_old, first = (uid() for _ in range(6))
-    reply, title, bad, message, link, new_card = (uid() for _ in range(6))
-    g = {k: uid() for k in ('first', 'reply', 'title', 'bad', 'link', 'card')}
-    logo_ok, picture_ok = logo()
-    logo_bad, picture_bad = logo()
+    reply, title, message, link, new_card = (uid() for _ in range(5))
+    g = {k: uid() for k in ('first', 'reply', 'card', 'link', 'say', 'title', 'bad')}
+    logo_steps, picture = logo()
     dv = 'Dictionary Value'
     return {
         'WFWorkflowActions': [
@@ -187,40 +188,41 @@ def build(url):
                                           ('X-Codepsat-Verze', text(VERSION))]),
                    WFHTTPBodyType='File', WFRequestVariable=var(small, 'Resized Image')),
 
-            # nejdřív to hlavní, odpověď do schránky. Kdyby se cokoli dalšího nepovedlo, už tam je. Pak oznámení a nakonec vibrace.
+            # Nejdřív to hlavní, odpověď do schránky. Kdyby se cokoli dalšího nepovedlo, už tam je.
             value_of(reply, http, 'reply'),
             when_has_value(g['reply'], reply, dv),
             action('is.workflow.actions.setclipboard', UUID=uid(), WFInput=var(reply, dv)),
-            *logo_ok,
-            value_of(title, http, 'title'),
-            when_has_value(g['title'], title, dv),
-            notify(text('', (title, dv)), text('', (reply, dv)), picture_ok),
-            end_if(g['title']),
-            action('is.workflow.actions.vibrate', UUID=uid()),
-
-            # bez odpovědi: proč to nešlo, nebo „nepovedlo se“, když nepřišlo vůbec nic
-            otherwise(g['reply']),
-            *logo_bad,
-            value_of(bad, http, 'title'),
-            value_of(message, http, 'message'),
-            when_has_value(g['bad'], bad, dv),
-            notify(text('', (bad, dv)), text('', (message, dv)), picture_bad),
-            otherwise(g['bad']),
-            notify(text('Odpověď se nepovedla'), text('Server teď neodpovídá. Zkus to za chvíli.'), picture_bad),
-            end_if(g['bad']),
             end_if(g['reply']),
 
-            # odkaz od serveru (předplatné, nastavení, novinka) se otevře, až je odpověď ve schránce
+            # Nová vizitka (server ji posílá jen napoprvé a při stěhování) a odkaz (předplatné, nastavení, novinka).
+            # Obojí před oznámením: s vypnutými oznámeními by na ně už nedošlo.
+            value_of(new_card, http, 'id'),
+            when_has_value(g['card'], new_card, dv),
+            save_file(new_card, ID_FILE, dv),
+            end_if(g['card']),
             value_of(link, http, 'url'),
             when_has_value(g['link'], link, dv),
             action('is.workflow.actions.openurl', UUID=uid(), WFInput=var(link, dv)),
             end_if(g['link']),
 
-            # až na konci, ať nic nezdrží odpověď: nová vizitka
-            value_of(new_card, http, 'id'),
-            when_has_value(g['card'], new_card, dv),
-            save_file(new_card, ID_FILE, dv),
-            end_if(g['card']),
+            # oznámení a úplně nakonec vibrace
+            *logo_steps,
+            value_of(title, http, 'title'),
+            when_has_value(g['say'], reply, dv),
+            when_has_value(g['title'], title, dv),
+            notify(text('', (title, dv)), text('', (reply, dv)), picture),
+            end_if(g['title']),
+            action('is.workflow.actions.vibrate', UUID=uid()),
+
+            # bez odpovědi: proč to nešlo, nebo „nepovedlo se“, když nepřišlo vůbec nic
+            otherwise(g['say']),
+            value_of(message, http, 'message'),
+            when_has_value(g['bad'], title, dv),
+            notify(text('', (title, dv)), text('', (message, dv)), picture),
+            otherwise(g['bad']),
+            notify(text('Odpověď se nepovedla'), text('Server teď neodpovídá. Zkus to za chvíli.'), picture),
+            end_if(g['bad']),
+            end_if(g['say']),
         ],
         'WFWorkflowClientVersion': '2607.0.2',
         'WFWorkflowMinimumClientVersion': 900,

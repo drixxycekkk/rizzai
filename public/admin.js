@@ -233,7 +233,7 @@ function draw() {
   ];
   $('facts').replaceChildren(...facts.map(([t, v]) => { const d = el('div'); d.append(el('dt', '', t), el('dd', '', v)); return d; }));
   $('errors').hidden = !data.errors.length;
-  const WHY = { timeout: 'AI psala moc dlouho', databaze: 'databáze neodpověděla', stripe: 'nešla otevřít platba', auth: 'klíč k AI neplatí', rate_limit: 'moc požadavků na AI', refusal: 'AI chat odmítla', network: 'AI nejde dosáhnout', api: 'chyba na straně AI', bad_request: 'AI nevzala požadavek (nebo došel kredit)', truncated: 'odpověď se nevešla', bad_json: 'AI vrátila nesmysl', prazdna: 'AI nic nenapsala', internal: 'chyba serveru', stripe_podpis: 'webhook ze Stripu má špatný podpis (STRIPE_WEBHOOK_SECRET)' };
+  const WHY = { timeout: 'AI psala moc dlouho', databaze: 'databáze neodpověděla', stripe: 'nešla otevřít platba', auth: 'klíč k AI neplatí', rate_limit: 'moc požadavků na AI', refusal: 'AI chat odmítla', network: 'AI nejde dosáhnout', api: 'chyba na straně AI', bad_request: 'AI nevzala požadavek (nebo došel kredit)', truncated: 'odpověď se nevešla', bad_json: 'AI vrátila nesmysl', prazdna: 'AI nic nenapsala', internal: 'chyba serveru', dve_predplatna: 'někdo platí dvě předplatná, jedno ve Stripu zruš', stripe_zprava: 'ze Stripu nepřišla zpráva o předplatném (webhook)', sleva_za_pozvani: 'nešla zapsat sleva za pozvaného kamaráda', stripe_podpis: 'webhook ze Stripu má špatný podpis (STRIPE_WEBHOOK_SECRET)' };
   $('errs').replaceChildren(...data.errors.map((e) => { const li = el('li'); li.append(el('span', '', WHY[e.code] || e.code), el('span', '', new Date(e.at).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }))); return li; }));
 }
 

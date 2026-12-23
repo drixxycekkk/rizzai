@@ -522,7 +522,8 @@ h1:focus { outline: 0; }
 .leaf .pic .back-view { position: absolute; left: 50%; bottom: -44px; width: auto; height: min(90%, 560px); translate: -50% 0; filter: drop-shadow(0 30px 36px rgba(0, 60, 85, 0.4)); }
 /* zkušební chat: vypadá jako opravdový, ať ho tlačítko přečte */
 .room { flex: 1; display: flex; flex-direction: column; background: #000; color: #fff; }
-.room .brand { position: static; background: #111113; padding-top: env(safe-area-inset-top); }
+.room .brand { position: static; background: #111113; color: #fff; padding-top: env(safe-area-inset-top); }
+.room .top-link, .room .top-link:hover { background: #2C2C2F; color: #fff; }
 .room .who { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; }
 .room .talk { max-width: 500px; width: 100%; margin: 0 auto; padding: 20px 14px 14px; }
 .room .msg { padding: 10px 15px; border-radius: 21px; font-size: 17px; }

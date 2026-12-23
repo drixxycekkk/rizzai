@@ -153,7 +153,8 @@ Když přepis v `codepsat_chats` prohodí, kdo co napsal, pošli mi, z jaké app
 | učení je v nastavení vypnuté a chaty nepřibývají | v iPhonu je ještě stará zkratka. Vyměň ji za novou (krok 6), nebo učení v nastavení zapni ručně. |
 | v logu `učení chyba: …` | odpověď to neovlivní, jen se tenhle chat neuložil. Když se to opakuje, pošli mi ten řádek. |
 | zkratka spadne s chybou u „Načíst hodnotu ze slovníku“ | server vrátil webovou stránku místo odpovědi, nejspíš se zrovna nasazuje nebo spadl. Mrkni do logu na Railway. |
-| oznámení nepřijde vůbec | Nastavení → Oznámení → Zkratky → povolit |
+| oznámení nepřijde vůbec | Nastavení → Oznámení → Zkratky → povolit. Odpověď už bývá ve schránce, stačí dát Vložit. |
+| v přehledu na `/admin` je „někdo platí dvě předplatná“ | ve Stripu jedno zruš a peníze za něj vrať, které to jsou, je v logu |
 
 ## Než to pustíte lidem
 

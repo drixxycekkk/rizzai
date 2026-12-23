@@ -80,7 +80,10 @@ answer = { title: 'Zkopírováno', reply: 'jasně' };
 let o = await hold(new Map([['blynkr.txt', CARD]]));
 const at = (id) => o.done.indexOf(id);
 ok('pořadí: schránka, oznámení, a teprve pak vibrace (Zkratky na její konec čekají)', at('downloadurl') < at('setclipboard') && at('setclipboard') < at('notification') && at('notification') < at('vibrate'), o.done);
-ok('na běžné cestě proběhne do oznámení nejvýš 21 kroků (verze 4 jich měla 35)', at('notification') + 1 <= 21, [at('notification') + 1, o.done]);
+ok('na běžné cestě se nic neukládá ani neotvírá a do oznámení proběhne nejvýš 28 kroků (verze 4 jich měla 35)', at('notification') + 1 <= 28 && at('documentpicker.save') < 0 && at('openurl') < 0, [at('notification') + 1, o.done]);
+// Od odpovědi serveru po oznámení smí být jen drobné kroky. Na Macu M4 trvá každý pod půl milisekundy.
+const LIGHT = ['getvalueforkey', 'conditional', 'setclipboard', 'gettext', 'base64encode', 'setitemname'];
+ok('…a mezi odpovědí serveru a oznámením jsou jen drobné kroky, žádný soubor, síť ani vibrace', o.done.slice(at('downloadurl') + 1, at('notification')).every((x) => LIGHT.includes(x)), o.done.slice(at('downloadurl') + 1, at('notification')));
 answer = { reply: 'jasně' }; o = await hold(new Map([['blynkr.txt', CARD]]));
 ok('odpověď bez nadpisu: zkopíruje se potichu, jen zavibruje', o.clipboard === 'jasně' && !o.notes.length && o.vibrated === 1 && !o.error, o);
 
@@ -88,10 +91,20 @@ ok('odpověď bez nadpisu: zkopíruje se potichu, jen zavibruje', o.clipboard ==
 answer = { id: CARD, title: 'Zkopírováno', reply: 'jasně' };
 o = await hold(new Map(), { logo: false });
 ok('když iPhone nezvládne logo, odpověď už je ve schránce', o.clipboard === 'jasně' && o.error === 'logo', o);
-o = await hold(new Map(), { notes: false });
-ok('když má někdo oznámení pro Zkratky vypnutá, odpověď už je ve schránce', o.clipboard === 'jasně' && o.error === 'oznámení', o);
+// Kdo má oznámení pro Zkratky vypnutá, tomu se zkratka na oznámení zastaví. Do té doby musí být hotové všechno důležité.
+{
+  const files = new Map(); answer = { id: CARD, title: 'Zkopírováno', reply: 'jasně', url: 'https://blynkr.example/ucet' };
+  o = await hold(files, { notes: false });
+  ok('vypnutá oznámení: odpověď je ve schránce, vizitka uložená a odkaz otevřený', o.clipboard === 'jasně' && files.get('blynkr.txt') === CARD && o.opened === 'https://blynkr.example/ucet' && o.error === 'oznámení', [o, [...files]]);
+  ok('…v pořadí schránka, vizitka, odkaz, oznámení', ['setclipboard', 'documentpicker.save', 'openurl', 'notification'].every((id, i, all) => at(id) > (i ? at(all[i - 1]) : at('downloadurl')) || (id === 'notification' && at(id) < 0)), o.done);
+  answer = { title: 'Zkopírováno', reply: 'jasně' }; await hold(files, { notes: false });
+  ok('…a příště už se hlásí svým číslem (jinak by byl pokaždé nový člověk a psalo by se mu pořád zdarma)', seen.at(-1).id === CARD, seen.at(-1));
+  answer = { title: 'Odpovědi zdarma došly', message: 'Pokračovat můžeš s předplatným.', url: 'https://blynkr.example/ucet' }; o = await hold(files, { notes: false });
+  ok('…a když dojdou odpovědi zdarma, stránka s předplatným se otevře', o.opened === 'https://blynkr.example/ucet' && o.clipboard === null && o.error === 'oznámení', o);
+}
+answer = { id: CARD, title: 'Zkopírováno', reply: 'jasně' };
 o = await hold(new Map(), { save: false });
-ok('když nejde uložit číslo (vypnutý iCloud Drive), odpověď i oznámení přijdou', o.clipboard === 'jasně' && o.notes.length === 1 && o.vibrated === 1 && o.error === 'uložení', o);
+ok('když nejde uložit vizitka (vypnutý iCloud Drive), odpověď už je ve schránce', o.clipboard === 'jasně' && o.error === 'uložení', o);
 
 // ---------- podepsaný soubor na webu odpovídá nástroji (rozbalit ho umí jen macOS) ----------
 if (process.platform === 'darwin') {

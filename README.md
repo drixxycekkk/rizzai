@@ -61,7 +61,7 @@ Když člověk ve stejném chatu do čtvrt hodiny podrží tlačítko znovu, ná
 
 Aby odpověď přišla co nejdřív: model nepřemýšlí předem a rozbor píše zkráceně rovnou do odpovědi, server ji odešle hned, jak je vybraný lepší nápad (nečeká na zbytek JSON), zadání si API pamatuje a u zkratky použité v posledních 12 hodinách se píše zároveň s odečtením odpovědi v databázi. Když model včas nezačne psát, dostane tentýž chat i záložní (`CODEPSAT_SLOW`).
 
-Odpověď, která se nepovede (na snímku není chat, chyba AI, strop), se nepočítá. Odpověď zdarma se vrátí.
+Odpověď, která se nepovede (na snímku není chat, chyba AI, strop), se z odpovědí zdarma neodečte, vrátí se. Do denních stropů se počítá, viz [Nastavení](#nastavení).
 
 ### Kdo co napsal
 
@@ -144,8 +144,8 @@ Další adresy:
 | Proměnná | Výchozí | K čemu |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | – | klíč ke Claude API (na hostingu povinný) |
-| `CODEPSAT_MODEL` | `claude-haiku-5-5` | model, který píše odpovědi. Naostro běží `claude-sonnet-5-5` (lepší, zhruba 10× dražší). `claude-sonnet-5-6` je připravený, viz níže |
-| `CODEPSAT_READER` | `claude-haiku-5-5` | levný model na čtení: kdo psal poslední, přepis chatu, styl člověka, vyzkoušení na webu |
+| `CODEPSAT_MODEL` | `claude-haiku-5-5` | model, který píše odpovědi. Naostro běží `claude-sonnet-5-6` (lepší, zhruba 10× dražší), viz níže |
+| `CODEPSAT_READER` | `claude-haiku-5-5` | levný model na práci na pozadí: přepis chatu a styl člověka |
 | `CODEPSAT_SMART` | `claude-sonnet-5-5` | platí, jen když hlavní model je Haiku: Haiku přečte snímek a tenhle model napíše flirt a usnulé chaty z textu (asi 7 haléřů místo 3); `0` = všechno píše `CODEPSAT_MODEL` |
 | `CODEPSAT_EFFORT` | `low` | úsilí modelu; vyšší je pomalejší a dražší |
 | `CODEPSAT_THINK` | vypnuté | `1` = vedle rychlé odpovědi poběží i ta s rozmyšlením předem (lepší, ale s příručkou trvá přes 10 s) |
@@ -161,9 +161,11 @@ Další adresy:
 | `CODEPSAT_ADMIN_PASSWORD` | – | heslo do přehledu na `/admin`, aspoň 12 znaků; bez něj je přehled vypnutý |
 | `CODEPSAT_FREE` | `5` | odpovědí zdarma na zkratku (platí jen se zapnutým placením) |
 | `CODEPSAT_CHAT_DAYS` | `365` | po kolika dnech se přepisy chatů samy smažou (`0` = nikdy). Web slibuje rok, tak při změně uprav i texty. |
-| `CODEPSAT_PLUS_DAILY` | `100` | strop odpovědí za den na zkratku s předplatným |
-| `CODEPSAT_PER_IP` | `200` | strop odpovědí zdarma z jedné IP adresy za den |
-| `CODEPSAT_DAILY_CAP` | `5000` | strop odpovědí zdarma celkem za den |
+| `CODEPSAT_PLUS_DAILY` | `60` | strop odpovědí za den na zkratku s předplatným |
+| `CODEPSAT_PER_IP` | `40` | strop odpovědí zdarma z jedné IP adresy za den |
+| `CODEPSAT_NEW_PER_IP` | `15` | kolik nových zkratek denně smí začít z jedné IP adresy. Každá se počítá jednou. |
+| `CODEPSAT_DAILY_CAP` | `1500` | strop odpovědí zdarma celkem za den |
+| `CODEPSAT_HOUR_CAP` | `400` | strop odpovědí zdarma celkem za hodinu |
 | `CODEPSAT_BUSY_IP` | `8` | kolik odpovědí najednou smí běžet z jedné IP adresy |
 | `CODEPSAT_TRY_PER_IP` | `60` | vyzkoušení na úvodu: kolik odpovědí od AI denně z jedné IP adresy, pak připravená ukázka |
 | `CODEPSAT_TRY_DAILY` | `1500` | vyzkoušení na úvodu: kolik odpovědí od AI denně celkem |
@@ -173,7 +175,7 @@ Další adresy:
 | `CODEPSAT_DATA_DIR` | `data` | složka pro `phones.json` a `chats.json`, když není Supabase |
 | `PORT` | `4174` | port serveru |
 
-Denní stropy se počítají v paměti serveru po pražských dnech a restart je vynuluje. Počítají se jen hotové odpovědi. Jedna odpověď stojí s Haiku 5.5 odhadem 0,0005 až 0,0007 $ a přepis chatu na pozadí dalších 0,0007 až 0,0016 $ (s Opus 5.5 zhruba 40× víc). Strop 5000 odpovědí zdarma za den tak znamená nejvýš zhruba 6 až 12 $ denně. Je to odhad, skutečné počty tokenů jsou v logu u každé odpovědi i u každého přepisu.
+Denní stropy se počítají v paměti serveru po pražských dnech a restart je vynuluje. Odpověď se do nich počítá od chvíle, kdy ji AI začne psát, takže je nejde obejít hromadou snímků naráz. Počítá se i chat, který AI odmítne, a podržení, které člověk zruší: obojí se platí. Výpadek AI se nepočítá. Jedna odpověď stojí naostro (Sonnet 5.6) odhadem 13 haléřů a přepis chatu na pozadí další 2 až 4 haléře. Strop 1500 odpovědí zdarma za den tak znamená nejvýš zhruba 250 Kč denně. Je to odhad, skutečné počty tokenů jsou v logu u každé odpovědi i u každého přepisu.
 
 `SUPABASE_SECRET_KEY` funguje taky (místo `SUPABASE_SERVICE_ROLE_KEY`). Tabulky, funkce a přehled vytvoří [supabase/schema.sql](supabase/schema.sql). Jde spustit opakovaně. Dokud v Supabase není poslední verze, odpovědi fungují dál a jen učení je vypnuté a v nastavení není vidět.
 
@@ -218,13 +220,13 @@ NAVOD.md            jak to nasadit a otestovat na iPhonu
 
 ## Přepnutí na Sonnet 5.6
 
-V proměnných na hostingu stačí změnit `CODEPSAT_MODEL` na `claude-sonnet-5-6`. Zpátky to jde stejně, na `claude-sonnet-5-5`.
+Od 22. 12. 2026 běží naostro. Zapíná se proměnnou `CODEPSAT_MODEL=claude-sonnet-5-6`, zpátky to jde stejně, na `claude-sonnet-5-5`.
 
 Cena za token je stejná, ale tenhle model přemýšlí před každou odpovědí a vypnout to nejde ([průvodce](https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide)). Přemýšlení se platí jako výstup a chvíli trvá. Server proto (`lib/ai.mjs`):
 
 - chce nejnižší úsilí a co nejmíň přemýšlení a nechá na něj místo v limitu,
 - nepoužije odpověď, která nedodržela tvar,
-- pošle tentýž chat Sonnetu 5.5, když nový model vrátí chybu nebo do 5 s nezačne psát. Odmítnutý chat jinam neposílá.
+- pošle tentýž chat Sonnetu 5.5, když nový model vrátí chybu nebo do 2,5 s (`CODEPSAT_SLOW`) nezačne psát. Odmítnutý chat jinam neposílá.
 
 Překlep v názvu modelu nebo model, ke kterému účet nemá přístup, odpovědi taky nezastaví: píše Sonnet 5.5 a důvod je v logu.
 
@@ -240,7 +242,7 @@ Jestli je nový model pomalejší, ukáže `/admin` (Čísla: rychlost podle nas
 
 ## Pozvánky, ukázky a verze zkratky
 
-- **Pozvánky** (`lib/invites.mjs`): odkaz `/p/KOD`, QR kód `/qr.svg?p=KOD`. Pozvaný má 5 odpovědí navíc, kdo pozval 10 (a předplatitel 50 % kredit ve Stripu), až má pozvaný 3 odpovědi. Potřebuje nové `supabase/schema.sql`; bez něj web o pozvánkách mlčí.
+- **Pozvánky** (`lib/invites.mjs`): odkaz `/p/KOD`, QR kód `/qr.svg?p=KOD`. Pozvaný má 5 odpovědí navíc, kdo pozval 10 (a předplatitel 50 % kredit ve Stripu), až má pozvaný 3 odpovědi. Pozvánka platí jen u zkratky, ze které už někdo něco poslal, vymyšlené číslo nestačí. Sleva, kterou Stripe nevezme napoprvé, se zkusí ještě třikrát a pak je v přehledu mezi chybami. Potřebuje nové `supabase/schema.sql`; bez něj web o pozvánkách mlčí.
 - **Ukázky** na úvodu: texty scén jsou jen v `public/ukazky.js`.
 - **E-maily**: pozná je stejné čtení snímku (`kind: email`). Ukládají se, ale styl se z nich neučí.
 - **Nová verze zkratky**: zvedni `VERSION` v `tools/zkratka.py` a `LATEST` v `server.mjs`. Staré zkratky fungují dál a jednou denně připomenou výměnu. `OLDEST` je vypne úplně.

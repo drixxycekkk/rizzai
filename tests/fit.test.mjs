@@ -12,6 +12,19 @@ t('Dobře, ide to','dobře, ide to',['Dobre','Jasne']);
 t('Áno 👍🏽','Áno 👍🏽',['Som tu 👍']);
 t('дай й','Дай й',['привет как дела что нового у тебя сегодня вечером']);
 t('těším se...','těším se...',['píšu ti']);
+// emoji, které si uživatel sám rozepsal do pole, zůstane, i když je jinak nepoužívá
+t('Jo, dorazím 🙌','Jo, dorazím 🙌',['Běžel jsem deset km'],[],'cs','jo dorazim 🙌');
+t('Jo, dorazím','Jo, dorazím 🙌',['Běžel jsem deset km'],[],'cs','jo dorazim');
+// kdo nepíše čárky, tomu se uberou, ale po „ne“ v jeho jazyce zůstat musí: „nein, das passt“ není „nein das passt“
+const bez=['wir sehen uns dann morgen im büro','ich komme heute etwas später vorbei','das passt mir eigentlich ganz gut so','kannst du mir das bitte nochmal schicken','ich glaube das wird schon irgendwie gehen'];
+t('nein, das passt mir gut','nein, das passt mir gut',bez,[],'de');
+t('ja das passt mir gut','ja, das passt mir gut',bez,[],'de');
+const plain=['we can meet tomorrow at the office then','i will come by a little later today','that works pretty well for me honestly','can you send me that one more time please','i think it will all work out somehow'];
+t('no, it works for me','no, it works for me',plain,[],'en');
+t('sure it works for me','sure, it works for me',plain,[],'en');
+const cz=['tak se uvidime zitra v praci asi rano','ja dneska prijdu o neco pozdeji domu','to mi docela dost sedi takhle fakt','muzes mi to prosim te poslat jeste jednou','myslim ze to nakonec nejak pujde samo'];
+t('ne, to mi nesedi','ne, to mi nesedi',cz,[],'cs');
+t('ale no to mi sedi','ale no, to mi sedi',cz,[],'cs');
 
 
 {

@@ -30,15 +30,17 @@ Vzhled: bílá bublina chatu na světle modré (`CHATBUBBLE`, `LIGHT_BLUE`, z ba
 | Pole | Co zkratka udělá |
 |---|---|
 | `reply` | zkopíruje do schránky |
-| `title` | nadpis oznámení, pod ním `reply`. Bez nadpisu se oznámení neukáže, odpověď se zkopíruje potichu. |
-| `reply` | krátce zavibruje. Až po oznámení, Zkratky totiž na konec vibrace čekají. |
-| `message` | text oznámení, když `reply` nepřišla (chyba, došly odpovědi zdarma) |
+| `id` | uloží do `blynkr.txt` jako vizitku. Od příštího podržení volá adresu, která v ní je. Přijde jen napoprvé a při změně adresy. |
 | `url` | otevře odkaz, i po úspěšné odpovědi (předplatné, nastavení, novinka) |
-| `id` | uloží do `blynkr.txt` jako vizitku. Od příštího podržení volá adresu, která v ní je. |
+| `title` | nadpis oznámení, pod ním `reply`. Bez nadpisu se oznámení neukáže, odpověď se zkopíruje potichu. |
+| `message` | text oznámení, když `reply` nepřišla (chyba, došly odpovědi zdarma) |
+| `reply` | krátce zavibruje. Až po oznámení, Zkratky totiž na konec vibrace čekají. |
 
 Když nepřijde nic (server neběží), ukáže oznámení „Odpověď se nepovedla“.
 
-Odpověď jde do schránky jako úplně první věc po zavolání serveru. Logo, oznámení, odkaz i ukládání souborů jsou až za ní, takže o ni nic z toho nemůže připravit.
+Odpověď jde do schránky jako úplně první věc po zavolání serveru. Uložení vizitky, odkaz, logo i oznámení jsou až za ní, takže o ni nic z toho nemůže připravit.
+
+**Když má někdo oznámení pro Zkratky vypnutá**, zkratka se na oznámení zastaví s chybou. Proto je až za vizitkou a odkazem: odpověď je ve schránce, číslo je uložené (jinak by byl při každém podržení nový člověk a psalo by se mu pořád zdarma) a stránka s předplatným se otevře. Chybí jen nadpis a vibrace. Zapíná se to v Nastavení → Oznámení → Zkratky.
 
 ## Stejná na všech iPhonech
 
@@ -67,7 +69,7 @@ Starou adresu nech běžet aspoň pár měsíců, ať se přestěhují i ti, kdo
 | bez hlavičky | první zkratky. Odpovídají dál, ale nic z chatů se neukládá. |
 | 3 | zapne učení: server ukládá celé chaty i se snímkem. Stojí to u tlačítka na webu i v komentáři zkratky. |
 | 4 | blynkr: všechno řídí server včetně adresy (`server`, uloží se do `blynkr-server.txt`), `url` i po odpovědi, oznámení jde vypnout |
-| 5 | totéž, jen rychleji: snímek jako první krok, JPEG před zmenšením, jeden soubor s vizitkou místo tří a oznámení před vibrací. Do oznámení proběhne 20 kroků místo 35. |
+| 5 | totéž, jen rychleji: snímek jako první krok, JPEG před zmenšením, jeden soubor s vizitkou místo tří a oznámení před vibrací. Do oznámení proběhne 28 kroků místo 35 a mezi odpovědí serveru a oznámením jsou jen drobné, na Macu pod půl milisekundy každý. Funguje i s vypnutými oznámeními. |
 
 Nová verze se do iPhonu sama nedostane. Kterou web nabízí, říká `LATEST` v `server.mjs`. Starší zkratky fungují dál a jednou denně v oznámení připomenou novou verzi. Výměnou provede:
 

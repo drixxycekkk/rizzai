@@ -78,5 +78,31 @@ ok('chybějící otisk → jiný (radši znovu přečíst)', !sameScreen(base, n
   ok('…a bez otisku se nic nespojí', !continues(null, a) && !continues(a, null));
 }
 
+// Krátký chat má prostředek obrazovky prázdný. Kdo to je a co je nového, se pozná jen nahoře a dole, a splést si dva lidi by
+// znamenalo poslat jednomu odpověď pro druhého.
+{
+  const shot = (l, o) => screenOf(chatScreen(l, o), 'image/jpeg');
+  const hi = ['ahoj jak se mas'];
+  const one = await shot(hi);
+  ok('krátký chat: stejný i s jinou kompresí → stejný', sameScreen(one, await shot(hi, { q: 60 })) && sameScreen(await shot([]), await shot([], { q: 60 })));
+  ok('…totéž od někoho jiného → jiný', !sameScreen(one, await shot(hi, { name: 'petra z' })));
+  ok('…i když se jména liší jediným písmenem', !sameScreen(await shot(hi, { name: 'marek m' }), await shot(hi, { name: 'marek n' })) && !sameScreen(await shot(hi, { name: 'jana' }), await shot(hi, { name: 'hana' })));
+  ok('…jiná zpráva od stejného člověka → jiný', !sameScreen(one, await shot(['ahoj co delas dnes'])));
+  ok('…dva prázdné chaty s jinými lidmi → jiné', !sameScreen(await shot([]), await shot([], { name: 'petra z' })));
+  const bubble = (from, dark = 228) => (put) => { for (let y = from; y < from + 30; y += 1) for (let x = 20; x < 90; x += 1) put(x, y, y > from + 10 && y < from + 20 && x % 8 < 4 && x > 28 && x < 82 ? 20 : dark); };
+  const both = (...f) => (put) => f.forEach((g) => g(put));
+  const talk = both(bubble(260), bubble(330), bubble(400));
+  const quiet = await shot([], { extra: talk });
+  ok('nová krátká zpráva těsně nad polem pro psaní → jiný', !sameScreen(quiet, await shot([], { extra: both(talk, bubble(700)) })) && !sameScreen(quiet, await shot([], { extra: both(talk, bubble(722)) })));
+  ok('nová zpráva hned pod jménem (chat, který začíná nahoře) → jiný', !sameScreen(await shot([]), await shot([], { extra: bubble(120) })) && !sameScreen(await shot([], { extra: bubble(110) }), await shot([], { extra: both(bubble(110), bubble(150)) })));
+  // oznámení blynkru z minulého podržení překryje jméno
+  const banner = (put) => { for (let y = 40; y < 118; y += 1) for (let x = 8; x < 392; x += 1) put(x, y, 70); };
+  const long = ['hele mam dotaz', '>povidej', 'pujcis mi stan', '>jasne v garazi je', 'cau co vecer delas', '>asi nic moc zatim', 'my jedem na chatu', '>jo a kdo vsechno', 'marek petr a ja', '>to zni dobre', 'jedem v patek odpo', '>prijedu az v sobotu'];
+  ok('oznámení přes jméno, pod ním rozepsaný chat → stejný', sameScreen(await shot(long), await shot(long, { extra: banner })));
+  ok('…s jinou poslední zprávou → jiný', !sameScreen(await shot(long), await shot([...long.slice(0, -1), '>prijedu uz v patek'], { extra: banner })));
+  ok('…s jinou zprávou uprostřed → jiný', !sameScreen(await shot(long), await shot(long.map((t, i) => (i === 5 ? '>asi nic moc vecer' : t)), { extra: banner })));
+  ok('oznámení přes jméno v krátkém chatu → radši znovu přečíst', !sameScreen(one, await shot(hi, { extra: banner })));
+}
+
 console.log(bad ? `\n${bad} CHYB` : '\nObrazovky v pořádku');
 process.exit(bad ? 1 : 0);
