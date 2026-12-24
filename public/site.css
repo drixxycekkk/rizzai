@@ -775,3 +775,105 @@ label.row { cursor: pointer; }
 #about .group:focus-within { box-shadow: inset 0 0 0 2px var(--fg-3); }
 #about .btn { width: 100%; margin-top: 14px; }
 
+
+/* =====================================================================
+   Sjednocený vzhled s úvodní stránkou (/): rozšířená tučná typografie,
+   studiový přechod Blink Blue, jemné zrno, hmatová černá tlačítka
+   a chladné #F3F8FB plochy s jemnou 1px linkou.
+   ===================================================================== */
+:root {
+  --fg-2: #525862;
+  --fg-3: #636973;
+  --soft: #E8EFF4;
+  --line: #CFD8DF;
+  --studio-blue: radial-gradient(120% 90% at 24% 12%, #44DBFF 0%, #00C2F5 46%, #00A5DB 100%);
+  --spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+}
+
+/* výběr textu a jemné zrno stejně jako na úvodu */
+::selection { background: #000; color: var(--blue); }
+body::after {
+  content: ''; position: fixed; inset: 0; z-index: 9999; pointer-events: none; opacity: 0.026; mix-blend-mode: overlay;
+  background-image: url("img/zrno.svg");
+}
+
+/* typografie jako na úvodu */
+.word { font-weight: 800; font-stretch: 125%; letter-spacing: -0.03em; }
+h1, h2, .bal, .price b, .drag .desk::after { font-weight: 800; font-stretch: 125%; letter-spacing: -0.04em; line-height: 0.97; }
+
+/* hlavička */
+.top-link {
+  background: rgba(0, 0, 0, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+  color: #000;
+  font-weight: 600;
+  transition: background-color 0.2s, transform 0.2s var(--spring);
+}
+.top-link:hover { background: rgba(0, 0, 0, 0.14); }
+.top-link:active { transform: scale(0.96); }
+
+/* studiová Blink Blue */
+.top, .leaf .pic, .invite { background: var(--studio-blue); }
+.leaf .pic.night { background: #05060A; }
+
+/* sjednocená tlačítka: černá primární, bílá sekundární */
+.cta, .btn {
+  transition: transform 0.22s var(--spring), background-color 0.2s, box-shadow 0.22s, color 0.2s, opacity 0.2s;
+}
+.cta {
+  background: #000;
+  color: #fff;
+  box-shadow: 0 14px 32px -12px rgba(0, 20, 36, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.btn {
+  background: #fff;
+  color: #000;
+  box-shadow: 0 6px 18px -8px rgba(0, 40, 64, 0.16), inset 0 0 0 1px rgba(0, 80, 110, 0.12);
+}
+@media (hover: hover) {
+  .cta:hover { transform: translateY(-2px); opacity: 1; box-shadow: 0 18px 36px -10px rgba(0, 20, 36, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+  .btn:hover { transform: translateY(-1px); opacity: 1; background: #fff; box-shadow: 0 10px 24px -8px rgba(0, 80, 110, 0.24), inset 0 0 0 1px rgba(0, 194, 245, 0.5); }
+}
+.cta:active, .btn:active { transform: scale(0.965); }
+
+/* nahrání screenshotu (/napsat) a návod (/navod) */
+.upload {
+  background: #fff;
+  box-shadow: 0 28px 60px -18px rgba(0, 40, 64, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.8);
+}
+.upload .cta, .leaf .cta { background: #000; color: #fff; }
+.drop small { color: #4D535C; font-weight: 500; }
+.how li::before { background: rgba(0, 194, 245, 0.16); color: #004A64; font-weight: 700; }
+.scan-me .qr { border-radius: 32px; box-shadow: 0 28px 56px -16px rgba(0, 38, 60, 0.42), inset 0 0 0 1px rgba(0, 0, 0, 0.04); }
+
+/* nastavení (/ucet) a pozvánka s QR kódem */
+.settings { --page: #F3F8FB; --card: #FFFFFF; background: var(--page); }
+.group {
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 14px 34px -22px rgba(0, 40, 64, 0.14), inset 0 0 0 1px rgba(0, 80, 110, 0.08);
+}
+.know {
+  background: linear-gradient(180deg, #F3FAFE 0%, #E6F4FC 100%);
+  box-shadow: inset 0 0 0 1px rgba(0, 130, 170, 0.12);
+}
+.num-ico { background: rgba(0, 194, 245, 0.16); color: #004A64; font-weight: 800; font-stretch: 125%; }
+#login .btn, #about .btn, #to-shot { background: #000; color: #fff; box-shadow: 0 14px 32px -12px rgba(0, 20, 36, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.16); }
+.invite {
+  border-radius: 36px;
+  box-shadow: 0 26px 56px -22px rgba(0, 60, 90, 0.36);
+}
+.invite .code {
+  border-radius: 32px;
+  box-shadow: 0 28px 56px -16px rgba(0, 38, 60, 0.42), inset 0 0 0 1px rgba(0, 0, 0, 0.04);
+}
+.invite .cta { background: #000; color: #fff; }
+.invite .btn { background: #fff; color: #000; }
+
+/* konec a tmavý chat u kroku 3 v /navod: bílá zůstává čitelná */
+.end .cta { background: #fff; color: #000; }
+.room .top-link { background: #2C2C2F; color: #fff; box-shadow: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cta:hover, .btn:hover, .top-link:active, .cta:active, .btn:active { transform: none; }
+}

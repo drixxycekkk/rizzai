@@ -86,7 +86,6 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
 
 /* ---------- detail tlačítka ---------- */
 .tag span { font-size: clamp(15px, 1.15 * var(--u), 22px); }
-}
 
 /* ---------- mezery: nadpis, text, tlačítko, poznámka ---------- */
 .lead, #stA .sub, .whom-head .sub, .fan-head .sub { margin-top: calc(1.4 * var(--u)); }
@@ -115,11 +114,11 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   #stA .sub { font-size: var(--f-l); max-width: 20em; color: rgba(0, 0, 0, 0.8); line-height: 1.28; }
   #stA .tiny { font-weight: 500; color: rgba(0, 0, 0, 0.78); }
   #stB h2 { max-width: 8em; }
-  .lang { --pb: var(--top); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: calc(1.7 * var(--u)) 0; align-content: center; align-items: start; }
+  .lang { --pb: var(--top); display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); grid-template-rows: auto auto; gap: calc(2.4 * var(--u)) 4.5vw; align-content: center; align-items: start; }
   .part .lang-h { display: block; grid-area: 1 / 1; }
   .lang-h > span { display: block; }
-  .lang .sub { grid-area: 2 / 1; max-width: 17em; }
-  .lang-c { grid-area: 1 / 2 / 3 / 3; align-self: start; justify-content: flex-start; padding-top: calc(0.6 * var(--u)); }
+  .lang .sub { grid-area: 2 / 1; max-width: 24em; }
+  .lang-c { grid-area: 1 / 2 / 3 / 3; align-self: center; justify-content: flex-start; padding-top: 0; }
   .lang-q { padding-top: calc(1.7 * var(--u)); }
   .on .faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.94fr); grid-template-rows: auto 1fr; gap: calc(2.12 * var(--u)) 5vw; align-items: start; --pb: 5.4svh; }
   .on .faq h2 { grid-area: 1 / 1; max-width: 9em; }
@@ -134,7 +133,7 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   .foot-row, .benz .foot-row { grid-template-columns: minmax(0, 1fr); gap: calc(1.4 * var(--u)); bottom: 5.4svh; }
   .foot-row h2 { max-width: none; }
   .foot-row .sub { justify-self: start; max-width: none; }
-  .talk .foot-row { grid-template-columns: minmax(max-content, 1fr) minmax(0, 24em); align-items: end; gap: calc(1.2 * var(--u)) 4vw; bottom: 5.4svh; padding-top: calc(1.5 * var(--u)); border-top: 1px solid rgba(0, 0, 0, 0.09); }
+  .talk .foot-row { grid-template-columns: minmax(max-content, 1fr) minmax(0, 1fr); align-items: end; gap: calc(1.2 * var(--u)) 4vw; bottom: 5.4svh; padding-top: calc(1.5 * var(--u)); border-top: 1px solid rgba(0, 0, 0, 0.09); }
   .talk .foot-row h2 { font-size: clamp(42px, 4.7 * var(--u), 84px); line-height: 0.96; }
   .talk .foot-row .sub { font-size: var(--f-l); line-height: 1.28; max-width: 24em; justify-self: end; color: rgba(0, 0, 0, 0.76); }
   .work .foot-row { grid-template-columns: minmax(max-content, 1fr) minmax(0, calc(36 * var(--u))) 1fr; column-gap: 40px; } /* první sloupec nikdy není užší než nadpis */
@@ -304,7 +303,7 @@ html:not(.on) .foot-row { margin-top: 28px; }
   .lang-in { font-size: 0.9em; }
 }
 @media (min-width: 901px) {
-  .lang { grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr); }
+  .lang { grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); }
   .lang-c { font-size: clamp(28px, min(2.75 * var(--u), 3.1vw), 50px); }
   .lang-in { font-size: 0.86em; }
 }
@@ -312,21 +311,107 @@ html:not(.on) .foot-row { margin-top: 28px; }
 /* na konci auta mrknou a zůstanou svítit */
 .lit .lights { opacity: 1; transition: opacity 0.12s; }
 
-/* ---------- jazyky: pozdravy stojí v modrém studiu, bílý je ten, na který se zrovna odpovídá ---------- */
-.lang { background: var(--blue); color: #000; }
-.lang .sub { color: rgba(0, 0, 0, 0.72); }
-.lang-res, .lang-c .them, .lang-in { color: #fff; box-shadow: 0 1.1em 1.9em -0.9em rgba(0, 40, 64, 0.6); } /* stejný stín jako upozornění u ceny, lampa je jedna */
-.lang-res { background: #15181C; }
-.lang-in { background: #000; }
-.lang > :not(.lang-bg, .says) { position: relative; z-index: 1; }
-.lang-bg { position: absolute; inset: 0; overflow: hidden; }
-.says { display: flex; flex-wrap: wrap; gap: 0.6em 1.4em; }
-.says button { color: rgba(0, 0, 0, 0.5); font-size: var(--f-t); font-weight: 500; line-height: 1.25; text-align: left; transition: color 0.2s; }
-.says b { display: block; font-family: inherit; font-size: 3em; font-weight: 800; letter-spacing: -0.04em; line-height: 1.05; }
-.says button[aria-pressed='true'], .says button:hover { color: #fff; }
-.on:not(.no3d) .lang { padding-bottom: var(--pb); align-content: start; }
-.on:not(.no3d) .says { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
-.on:not(.no3d) .says button { position: absolute; left: var(--x, 0); bottom: var(--fl, 0); display: flex; align-items: flex-start; width: var(--w); height: calc(0.8 * var(--em, 0px)); pointer-events: auto; transform: translateX(var(--pan, 0px)); }
-.on:not(.no3d) .says b { display: none; }
-.on:not(.no3d) .says span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* ---------- jazyky: černé studio s modrým světlem a skleněnou kartou ---------- */
+.lang { position: relative; overflow: hidden; overflow: clip; background: #000; color: #fff; }
+.lang::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(circle at 74% 52%, rgba(0, 194, 245, 0.16) 0%, transparent 56%); }
+.lang > * { position: relative; z-index: 1; }
+.lang .sub { color: rgba(255, 255, 255, 0.72); }
+.lang-c { padding: clamp(20px, 2.2 * var(--u), 34px); border-radius: 32px; background: rgba(255, 255, 255, 0.035); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09), 0 32px 70px -24px rgba(0, 0, 0, 0.72); }
+.lang-res { background: var(--blue); color: #000; box-shadow: 0 18px 40px -14px rgba(0, 194, 245, 0.36); }
+.lang-c .them { background: #26262A; color: #fff; box-shadow: none; }
+.lang-in { background: #0C0D10; color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.22); }
 @media (max-width: 1100px) { .lang-plus { display: none; } }
+
+/* =====================================================================
+   Atmosféra & hmatové detaily: zrno, elevace tlačítek, aura ve „Zkus to“,
+   skleněná scéna v otázkách a jemný okraj prvků v Jazycích.
+   ===================================================================== */
+
+/* jemné filmové zrno přes celou stránku */
+body::after {
+  content: ''; position: fixed; inset: 0; z-index: 9999; pointer-events: none; opacity: 0.028; mix-blend-mode: overlay;
+  background-image: url("img/zrno.svg");
+}
+
+/* hlavní tlačítka: jemný stín a zvednutí při najetí (barvy z .night/.wb zůstávají) */
+.btn { box-shadow: 0 12px 28px -10px rgba(0, 20, 36, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.16); }
+@media (hover: hover) {
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 18px 36px -10px rgba(0, 20, 36, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+}
+
+/* zkus to: hmatové bílé pilulky */
+.whos button { background: rgba(255, 255, 255, 0.88); color: rgba(0, 0, 0, 0.72); box-shadow: 0 4px 14px -6px rgba(0, 40, 64, 0.16), inset 0 0 0 1px rgba(0, 0, 0, 0.09); transition: background-color 0.18s, color 0.18s, transform 0.2s var(--spring), box-shadow 0.2s; }
+.whos button[aria-pressed='true'] { background: #000; color: #fff; box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.42), 0 0 0 1.5px rgba(0, 194, 245, 0.45); }
+@media (hover: hover) {
+  .whos button:not([aria-pressed='true']):hover { transform: translateY(-1px); background: #fff; color: #000; box-shadow: 0 8px 20px -8px rgba(0, 120, 160, 0.28), inset 0 0 0 1px rgba(0, 194, 245, 0.55); }
+}
+.moods button { border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); transition: background-color 0.18s, color 0.18s, transform 0.2s var(--spring), box-shadow 0.2s; }
+
+/* otázky: pilulky s hloubkou a lepším kontrastem po kliknutí */
+.ask-qs .b { background: #fff; box-shadow: 0 4px 12px -6px rgba(0, 40, 64, 0.14), inset 0 0 0 1.25px rgba(0, 0, 0, 0.12); }
+.ask-qs .b[aria-pressed='true'] { background: #E8F2F7; box-shadow: inset 0 0 0 1px rgba(0, 120, 160, 0.14); color: rgba(0, 0, 0, 0.58); }
+@media (hover: hover) {
+  .ask-qs .b:not([aria-pressed='true']):hover { transform: translateY(-1px); background: var(--blue); box-shadow: 0 12px 26px -10px rgba(0, 194, 245, 0.65); color: #000; }
+}
+
+/* otázky: rozhovor s blynkrem na vlastní jemně tónované scéně */
+.ask-c { --cp: clamp(18px, 2 * var(--u), 30px); padding: var(--cp); border-radius: 32px; background: linear-gradient(180deg, #F5FAFD 0%, #EAF4FA 100%); box-shadow: inset 0 0 0 1px rgba(0, 130, 170, 0.11), 0 24px 56px -26px rgba(0, 40, 64, 0.16); }
+.ask-log { inset: var(--cp); }
+.ask-c .them { background: #fff; box-shadow: 0 8px 22px -10px rgba(0, 40, 64, 0.14), inset 0 0 0 1px rgba(0, 0, 0, 0.05); }
+.ask-c .me { box-shadow: 0 8px 20px -10px rgba(0, 194, 245, 0.55); }
+
+/* jazyky: na mobilu nechej tmavou kartu kompaktní */
+@media (max-width: 900px) {
+  .lang-c { padding: 16px; border-radius: 24px; }
+}
+
+@media (min-width: 901px) {
+  /* zkus to: modrá aura kolem telefonu (multiply nechá černý telefon černý) */
+  .try { position: relative; }
+  .try::after { content: ''; position: absolute; right: 2vw; top: 8svh; width: 48vw; height: 78svh; z-index: 1; border-radius: 50%; background: radial-gradient(circle, rgba(0, 194, 245, 0.16) 0%, rgba(0, 194, 245, 0.05) 45%, transparent 72%); mix-blend-mode: multiply; pointer-events: none; }
+  .try-l { position: relative; z-index: 2; }
+  .tel .try-note { padding-left: 16px; border-left: 3px solid var(--blue); }
+}
+
+@media (max-width: 900px) {
+  .ask-c { padding: 16px; border-radius: 24px; }
+  .ask-log { position: relative; inset: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:hover, .whos button:hover, .ask-qs .b:hover { transform: none; }
+}
+
+/* neviditelný detail: výběr textu v barvách značky a plynulé podtržení menu */
+::selection { background: #000; color: var(--blue); }
+:is(.night, .dark, .lang, .end) ::selection { background: var(--blue); color: #000; }
+.nav .links a { position: relative; }
+.nav .links a::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 2px; border-radius: 2px; background: currentColor; transform: scaleX(0); transform-origin: 50% 50%; transition: transform 0.24s var(--spring); }
+.nav .links a:hover::after, .nav .links a.on::after { transform: scaleX(1); }
+
+/* ostrůvek: jemný horní odlesk skla */
+.isl { box-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.16); }
+
+/* magnetická tlačítka s odleskem pod kurzorem */
+.btn { position: relative; overflow: hidden; transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0); transition: transform 0.24s var(--spring), background-color 0.2s, box-shadow 0.22s, color 0.2s; }
+.btn:active { transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0) scale(0.965); }
+.btn::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(120px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.22), transparent 70%); opacity: 0; pointer-events: none; transition: opacity 0.22s; }
+@media (hover: hover) {
+  .btn:hover { transform: translate3d(var(--tx, 0px), calc(var(--ty, 0px) - 2px), 0); }
+  .btn:hover::after { opacity: 1; }
+}
+
+/* jazyky: odlesk pod kurzorem, blikající iOS kurzor a kopírování kliknutím */
+.lang-c { background: radial-gradient(360px circle at var(--lx, 50%) var(--ly, 50%), rgba(0, 194, 245, 0), transparent 65%), rgba(255, 255, 255, 0.035); transition: background 0.25s; }
+.lang-c.lit-glass { background: radial-gradient(360px circle at var(--lx, 50%) var(--ly, 50%), rgba(0, 194, 245, 0.14), transparent 65%), rgba(255, 255, 255, 0.035); }
+.lang-in > span::after { content: ''; display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -0.14em; border-radius: 1px; background: var(--blue); animation: iosCaret 1.05s steps(1, end) infinite; }
+@keyframes iosCaret { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.lang-res { cursor: pointer; }
+
+/* QR obrazovka v pozvánce působí jako živé tlačítko */
+#qrS { cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lang-in > span::after { animation: none; }
+  .btn:hover { transform: none; }
+}

@@ -361,7 +361,7 @@ function layout() {
   L.m = L.vw <= 900;
   L.cy = (L.sh - L.vh) / 2;
   const { vw, vh, sh, m } = L;
-  F.holdW = hold.offsetWidth;
+  hold.style.setProperty('--far', '0px'); F.holdW = hold.offsetWidth;
   if (!studio) { F.words = words.map((w) => w.offsetWidth); F.row = parseFloat(getComputedStyle(wheel).fontSize) * 1.17; }
   $('film').style.height = px(END * sh + vh * (more ? 2 : 1));
   stops.forEach((p) => { p.el.style.top = px(p.at * sh); });
@@ -1066,7 +1066,18 @@ function measureIsland() { // šířka ostrůvku podle textu
   const tw = w.offsetWidth + 1; w.style.display = ''; // ne getBoundingClientRect: ostrůvek může být zrovna zmenšený
   isl.style.setProperty('--iw', px(44 + tw + 20 + isl.querySelector('.isl-go').offsetWidth + 16));
 }
-const label = (t) => { if (islT.firstElementChild.textContent !== t) { islT.firstElementChild.textContent = t; measureIsland(); } };
+const label = (t) => {
+  if (islT.firstElementChild.textContent === t) return;
+  islT.firstElementChild.textContent = t;
+  measureIsland();
+  if (!calm && body.classList.contains('in')) {
+    isl.animate([
+      { transform: 'translateX(-50%) scale(1.06, 0.92)' },
+      { transform: 'translateX(-50%) scale(0.985, 1.03)', offset: 0.45 },
+      { transform: 'translateX(-50%) scale(1, 1)' },
+    ], { duration: 480, easing: curve('--spring') });
+  }
+};
 const tint = (a) => { html.style.backgroundColor = a?.bg || ''; meta.content = a?.bg || '#00C2F5'; };
 function enter(n) {
   const a = scenes[n], b = scenes[cur];
@@ -1235,7 +1246,7 @@ function endHold() {
 }
 const runDemo = () => answer(alive());
 let hintT = 0;
-function pill(text) { hold.classList.toggle('longer', text !== 'Drž'); hold.firstElementChild.textContent = text; F.holdW = hold.offsetWidth; wake(); }
+function pill(text) { hold.classList.toggle('longer', text !== 'Drž'); hold.firstElementChild.textContent = text; hold.style.setProperty('--far', '0px'); F.holdW = hold.offsetWidth; wake(); }
 function hint(e) { // krátké ťuknutí nestačí, tlačítko to řekne
   if (e.type !== 'pointerup' || held || !hold.classList.contains('down')) return;
   clearTimeout(hintT); pill('Drž dýl'); hintT = setTimeout(pill, 1900, 'Drž');

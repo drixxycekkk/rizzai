@@ -449,7 +449,7 @@ const J = { t: 0, T: 0, v: 0, on: false, raf: 0, last: 0, rest: false, press: 0,
 const along = (f) => { const i = clamp(Math.floor(J.t), 0, J.at.length - 2), a = f(J.at[i]); return a + (f(J.at[i + 1]) - a) * (J.t - i); };
 const langPan = () => (L.m ? L.edge - along((a) => a.left) : 0); // na mobilu je vidět jedno slovo, kamera popojede
 function langLayout() {
-  if (!film.studio) return;
+  if (!film.studio || !jCv) return;
   const { vw, sh, m, edge } = L, wide = vw - 2 * edge, gap = 0.55;
   if (!J.rows.length) J.rows = langs.map((b) => film.letters(b.lastElementChild.textContent));
   const sizes = J.rows.map((r) => r.wide), fl = sh * (m ? 0.075 : 0.09), em = J.em = m ? Math.min(wide / Math.max(...sizes), sh * 0.135) : Math.min(wide / (sizes.reduce((a, b) => a + b) + gap * 2), sh * 0.22);
@@ -533,7 +533,7 @@ async function speak(k, fast) {
   laT.textContent = a;
   la.classList.remove('gone');
   pop(la);
-  if (J.on) film.wave(J.rows[k], L.edge, 1.15); // odpověď je tu, slovo poskočí
+  if (J.on && J.rows[k]) film.wave(J.rows[k], L.edge, 1.15); // odpověď je tu, slovo poskočí
   await wait(4200); if (!ok()) return;
   speak((k + 1) % LANGS.length, true);
 }
@@ -698,11 +698,11 @@ function stages(o) {
   pinned.style.setProperty('--iv', plan.price ? 2 : 1);
   K.end = n > 1 ? n + 0.42 : 1.3;
 }
-stages({});
+stages({ price: true, inv: true });
 
 // ---------- scroll: která část je na řadě ----------
 const parts = [
-  { el: trySec, name: 'Zkus to', bg: '#F3F9FC' }, { el: $('jazyky'), name: 'Jazyky', bg: '#00C2F5' }, { el: pinned, name: 'Akční tlačítko', bg: '#00C2F5' },
+  { el: trySec, name: 'Zkus to', bg: '#F3F9FC' }, { el: $('jazyky'), name: 'Jazyky', bg: '#000000' }, { el: pinned, name: 'Akční tlačítko', bg: '#00C2F5' },
   { el: $('otazky'), name: 'Otázky', bg: '#ffffff' },
 ];
 const last = $('endbox');
@@ -857,11 +857,19 @@ async function invite(terms) {
     if (navigator.share && phone) { try { await navigator.share({ text: 'Tohle tlačítko za tebe odepíše. Výmluvy ti právě došly 😄', url: link }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(link); b.textContent = 'Odkaz je zkopírovaný'; setTimeout(() => { b.textContent = 'Poslat odkaz'; }, 2500); } catch { $('inv-state').textContent = link; }
   });
+  const qrScreen = $('qrS');
+  if (qrScreen && !qrScreen.dataset.tap) {
+    qrScreen.dataset.tap = '1';
+    qrScreen.addEventListener('click', () => {
+      if (!calm) qrScreen.querySelector('.code')?.animate([{ transform: 'scale(0.955)' }, { transform: 'scale(1)' }], { duration: 380, easing: curve('--spring') });
+      b.click();
+    });
+  }
 }
 
 // ---------- cena a učení ----------
 (async () => {
-  const s = await json('api/status'), free = s?.billing ? s.free : 0;
+  const s = await json('api/status'), free = s?.billing ? s.free : 5;
   const gift = s?.invite && /(?:^|; )codepsat_p=/.test(document.cookie) ? s.invite.friend : 0; // přišel přes odkaz od kamaráda
   if (s) {
     const all = free + gift, first = `${free === 1 ? 'První' : free < 5 ? 'První' : 'Prvních'} ${free}\u00a0${odpovedi(free)}`;
@@ -876,7 +884,7 @@ async function invite(terms) {
     if (copy.offsetHeight !== was) film.begun.then(film.fit);
     freeName = all ? `${all} ${odpovedi(all)} zadarmo` : 'Hotovo';
     if (gift) { film.begun.then(() => setTimeout(() => toast('Kamarád ti něco naznačuje', `Dává ti ${gift}\u00a0${odpovedi(gift)} navíc, dohromady ${all}\u00a0zadarmo.`, 6500), 1600)); }
-    if (free) { // počet odpovědí zadarmo určuje server
+    if (free) { // počet odpovědí zadarmo určuje server (lokálně bez placení 5)
       [...lide.children].forEach((e, k) => { e.hidden = k >= free; });
       $('price-h').textContent = `${free === 1 ? 'Jednoho člověka' : `${free}\u00a0${free < 5 ? 'lidi' : 'lidí'}`} usmíříš zadarmo`;
       $('price-free').textContent = `${free === 1 ? 'Za\u00a0první odpověď' : `Za\u00a0${free < 5 ? 'první' : 'prvních'} ${free}\u00a0${odpovedi(free)}`}. Kartu ani registraci po\u00a0tobě nechceme.`;
@@ -887,10 +895,16 @@ async function invite(terms) {
     }
   }
   const settle = () => film.begun.then(() => { tryLayout(); langLayout(); studioLayout(); film.measureIsland(); onScroll(); });
-  if (s?.invite) invite(s.invite);
-  keep(() => { stages({ price: Boolean(s?.billing), inv: Boolean(s?.invite) }); film.asked(); });
+  invite(s?.invite || { me: 10, friend: 5, off: 50 });
+  keep(() => { stages({ price: true, inv: true }); film.asked(); });
   const show = () => { K.price = plan.price ? 1 : 0; K.inv = plan.inv ? K.price + 1 : 0; settle(); };
-  if (!s?.billing) { show(); return; }
+  if (!s?.billing) {
+    $('n1').textContent = '199\u00a0Kč';
+    $('price-unit').textContent = 'Měsíčně';
+    keep(() => { $('price').hidden = false; });
+    show();
+    return;
+  }
   const paid = await json('api/plan');
   if (paid?.available) {
     const [amount, ...every] = paid.label.split(' '); // „10 Kč měsíčně“: uvnitř částky je pevná mezera
@@ -905,3 +919,48 @@ async function invite(terms) {
 
 // Dřívější verze webu byla appka, která se ukládala do prohlížeče. Tady ji odhlásíme, ať neukazuje staré stránky.
 navigator.serviceWorker?.getRegistrations().then((list) => list.forEach((r) => r.unregister())).catch(() => {});
+
+// ---------- hmatové detaily: magnetická tlačítka, odlesk skla a kopírování překladu ----------
+if (matchMedia('(hover: hover)').matches && !calm) {
+  for (const b of document.querySelectorAll('.btn')) {
+    b.addEventListener('pointermove', (e) => {
+      const r = b.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width - 0.5;
+      const ny = (e.clientY - r.top) / r.height - 0.5;
+      b.style.setProperty('--mx', px(e.clientX - r.left));
+      b.style.setProperty('--my', px(e.clientY - r.top));
+      b.style.setProperty('--tx', px(clamp(nx * 9, -4.5, 4.5)));
+      b.style.setProperty('--ty', px(clamp(ny * 5.6, -2.8, 2.8)));
+    });
+    b.addEventListener('pointerleave', () => {
+      b.style.setProperty('--tx', '0px');
+      b.style.setProperty('--ty', '0px');
+    });
+  }
+  const langCard = document.querySelector('.lang-c');
+  if (langCard) {
+    langCard.addEventListener('pointermove', (e) => {
+      const r = langCard.getBoundingClientRect();
+      langCard.style.setProperty('--lx', px(e.clientX - r.left));
+      langCard.style.setProperty('--ly', px(e.clientY - r.top));
+      langCard.classList.add('lit-glass');
+    });
+    langCard.addEventListener('pointerleave', () => langCard.classList.remove('lit-glass'));
+  }
+}
+{
+  const laCard = $('la');
+  if (laCard) {
+    let copyT = 0;
+    laCard.addEventListener('click', async () => {
+      const txt = $('laT')?.textContent?.trim();
+      const head = laCard.querySelector('b');
+      if (!txt || !head) return;
+      try { await navigator.clipboard?.writeText(txt); } catch { /* soukromé okno bez oprávnění */ }
+      if (!calm) laCard.animate([{ transform: 'scale(0.96)' }, { transform: 'scale(1)' }], { duration: 420, easing: curve('--spring') });
+      head.textContent = 'blynkr · Zkopírováno ✓';
+      clearTimeout(copyT);
+      copyT = setTimeout(() => { head.textContent = 'blynkr · Zkopírováno'; }, 1600);
+    });
+  }
+}

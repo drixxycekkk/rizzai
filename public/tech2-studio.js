@@ -3,10 +3,10 @@
 // Aby displej přesně seděl, vrací screenMatrix() matici pro CSS.
 // Jednotky: body obrazovky. Osy jako v CSS: x doprava, y dolů, z k divákovi. Kamera stojí v bodě (0, 0, f), střed obrazovky je (0, 0).
 
-export const SCREEN = { w: 402, h: 874, r: 62 };     // iPhone 16 Pro v bodech iOS
-const BORDER = 13;                                   // od displeje k okraji těla (černý rámeček + kov)
-const W = SCREEN.w + 2 * BORDER, H = SCREEN.h + 2 * BORDER, D0 = 48;
-const EDGE = 7;                                      // zaoblení hrany kovového rámu
+export const SCREEN = { w: 402, h: 874, r: 62 };     // obrazovka v bodech iOS (zůstává kvůli přesnému překryvu HTML)
+const BORDER = 9.5;                                  // tenký rámeček iPhone 18 Pro Max (černý rámeček + kov)
+const W = SCREEN.w + 2 * BORDER, H = SCREEN.h + 2 * BORDER, D0 = 45;
+const EDGE = 6.5;                                    // zaoblení hrany kovového rámu
 export const ACTION = { x: -W / 2, y: -H / 2 + 190, z: 0 }; // střed akčního tlačítka
 export const TOP = -H / 2;
 
@@ -54,20 +54,28 @@ function buildPhone() {
   face(out, -D0 / 2, -1, 4, EDGE);
   face(out, D0 / 2 + 0.05, 1, 1, EDGE - 0.4);
 
-  // fotoaparát na zádech; je vidět při úvodní otočce
-  const cx = W / 2 - 98, cy = -H / 2 + 100, z0 = -D0 / 2, plate = outline(172, 176, 50, 2.5, 12, cx, cy);
+  // fotoaparát na zádech: široké Pro Max plato přes celou šířku; je vidět při úvodní otočce
+  const cy = -H / 2 + 114, z0 = -D0 / 2, plate = outline(W - 44, 176, 50, 2.5, 14, 0, cy);
   const lift = (h, r, m, pts) => {
     const p = [[0, 0.5, 1, 0], [0, -h + r, 1, 0]];
     for (let j = 1; j <= 5; j++) { const f = (Math.PI / 2) * (j / 5); p.push([r * (1 - Math.cos(f)), -h + r * (1 - Math.sin(f)), Math.cos(f), -Math.sin(f)]); }
     strip(p.map(([inset, z, no, nz]) => pts.map(([x, y, nx, ny]) => put([x - nx * inset, y - ny * inset, z0 + z], [nx * no, ny * no, nz], m))));
   };
-  lift(6, 5, 4, plate); face(plate, z0 - 6, -1, 4, 5, [cx, cy]);
-  const circle = (x, y, r) => Array.from({ length: 40 }, (_, i) => { const t = (i / 40) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); return [x + c * r, y + s * r, c, s]; });
-  for (const [x, y] of [[cx + 40, cy - 42], [cx + 40, cy + 42], [cx - 42, cy]]) {
-    const o = circle(x, y, 37), i = circle(x, y, 30);
+  lift(6, 5, 4, plate); face(plate, z0 - 6, -1, 4, 5, [0, cy]);
+  const circle = (x, y, r, segs = 40) => Array.from({ length: segs }, (_, i) => { const t = (i / segs) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); return [x + c * r, y + s * r, c, s]; });
+  const cx = W / 2 - 114;
+  for (const [x, y] of [[cx + 42, cy - 42], [cx + 42, cy + 42], [cx - 42, cy]]) {
+    const o = circle(x, y, 39), i = circle(x, y, 32);
     strip([[o, 0.5, 1, 0], [o, -13, 1, 0]].map(([p, z, no, nz]) => p.map(([a, b, nx, ny]) => put([a, b, z0 - 6 + z], [nx * no, ny * no, nz], 7))));
     strip([[o, -13], [i, -14]].map(([p, z]) => p.map(([a, b, nx, ny]) => put([a, b, z0 - 6 + z], [nx * 0.14, ny * 0.14, -0.99], 7))));
     fan(i.map(([a, b, nx, ny]) => put([a, b, z0 - 6 - 12], [nx * 0.3, ny * 0.3, -0.95], 6)), put([x, y, z0 - 6 - 12.6], [0, 0, -1], 6));
+  }
+  // blesk a LiDAR na levé straně širokého plata
+  const lx = -W / 2 + 78;
+  for (const [y, mat] of [[cy - 36, 7], [cy + 36, 6]]) {
+    const r0 = circle(lx, y, 14, 24), r1 = circle(lx, y, 11, 24);
+    strip([[r0, 0.4, 1, 0], [r0, -2.2, 1, 0]].map(([p, z, no, nz]) => p.map(([a, b, nx, ny]) => put([a, b, z0 - 6 + z], [nx * no, ny * no, nz], 7))));
+    fan(r1.map(([a, b, nx, ny]) => put([a, b, z0 - 6 - 1.6], [nx * 0.2, ny * 0.2, -0.98], mat)), put([lx, y, z0 - 6 - 1.8], [0, 0, -1], mat));
   }
 
   // tlačítka: pilulky vystouplé z boku, kolem nich tmavá spára
@@ -86,6 +94,7 @@ function buildPhone() {
   button(-1, -H / 2 + 268, 66, 19, 3.4, 2);
   button(-1, -H / 2 + 348, 66, 19, 3.4, 2);
   button(1, -H / 2 + 304, 104, 19, 3.4, 2);
+  button(1, H / 2 - 250, 74, 15, 1.4, 2); // Camera Control
   return { v: new Float32Array(v), i: new Uint16Array(idx) };
 }
 
@@ -112,9 +121,10 @@ const ROOM = `
 uniform float uF, uY, uZw, uRc, uLit; uniform vec2 uAim;
 float studio(vec3 p, float up){
   float u = up * up * (3.0 - 2.0 * up); vec2 a = (p.xy - uAim) / uSize;
-  float pool = exp(-a.x * a.x * 0.62 - a.y * a.y * 0.97);
-  float wall = 0.80 + 0.36 * pool - 0.10 * smoothstep(0.1, 1.1, a.y);
-  float flr = 0.90 + 0.24 * exp(-a.x * a.x * 0.55) - 0.12 * smoothstep(0.2, 1.4, (p.z + uZw) / uSize);
+  float pool = exp(-a.x * a.x * 0.56 - a.y * a.y * 0.88);
+  float vig = smoothstep(0.6, 2.2, length(p.xy / uSize)); // rohy studia jdou do hlubší modré
+  float wall = 0.76 + 0.42 * pool - 0.12 * smoothstep(0.1, 1.1, a.y) - 0.09 * vig;
+  float flr = 0.88 + 0.28 * exp(-a.x * a.x * 0.50) - 0.14 * smoothstep(0.2, 1.4, (p.z + uZw) / uSize);
   return mix(wall, flr, u) - 0.07 * sin(up * 3.1416);
 }
 float dim(float l, vec3 p, float up){ float u = up * up * (3.0 - 2.0 * up); return l * mix(0.10, 1.0, uLit) + 0.34 * lamp(p, normalize(vec3(0.0, -u, 1.001 - u))); }`;
@@ -267,19 +277,19 @@ void main(){
   }
   if (vM == 3) { o = vec4(vec3(0.02, 0.024, 0.03), 1.0); return; }
   vec3 c;
-  if (vM == 4) c = vec3(0.020, 0.022, 0.026) * (0.5 + 1.5 * max(n.y * 0.5 + 0.5, 0.0)) + env(reflect(-v, n), 0.30 + bend) * (0.055 + 0.5 * fr);
-  else if (vM == 6) c = vec3(0.004, 0.006, 0.010) + env(reflect(-v, n), 0.02) * vec3(0.10, 0.13, 0.20) * (1.0 + 4.0 * fr);
-  else { // tmavý titan: odraz rozmazaný napříč bokem
-    vec3 f0 = vM == 7 ? vec3(0.42, 0.43, 0.45) : vec3(0.36, 0.37, 0.39), acc = vec3(0.0);
+  if (vM == 4) c = vec3(0.007, 0.008, 0.010) * (0.5 + 1.5 * max(n.y * 0.5 + 0.5, 0.0)) + env(reflect(-v, n), 0.30 + bend) * (0.035 + 0.34 * fr);
+  else if (vM == 6) c = vec3(0.003, 0.005, 0.010) + env(reflect(-v, n), 0.02) * vec3(0.08, 0.12, 0.22) * (1.0 + 4.0 * fr);
+  else { // černý titan (Matte Space Black): hluboká černá s čistým odleskem na hranách
+    vec3 f0 = vM == 7 ? vec3(0.11, 0.115, 0.135) : vec3(0.065, 0.070, 0.082), acc = vec3(0.0);
     float edge = abs(n.z);
     for (int i = 0; i < 5; i++) {
       float k = (float(i) - 2.0) * 0.06;
       acc += env(reflect(-v, normalize(n + vec3(0.0, k * 0.4, k) * (1.0 - edge * 0.5))), 0.07 + bend);
     }
-    c = acc / 5.0 * mix(f0, vec3(1.0), fr) + vec3(0.010, 0.011, 0.013);
+    c = acc / 5.0 * mix(f0, vec3(0.76), fr) + vec3(0.004, 0.0045, 0.006);
     // proužky antén
-    float ax = abs(vP.x) > ${W / 2 - 9}.0 ? abs(abs(vP.y) - ${H / 2 - 104}.0) : (abs(vP.y) > ${H / 2 - 9}.0 ? abs(abs(vP.x) - ${W / 2 - 104}.0) : 99.0);
-    if (vM == 0) c = mix(c * 0.62 + vec3(0.012), c, smoothstep(1.4, 1.4 + max(fwidth(ax), 0.5), ax));
+    float ax = abs(vP.x) > ${(W / 2 - 9).toFixed(1)} ? abs(abs(vP.y) - ${(H / 2 - 104).toFixed(1)}) : (abs(vP.y) > ${(H / 2 - 9).toFixed(1)} ? abs(abs(vP.x) - ${(W / 2 - 104).toFixed(1)}) : 99.0);
+    if (vM == 0) c = mix(c * 0.48 + vec3(0.003), c, smoothstep(1.4, 1.4 + max(fwidth(ax), 0.5), ax));
   }
   o = vec4(dither(tone(c)), 1.0);
 }`;
@@ -307,17 +317,17 @@ void main(){
     c *= mix(vec3(1.0), vec3(0.42, 0.72, 0.84), (0.42 * a + 0.30 * b) * uGl.y);
     if (d < 1.5 * one) {
       vec2 e = vec2(1.0, 0.0), n = normalize(vec2(sd(p + e.xy) - sd(p - e.xy), sd(p + e.yx) - sd(p - e.yx)) + 1e-5);
-      float t = clamp(-d / (0.44 * H), 0.0, 1.0), h = sqrt(max(1.0 - (1.0 - t) * (1.0 - t), 0.0)), slope = (1.0 - t) / max(h, 0.10);
-      vec3 T = refract(vec3(0.0, 0.0, -1.0), normalize(vec3(n * slope, 1.0)), 1.0 / 1.46);
-      vec2 s = T.xy / max(-T.z, 0.25) * H * (0.15 + 0.36 * h) * uGl.y, q = px + s - p * 0.035 * uGl.y;
-      vec4 g0 = pic(q + s * 0.05); vec3 g = vec3(pic(q).r, g0.g, pic(q + s * 0.10).b);
-      float letter = smoothstep(0.02, 0.62, g0.a), f = dot(n, normalize(vec2(-0.55 + uGl.w, 0.83))), rim = pow(1.0 - t, 2.4);
-      g += vec3(0.16, 0.10, 0.05) * (0.35 + 0.65 * smoothstep(-1.0, 1.0, p.y / H));                  // sklo je o kousek světlejší než válec
+      float t = clamp(-d / (0.26 * H), 0.0, 1.0), h = sqrt(max(1.0 - (1.0 - t) * (1.0 - t), 0.0)), slope = (1.0 - t) / max(h, 0.14);
+      vec3 T = refract(vec3(0.0, 0.0, -1.0), normalize(vec3(n * slope, 1.0)), 1.0 / 1.24);
+      vec2 s = T.xy / max(-T.z, 0.3) * H * (0.07 + 0.16 * h) * uGl.y, q = px + s - p * 0.02 * uGl.y;
+      vec4 g0 = pic(q + s * 0.04); vec3 g = vec3(pic(q).r, g0.g, pic(q + s * 0.08).b);
+      float letter = smoothstep(0.02, 0.62, g0.a), f = dot(n, normalize(vec2(-0.55 + uGl.w, 0.83))), rim = pow(1.0 - t, 2.6);
+      g += vec3(0.10, 0.07, 0.04) * (0.35 + 0.65 * smoothstep(-1.0, 1.0, p.y / H));                  // jemný skleněný nádech
       g = mix(g, vec3(1.0), letter);
-      g += rim * (0.05 + 0.34 * pow(max(f, 0.0), 2.0) + 0.20 * pow(max(-f, 0.0), 2.0)) * (1.0 - 0.6 * letter);
-      g *= 1.0 - 0.16 * rim * (1.0 - abs(f));                                                          // boky, kam světlo nejde, jsou hlubší
-      float line = smoothstep(1.7 * one, 0.35 * one, abs(d + 1.15 * one));                              // ostrá světlá hrana
-      g += line * (0.16 + 0.84 * pow(abs(f), 2.2)) * mix(0.62, 0.95, step(0.0, f));
+      g += rim * (0.04 + 0.22 * pow(max(f, 0.0), 2.2) + 0.14 * pow(max(-f, 0.0), 2.2)) * (1.0 - 0.65 * letter);
+      g *= 1.0 - 0.10 * rim * (1.0 - abs(f));
+      float line = smoothstep(1.5 * one, 0.35 * one, abs(d + 1.05 * one));                           // čistá tenká skleněná hrana
+      g += line * (0.14 + 0.72 * pow(abs(f), 2.2)) * mix(0.55, 0.88, step(0.0, f));
       c = mix(c, min(g, 1.0), smoothstep(0.75 * one, -0.75 * one, d) * uGl.y);
     }
   }
