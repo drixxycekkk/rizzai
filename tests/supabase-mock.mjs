@@ -15,8 +15,8 @@ export async function database(...files) {
 const ident = (s) => { if (!/^[a-z_]+$/.test(s)) throw new Error(`divný název ${s}`); return `"${s}"`; };
 const readBody = (req) => new Promise((r) => { const b = []; req.on('data', (c) => b.push(c)); req.on('end', () => r(Buffer.concat(b))); });
 
-/** Zkouška výpadku: wait = za kolik ms odpoví, fail = vrací chybu, only = jen u adres, které sedí. */
-export const trouble = { wait: 0, fail: false, only: null };
+/** Zkouška výpadku: wait = za kolik ms odpoví, after = zpoždění až po dotazu, fail = vrací chybu, only = jen u adres, které sedí. */
+export const trouble = { wait: 0, after: 0, fail: false, only: null };
 
 /** Úložiště souborů: složka, kterou je potřeba nejdřív založit, a v ní soubory. bearer = chce klíč i v Authorization. */
 export const disk = { bucket: null, bearer: false, all: new Map() };
@@ -117,6 +117,8 @@ export function supabase(db, port) {
         }
         return [405, {}];
       });
+      const after = (!trouble.only || trouble.only.test(req.url)) ? trouble.after : 0;
+      if (after) await new Promise((r) => setTimeout(r, after));
       send(...out);
     } catch (e) {
       send(400, { code: e.code, message: e.message });

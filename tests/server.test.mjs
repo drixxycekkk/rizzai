@@ -118,6 +118,10 @@ const stripe = http.createServer(async (req, res) => {
   if (req.url.startsWith('/v1/checkout/sessions/cs_test_1') && req.method === 'GET') {
     return send({ id: 'cs_test_1', object: 'checkout.session', status: sessionStatus, url: sessionStatus === 'open' ? 'https://checkout.stripe.test/c/pay/cs_test_1' : null, subscription: sessionStatus === 'complete' ? 'sub_1' : null });
   }
+  if (req.url.startsWith('/v1/subscriptions?') && req.method === 'GET') {
+    const customer = new URL(req.url, 'http://x').searchParams.get('customer');
+    return send({ object: 'list', data: [...subState.values()].filter((s) => s.customer === customer), has_more: false });
+  }
   const subId = req.url.match(/^\/v1\/subscriptions\/([\w-]+)/)?.[1];
   if (subId && subState.has(subId)) return send(subState.get(subId));
   if (req.url.startsWith('/v1/subscriptions/sub_1')) return send({ id: 'sub_1', object: 'subscription', status: 'active', customer: 'cus_1', cancel_at_period_end: subCancel, metadata: { phone: lastPhone }, items: { object: 'list', data: [{ id: 'si_1', current_period_end: end30 }] } });
@@ -425,19 +429,34 @@ srvD.kill();
 console.log('\n— O: ochrana proti zneužití —');
 {
   const O = 4226, dataO = clean(`${SCRATCH}/data-o`);
-  const srvO = await start('O', O, { ...stripeEnv, CODEPSAT_DATA_DIR: dataO, RAILWAY_ENVIRONMENT: 'production', CODEPSAT_FREE: '50', CODEPSAT_NEW_PER_IP: '2', CODEPSAT_HOUR_CAP: '4', CODEPSAT_API_PER_IP: '3' });
+  const srvO = await start('O', O, { ...stripeEnv, CODEPSAT_DATA_DIR: dataO, RAILWAY_ENVIRONMENT: 'production', CODEPSAT_FREE: '50', CODEPSAT_NEW_PER_IP: '2', CODEPSAT_HOUR_CAP: '5', CODEPSAT_API_PER_IP: '3' });
   const from = (ip) => replyFrom(O, { 'x-real-ip': ip, 'x-forwarded-for': ip });
   const v4 = from('198.51.100.7');
   const a1 = await v4(null); const a2 = await v4(null); const a3 = await v4(null);
   ok('nové zkratky: z jedné sítě nejvýš 2 za den, třetí neprojde a nedostane číslo', !!a1.id && !!a2.id && a3.error === 'ip_cap' && !a3.id && !a3.reply, [a1.error, a2.error, a3]);
+  // vymyšlená čísla zkratek nesmí obejít NEW_PER_IP ani souběhem, ani přes pozvánku, ani pálit volání AI
+  const linkTone = await (await fetch(`http://127.0.0.1:${O}/api/link`, { method: 'POST', headers: { 'x-codepsat-id': 'vymyslene_cislo_s_tonem_1', 'x-real-ip': '198.51.100.9' } })).json();
+  await fetch(`http://127.0.0.1:${O}/api/tone`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-real-ip': '198.51.100.9' }, body: JSON.stringify({ t: linkTone.t, tone: 'flirt' }) });
+  const nTone = claudeSeen.length;
+  const own3 = await v4('vymyslene_cislo_s_tonem_1');
+  ok('…vymyšlené číslo s předem nastaveným tónem nevolá AI a skončí na ip_cap', own3.error === 'ip_cap' && !own3.reply && claudeSeen.length === nTone, [own3, claudeSeen.length - nTone]);
+  const v4w = replyFrom(O, { 'x-real-ip': '198.51.100.7', 'x-forwarded-for': '198.51.100.7', 'x-codepsat-siroky': '1' });
+  const nRace = claudeSeen.length;
+  const [race1, race2] = await Promise.all([v4w('vymyslene_soubeh_zkratka_1', 'ok', { reply: 'r1' }), v4w('vymyslene_soubeh_zkratka_1', 'ok', { reply: 'r2' })]);
+  ok('…dva souběžné požadavky s vymyšleným číslem limit neobejdou a AI se nevolá', race1.error === 'ip_cap' && race2.error === 'ip_cap' && !race1.reply && !race2.reply && claudeSeen.length === nRace, [race1, race2, claudeSeen.length - nRace]);
+  const own1 = await v4('vymyslene_cislo_zkratky_1');
+  ok('…vymyšlené číslo zkratky (server ho nevydal) limit nových zkratek neobejde', own1.error === 'ip_cap' && !own1.reply, own1);
+  const { codeOf } = await import(`${APP}/lib/invites.mjs`);
+  const linkOwn = await (await fetch(`http://127.0.0.1:${O}/api/link`, { method: 'POST', headers: { 'x-codepsat-id': 'vymyslene_cislo_zkratky_1', 'x-real-ip': '198.51.100.8' } })).json();
+  await fetch(`http://127.0.0.1:${O}/api/account`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-real-ip': '198.51.100.8', cookie: `codepsat_p=${codeOf(sha(a1.id))}` }, body: JSON.stringify({ t: linkOwn.t }) });
+  const own2 = await v4('vymyslene_cislo_zkratky_1');
+  ok('…ani po pozvánce k zamítnutému vymyšlenému číslu', own2.error === 'ip_cap' && !own2.reply, own2);
   const b1 = await from('2001:db8:7:7::a')(null); const b2 = await from('2001:db8:7:7:1::b')(null); const b3 = await from('2001:db8:7:7:ffff::c')(null);
   ok('…IPv6: jiná adresa ze stejné /64 je pořád stejná síť', !!b1.id && !!b2.id && b3.error === 'ip_cap' && !b3.id, [b1.error, b2.error, b3]);
   const c1 = await from('2001:db8:7:8::a')(null);
-  ok('…jiná /64 je jiná síť', !!c1.id, c1);
-  const own1 = await v4('vymyslene_cislo_zkratky_1');
-  ok('…vymyšlené číslo zkratky (server ho nevydal) limit nových zkratek neobejde', own1.error === 'ip_cap' && !own1.reply, own1);
+  ok('…jiná /64 je jiná síť', !!c1.id && !!c1.reply && !c1.error, c1);
   const h = await from('203.0.113.50')(a1.id);
-  ok('hodinový strop pro všechny odpovědi zdarma: pátá v hodině neprojde', h.error === 'hour_cap' && /Teď je toho moc/.test(h.title) && !h.reply, h);
+  ok('hodinový strop pro všechny odpovědi zdarma: šestá v hodině neprojde', h.error === 'hour_cap' && /Teď je toho moc/.test(h.title) && !h.reply, h);
   const acc = async (ip) => (await fetch(`http://127.0.0.1:${O}/api/account`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-real-ip': ip }, body: '{}' })).status;
   const st = [await acc('192.0.2.9'), await acc('192.0.2.9'), await acc('192.0.2.9'), await acc('192.0.2.9')];
   ok('ostatní /api: z jedné sítě nejvýš 3 za 10 minut, čtvrtý dostane 429', st[3] === 429 && st.slice(0, 3).every((x) => x !== 429), st);
@@ -622,10 +641,12 @@ let ph = await phoneOf(idY);
 ok('po 8 vlastních zprávách vznikne popis stylu', ph.style?.text === 'Píšeš krátce a malými písmeny.' && ph.style.gender === 'zena' && ph.style.fresh === 0 && ph.style.samples.length === 9, ph.style);
 const sy = claudeSeen.findLast((x) => x.task === 'style');
 ok('…model dostal jen jeho zprávy', sy.text.includes('„jj“') && !sy.text.includes('„ok“') && sy.effort === 'low', sy.text);
+const savedY = (logs.E.match(/učení: uložený přepis/g) || []).length;
 await e3(idY, 'ok', { messages: [them('nova zprava')] });
 let q = replies().at(-1).text;
 ok('další odpověď styl zná: popis, rod a ukázky', q.includes('Takhle uživatel obvykle píše') && q.includes('Píšeš krátce a malými písmeny.') && q.includes('v ženském rodě') && q.includes('- „hele a co vikend“') && q.includes('- „uz letim“'), q);
 tk = await tokenFor(e3, idY);
+await logged('E', /učení: uložený přepis/g, savedY + 1);
 acc = await postJSON(E, '/api/account', { t: tk });
 ok('nastavení ukazuje naučený styl a počet chatů', acc.body.learn.on === true && acc.body.learn.style === 'Píšeš krátce a malými písmeny.' && acc.body.learn.chats === 2, acc.body.learn);
 
@@ -1425,6 +1446,22 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   n = claudeSeen.length;
   await w(w4.id);
   ok('změna tónu v nastavení platí hned pro další odpověď', tone.status === 200 && /víc do flirtu/.test(claudeSeen.slice(n).find((x) => x.task === 'reply')?.text || ''), [tone, claudeSeen.slice(n).map((x) => x.text)]);
+  // souběh /api/reply s vypnutím učení a smazáním „o mně“: doběhlý take nesmí vrátit smazaný styl ani „o mně“ do cache known
+  const wr = await replyFrom(4234, { 'x-codepsat-verze': '5' })(null);
+  const tkr = (await (await fetch('http://127.0.0.1:4234/api/link', { method: 'POST', headers: { 'x-codepsat-id': wr.id } })).json()).t;
+  await postJSON(4234, '/api/about', { t: tkr, about: 'STARE_ABOUT_SOUBEH' });
+  await db.query('update public.codepsat_phones set learn = true, style = $1 where id = $2', [JSON.stringify({ v: 3, text: 'STARY_STYL_SOUBEH', zpravy: [{ k: 'kamarad', t: 'cauky' }] }), sha(wr.id)]);
+  Object.assign(trouble, { wait: 0, after: 250, only: /codepsat_take/ });
+  const inFlight = w(wr.id);
+  await sleep(60);
+  const offR = await postJSON(4234, '/api/learn', { t: tkr, on: false });
+  const clrAbout = await postJSON(4234, '/api/about', { t: tkr, about: '' });
+  await inFlight;
+  Object.assign(trouble, { after: 0, only: null });
+  n = claudeSeen.length;
+  await w(wr.id);
+  const afterPrompt = claudeSeen.slice(n).find((x) => x.task === 'reply')?.text || '';
+  ok('souběh /api/reply s vypnutím učení nevrátí smazaný styl ani „o mně“ do cache', offR.status === 200 && clrAbout.status === 200 && !afterPrompt.includes('STARY_STYL_SOUBEH') && !afterPrompt.includes('STARE_ABOUT_SOUBEH'), afterPrompt);
   s2.kill();
 }
 

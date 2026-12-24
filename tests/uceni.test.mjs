@@ -306,6 +306,41 @@ function world({ row = {}, read, style, shots = new Map() } = {}) {
   await w.hold({ id: 1, reply: 'c' });
   ok('…a po zapnutí se čte znovu, z paměti nic nezbylo', w.seen.read >= 2 && w.chats.length === 1, w.seen.read);
 }
+{
+  // vypnutí učení během nahrávání snímku: snímek nesmí v úložišti zůstat
+  let saving, release;
+  const started = new Promise((r) => { saving = r; });
+  const holdSave = new Promise((r) => { release = r; });
+  const phone = { learn: true, style: null };
+  const chats = []; const shots = new Map();
+  let storedName = 'Adam';
+  const phones = {
+    get: async () => structuredClone(phone), set: async (id, f) => { Object.assign(phone, structuredClone(f)); },
+    chats: {
+      recent: async () => structuredClone([...chats].reverse()),
+      add: async (c) => { const made = { id: chats.length + 1, created_at: '2026-12-23T10:00:00Z', sent: null, outcome: null, ...structuredClone(c) }; chats.push(made); return made; },
+      ids: async () => chats.map(({ id, created_at }) => ({ id, created_at })),
+      update: async (id, f) => { Object.assign(chats.find((c) => c.id === id) || {}, f); },
+      clear: async () => { chats.length = 0; }, purge: async () => {},
+    },
+  };
+  const ai = { model: 'claude-haiku-5-5', read: async () => ({ kind: 'chat', app: 'instagram', names: [], private: false, messages: [me('ahoj'), them('cau')] }), style: async () => ({ text: null }) };
+  const pictures = {
+    save: async (r, x) => { saving(); await holdSave; shots.set(r.id, x); },
+    drop: async (list) => { for (const r of list) shots.delete(r.id); },
+    purge: async () => {},
+    who: () => null, // jmena.json se ještě nestihlo načíst
+    name: async (p, x) => { storedName = x; },
+  };
+  const L = createLearning({ ai, phones, pictures, log: () => {}, days: 0 });
+  L.observe({ phone: 'p', id: 1, reply: 'cau', image: { type: 'image/jpeg', data: '/9g=' } });
+  await started;
+  await L.forget('p');
+  release();
+  await L.drain(); await sleep(20);
+  ok('vypnutí učení během ukládání snímku nezanechá snímek v úložišti', shots.size === 0 && chats.length === 0, { shots: shots.size, chats: chats.length });
+  ok('vypnutí učení smaže jméno z jmena.json i když who() ještě vrací null', storedName === '', storedName);
+}
 
 // ---------- ukázkový chat z návodu ----------
 {

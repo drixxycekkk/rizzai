@@ -1,7 +1,7 @@
 // Porovnání obrazovek bez AI (lib/screen.mjs): stejný chat se pozná i přes jinou kompresi, hodiny nebo oznámení,
 // jiný chat, nová zpráva nebo posun se nikdy nesmí splést se stejným.
 import jpeg from 'jpeg-js';
-import { fingerprint, sameScreen, screenOf, continues } from '../lib/screen.mjs';
+import { fingerprint, sameScreen, sameChat, screenOf, continues } from '../lib/screen.mjs';
 import { chatScreen } from './obrazovka.mjs';
 
 let bad = 0;
@@ -101,7 +101,12 @@ ok('chybějící otisk → jiný (radši znovu přečíst)', !sameScreen(base, n
   ok('oznámení přes jméno, pod ním rozepsaný chat → stejný', sameScreen(await shot(long), await shot(long, { extra: banner })));
   ok('…s jinou poslední zprávou → jiný', !sameScreen(await shot(long), await shot([...long.slice(0, -1), '>prijedu uz v patek'], { extra: banner })));
   ok('…s jinou zprávou uprostřed → jiný', !sameScreen(await shot(long), await shot(long.map((t, i) => (i === 5 ? '>asi nic moc vecer' : t)), { extra: banner })));
+  ok('…jiné jméno v hlavičce bez oznámení → jiný', !sameScreen(await shot(long), await shot(long, { name: 'petra z' })) && !sameScreen(await shot(long, { name: 'marek novak z prace' }), await shot(long, { name: 'petra kralova ze skoly' })));
+  ok('…oznámení přes jméno, ale pod ním nová zpráva nahoře → jiný', !sameScreen(await shot(long), await shot(long, { extra: both(banner, bubble(150)) })));
   ok('oznámení přes jméno v krátkém chatu → radši znovu přečíst', !sameScreen(one, await shot(hi, { extra: banner })));
+  // sameChat: hlavička rozhoduje, jestli se smí porovnávat zprávy proti minulému podržení
+  ok('sameChat: stejné jméno i při změně stavu pod ním nebo oznámení přes hlavičku → stejný chat', sameChat(one, await shot(hi, { sub: 'aktivni pred 5 min' })) && sameChat(one, await shot(hi, { extra: banner })));
+  ok('sameChat: jiné jméno v hlavičce → jiný chat', !sameChat(one, await shot(hi, { name: 'petra z' })) && !sameChat(one, null) && !sameChat(one, { ...one, w: one.w + 1 }));
 }
 
 console.log(bad ? `\n${bad} CHYB` : '\nObrazovky v pořádku');

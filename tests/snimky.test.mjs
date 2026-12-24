@@ -59,6 +59,18 @@ ok('výpadek: řekne si o něm, jméno nechá staré a netvrdí, že něco smaza
 trouble.fail = false;
 await p.save(row(2, '2026-12-25'), picture());
 ok('…a po něm jede dál', p.trouble() === null && Boolean(await p.open(row(2, '2026-12-25'))) && Boolean(await p.open(row(1, '2026-12-25'))));
+// smazání neznámého jména zbytečně nezapisuje; smazání před načtením (nebo po výpadku při startu) počká na load a jméno smaže
+const putsBefore = seen.filter((x) => x.method === 'POST' && x.path.endsWith('/jmena.json')).length;
+await p.name('c'.repeat(64), '');
+const putsAfter = seen.filter((x) => x.method === 'POST' && x.path.endsWith('/jmena.json')).length;
+ok('Supabase: mazání neexistujícího jména neukládá jmena.json znovu', putsAfter === putsBefore, [putsBefore, putsAfter]);
+trouble.fail = true;
+const p2 = createPictures({ dataDir: '/nikde', log: () => {} });
+await sleep(50);
+trouble.fail = false;
+const wasNull = p2.who(A) === null;
+await p2.name(A, '');
+ok('Supabase: po výpadku při startu smazání jména načte jmena.json a jméno vymaže', wasNull && p2.who(A) === null && !/Adam/.test(disk.all.get('jmena.json')?.bytes.toString() || ''), [wasNull, disk.all.get('jmena.json')?.bytes.toString()]);
 server.close();
 
 // ---------- zařízení ----------

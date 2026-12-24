@@ -26,7 +26,7 @@ const { deviceOf } = await import('./lib/device.mjs');
 const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
 const { createLearning, isGuide } = await import('./lib/learning.mjs');
-const { screenOf, sameScreen, continues } = await import('./lib/screen.mjs');
+const { screenOf, sameScreen, sameChat, continues } = await import('./lib/screen.mjs');
 const { joinTalk } = await import('./lib/talk.mjs');
 const { SCENES, sceneOf } = await import('./public/ukazky.js');
 const { tryText, readyReply } = await import('./lib/try.mjs');
@@ -255,6 +255,12 @@ function book(ip, phone, plus) {
 // Chyby, za které nemůže člověk a za které se nic neplatí: do stropů se nepočítají.
 const UNPAID = new Set(['rate_limit', 'network', 'api', 'auth', 'no_model']);
 
+/** Vyčerpala tahle síť dnešní limit nových zkratek (a tahle mezi nimi ještě není)? */
+const newFull = (ip, phone) => {
+  resetIfNewDay();
+  return NEW_PER_IP > 0 && !usage.fresh.has(phone) && (usage.newByIp.get(ip) || 0) >= NEW_PER_IP;
+};
+
 /** Smí z téhle sítě dnes vzniknout další nová zkratka? (Každá nová má odpovědi zdarma.) Každá se počítá jen jednou. */
 function newAllowed(ip, phone) {
   resetIfNewDay();
@@ -293,7 +299,7 @@ setInterval(() => { for (const [phone, s] of shown) if (Date.now() - s.at > SHOW
  */
 async function writeFor(phone, write, fp, mood) {
   const prev = shown.get(phone);
-  if (!prev || Date.now() - prev.at > SHOWN_FOR) return { r: await write(null), before: [] };
+  if (!prev || Date.now() - prev.at > SHOWN_FOR || (prev.fp && fp && !sameChat(prev.fp, fp))) return { r: await write(null), before: [] };
   // same: obrazovka je stejná jako minule (porovnání obrázků bez AI), takže se snímek nečte vůbec
   // next: druhý nápad napsala AI už minule, pošle se hned. Neplatí, když si člověk mezitím změnil tón, co o sobě napsal, nebo vypnul učení.
   const r = await write({ last: prev.last, texts: prev.texts, info: prev.info, full: prev.full, next: sameMood(prev.mood, mood) ? prev.next : null, same: sameScreen(prev.fp, fp) });
@@ -332,21 +338,41 @@ const remember = (phone, used) => { if (used) spices.set(phone, { at: Date.now()
 // Kdo se dlouho neozval, tomu se nastavení načte, zatímco ještě chodí snímek (fromRow), takže se nečeká ani tam.
 const KNOWN_FOR = 12 * 60 * 60 * 1000;
 const known = new Map(); // otisk zkratky → { tone, style, learn, plus, left, at }
+let changedGen = 0; // zvedá se při změně nastavení/předplatného, aby doběhlý phones.take() nevrátil starý stav do known
+const changed = new Map(); // otisk zkratky → číslo poslední změny
+let allChanged = 0; // změna předplatného podle ID ve Stripu bez otisku zkratky
+const markChanged = (phone) => {
+  changedGen += 1;
+  if (!phone) { allChanged = changedGen; return; }
+  changed.delete(phone);
+  changed.set(phone, changedGen);
+  while (changed.size > 5000) changed.delete(changed.keys().next().value);
+};
+const changeOf = (phone) => Math.max(allChanged, changed.get(phone) || 0);
+const dropKnown = (phone) => { markChanged(phone); known.delete(phone); };
 setInterval(() => { for (const [phone, k] of known) if (Date.now() - k.at > KNOWN_FOR) known.delete(phone); while (known.size > 5000) known.delete(known.keys().next().value); }, 10 * 60 * 1000).unref();
 const knownNow = (phone) => { const k = known.get(phone); return k && Date.now() - k.at < KNOWN_FOR ? k : null; };
 /** Zkratka z databáze, která ještě nikdy nic neposlala. Řádek mohl vzniknout i nastavením, nebo teprve touhle odpovědí. */
 const neverUsed = (row) => !row?.last_used_at || Date.now() - new Date(row.created_at) < 10 * 60 * 1000;
 const pays = (r) => Boolean(r?.plus_until && new Date(r.plus_until) > new Date());
 const fromRow = (r) => ({ tone: r.tone ?? null, style: r.style ?? null, learn: r.learn ?? null, about: r.about ?? null, plus: pays(r), left: FREE - (r.free_used || 0) });
+const NO_DB = Symbol('no_db'); // odlišuje chybu/timeout databáze od prázdného řádku (nové zkratky)
 const inTime = (work, ms) => { let t; return Promise.race([work, new Promise((_, no) => { t = setTimeout(() => no(new Error(`databáze neodpověděla do ${ms / 1000} s`)), ms); })]).finally(() => clearTimeout(t)); };
 const saveSettings = phones.set;
 phones.set = (phone, fields) => {
+  markChanged(phone);
   const k = known.get(phone);
   if (k) for (const f of ['tone', 'style', 'learn', 'about']) if (f in fields) k[f] = fields[f];
   return saveSettings(phone, fields);
 };
 const savePlan = phones.setPlan;
-phones.setPlan = async (match, fields) => { const out = await savePlan(match, fields); if (match.phone) known.delete(match.phone); else known.clear(); return out; };
+phones.setPlan = async (match, fields) => {
+  markChanged(match.phone);
+  const out = await savePlan(match, fields);
+  markChanged(match.phone);
+  if (match.phone) known.delete(match.phone); else known.clear();
+  return out;
+};
 /** Podle jakého nastavení byl návrh napsaný. Že se mezitím něco naučil, nevadí. Vypnuté učení (styl zmizel) ano. */
 const moodOf = (s) => ({ set: JSON.stringify([s.tone || null, s.about || null]), style: Boolean(s.style) });
 const sameMood = (was, now) => was?.set === now.set && (now.style || !was.style);
@@ -410,6 +436,9 @@ function okTitle(left, lead = 'Zkopírováno', end = ', stačí vložit') {
 
 async function reply(req, res) {
   const started = Date.now();
+  let closed = false;
+  res.once('close', () => { closed = true; });
+  const gone = () => closed || res.closed || res.destroyed;
 
   // Číslo zkratky. Když ho zkratka ještě nemá (první použití), dostane nové a uloží si ho.
   // Zkratka od verze 4 pošle i číslo ze starší zkratky codepsat. Platí, jen když vlastní ještě nemá: předplatné i nastavení
@@ -423,8 +452,10 @@ async function reply(req, res) {
   const fresh = validPhoneId(sent) ? null : newPhoneId();
   const phone = phoneKey(fresh || sent);
   // nastavení a styl se načítají hned, zatímco ještě chodí snímek
-  const early = billing.enabled && ai.available && !fresh && !knownNow(phone) ? phones.get(phone).catch(() => null) : null;
+  const earlyAt = changeOf(phone);
+  const early = billing.enabled && ai.available && !fresh && !knownNow(phone) ? phones.get(phone).catch(() => NO_DB) : null;
   const raw = await readRaw(req);
+  if (gone()) return undefined;
   // Co si má zkratka uložit. Od verze 5 vizitku s adresou i číslem, takže se umí sama přestěhovat. Verze 4 má na adresu zvláštní soubor.
   const keep = version >= 5 ? cardFor(homeFor(req), fresh || sent) : fresh || sent;
   const move = version === 4 && SERVER_URL && serverReady && new URL(SERVER_URL).host !== String(req.headers.host || '').toLowerCase();
@@ -439,6 +470,7 @@ async function reply(req, res) {
 
   if (!ai.available) return fail('ai_off');
   const image = await imageFrom(raw, req.headers['content-type']);
+  if (gone()) return undefined;
   if (!image) return fail('image');
   const type = imageType(image);
   if (!type) return fail('format');
@@ -452,6 +484,7 @@ async function reply(req, res) {
   // Kolik se jich píše naráz. Zapíše se hned při kontrole, ještě před prvním čekáním: jinak by desítky snímků poslané naráz prošly všechny.
   let working = false;
   const enter = () => {
+    if (gone() || working) return false;
     if ((busyPhone.get(phone) || 0) >= 2 || (BUSY_IP > 0 && (busyIp.get(ip) || 0) >= BUSY_IP)) return false;
     inc(busyPhone, phone);
     inc(busyIp, ip);
@@ -459,181 +492,227 @@ async function reply(req, res) {
     return true;
   };
   const leave = () => { if (working) { working = false; dec(busyPhone, phone); dec(busyIp, ip); } };
-  if (res.destroyed) return undefined; // zkratka to mezitím vzdala: „close“ už proběhlo a počítadla by neměl kdo vrátit
+  if (gone()) return undefined; // zkratka to mezitím vzdala: „close“ už proběhlo a počítadla by neměl kdo vrátit
   if (!enter()) return fail('busy_ip');
-  res.once('close', leave);
-
-  // Odpovědi zdarma a předplatné (jen se zapnutým placením). Odpověď se odečte hned a vrátí se, když se nepovede.
-  let plan = { plus: false, left: null, taken: false, tone: null, style: null, learn: false };
   const controller = new AbortController();
-  res.once('close', () => { if (!res.writableEnded) controller.abort(); }); // zkratka to vzdala, ať se nepíše dál
-  // Do stropů se odpověď počítá, jakmile se začne psát. Vrací kód stropu, nebo null.
-  let booked = null;
-  const admit = (plus) => {
-    const code = capFor(ip, phone, plus);
-    if (!code) booked = { plus, undo: book(ip, phone, plus) };
-    return code;
-  };
-  const small = await shrink(image, type); // menší snímek = rychlejší a levnější odpověď
-  // limit API platí pro to, co se pošle: velký snímek z počítače se po zmenšení většinou vejde
-  if (small.tooBig || small.data.length > MAX_IMAGE) return fail('too_large');
-  const picture = { type: small.type, data: small.data.toString('base64') };
-  const wide = req.headers['x-codepsat-siroky'] === '1'; // snímek z počítače, posílá to stránka /napsat
-  const [fp, lighter] = wide ? [null, null] : await Promise.all([screenOf(small.data, small.type), smaller(small.data, small.type)]); // otisk obrazovky, podle něj se pozná další podržení ve stejném chatu
-  // Dvojité podržení: člověk podržel znovu, než přišla první odpověď (myslel si, že to nejde). Stejná obrazovka se už píše,
-  // druhé podržení proto počká na první a dostane stejnou odpověď. Neodečte se druhá odpověď zdarma ani se neplatí AI dvakrát.
-  const hash = crypto.createHash('sha1').update(small.data).digest('base64');
-  const twin = inflight.get(phone);
-  if (twin && (twin.hash === hash || (fp && sameScreen(twin.fp, fp)))) {
-    leave(); // jen čeká, nic se tu nepíše: třetí netrpělivé podržení kvůli tomu nesmí dostat „Ještě píšu“
-    const body = await twin.done;
-    if (body?.reply || SETTLED.has(body?.error)) { stats.hit('dvojite_podrzeni'); log('odpověď: dvojité podržení, posílám tu samou'); return sendJSON(res, 200, { ...extra, ...body }); }
-    if (!res.destroyed && !enter()) return fail('busy_ip');
-  }
-  if (res.destroyed) return undefined; // jinak by na ni další podržení čekalo navždy
+  res.once('close', () => { leave(); if (!res.writableEnded) controller.abort(); }); // zkratka to vzdala, ať se nepíše dál
+  let mine = null;
   let settle = () => {};
-  const mine = { fp, hash, done: new Promise((ok) => { settle = ok; }) };
-  inflight.set(phone, mine);
-  res.once('close', () => { settle(res.sent || null); if (inflight.get(phone) === mine) inflight.delete(phone); });
-  // Odpověď se čte z menšího snímku (je rychlejší a levnější), přepis na učení z většího. Fotka cizího telefonu se čte velká:
-  // většinou se pozná už tady (flat), jinak si o velkou řekne AI (big).
-  const less = fp?.flat ? lighter : null;
-  const forReply = less ? { type: less.type, data: less.data.toString('base64') } : picture;
-  const talk = talkOf(phone, fp);
-  if (talk) stats.hit('pamet');
-  const smartOkFor = (settings) => !billing.enabled || SMART_FREE || Boolean(settings.plus);
-  const write = (settings) => writeFor(phone, (seen) => ai.reply(
-    { image: forReply, big: less && picture, ...settings, seen, wide, earlier: talk?.messages, recent: recentOf(phone), smartOk: smartOkFor(settings) }, { signal: controller.signal },
-  ), fp, moodOf(settings));
-  let writing = null; // odpověď rozepsaná dřív, než se ozvala databáze
-  let asked = null; // odečtení odpovědi v databázi, i když se ozve až pozdě
-  if (billing.enabled) {
-    const start = (k) => {
-      if (!(k.plus || k.left > 0) || admit(k.plus)) return;
-      writing = write({ ...settingsOf(k), plus: k.plus });
-      writing.catch(() => {}); // chyba se vyřeší níž, až se na odpověď čeká
-    };
-    let k = knownNow(phone) || (fresh ? { plus: false, left: FREE } : null); // o úplně nové zkratce není co zjišťovat
-    const stranger = !k; // o téhle zkratce server zatím nic neví
-    if (k) start(k);
-    asked = phones.take(phone, FREE);
-    asked.catch(() => {});
-    const taking = inTime(asked, DB_WAIT);
-    taking.catch(() => {});
-    if (!k && early) {
-      const row = await Promise.race([early, taking.then(() => null, () => null)]);
-      if (row) { k = fromRow(row); start(k); }
-    }
-    let t = null;
-    // Databáze neodpovídá: odpověď přijde i tak, jen se neodečte a nic se z ní neučí. Stropy proti zneužití platí dál.
-    try { t = await taking || {}; } catch (e) { stats.error('databaze'); log(`úložiště: ${e.message}, odpovídám bez něj`); }
-    // Než pošleme člověka platit: nemá odměny za pozvané kamarády? A neplatí už? (Zpráva o obnovení ze Stripu se může ztratit.)
-    if (t && !t.ok) {
-      const [row, won] = await Promise.all([phones.get(phone).catch(() => null), invites.refresh(phone, codeFrom(req))]);
-      if (won?.claimed || won?.added || pays(await recheck(row))) t = await phones.take(phone, FREE).catch(() => t);
-    }
-    if (t && !t.ok) {
-      controller.abort();
-      known.delete(phone);
-      log('odpověď: odpovědi zdarma došly');
-      return fail('paywall', null, { url: accountUrl(req, phone) });
-    }
-    // Číslo, které server nevydal (vymyšlené), by obešlo limit nových zkratek z jedné sítě. Nová zkratka se proto pozná
-    // i podle databáze: ještě nikdy nic neposlala. Kdo tlačítko používá, ale první odpověď se mu vrátila, nový není.
-    if (t && stranger && !t.plus && t.left === FREE - 1 && neverUsed(await early) && !newAllowed(ip, phone)) {
-      controller.abort();
-      await phones.refund(phone, false).catch((e) => log(`úložiště: ${e.message}`));
-      stats.hit('strop_nove_zkratky');
-      log('odpověď: z téhle sítě už je dnes moc nových zkratek (číslo od zkratky)');
-      return sendJSON(res, 200, { title: TITLE.ip_cap, message: MSG.ip_cap, error: 'ip_cap' });
-    }
-    // i „pár věcí o mně“: bez nich by druhá a další odpověď (psaná dřív, než odpoví databáze) údaje o člověku neznala
-    if (t) known.set(phone, { tone: t.tone ?? null, style: t.style ?? null, learn: t.learn, about: t.about ?? null, plus: Boolean(t.plus), left: t.left ?? 0, at: Date.now() });
-    const learn = t?.learn === true;
-    plan = t ? { plus: Boolean(t.plus), left: t.plus ? null : t.left, taken: true, ...settingsOf(t), learn } : { plus: Boolean(k?.plus), left: null, taken: false, ...settingsOf(k || {}), learn: false };
-    // první použití nové zkratky: učení se zapne a platí, dokud ho člověk v nastavení nevypne
-    if (t?.learn === null && Number(req.headers['x-codepsat-verze']) >= LEARN_SINCE) {
-      plan.learn = true;
-      phones.set(phone, { learn: true, learn_at: new Date().toISOString() }).catch((e) => log(`úložiště (učení): ${e.message}`));
-    }
-  }
-  const giveBack = async () => {
-    if (plan.taken) await phones.refund(phone, plan.plus).catch((e) => log(`úložiště: ${e.message}`));
-    // Databáze se ozvala až po chvíli a odpověď odečetla, i když žádná nepřišla. Vrátí se, jakmile o tom víme.
-    else asked?.then((late) => (late?.ok ? phones.refund(phone, Boolean(late.plus)) : null), () => null).catch((e) => log(`úložiště: ${e.message}`));
-  };
-
-  if (booked && booked.plus !== plan.plus) { booked.undo(); booked = null; } // předplatné mezitím začalo nebo skončilo
-  const capped = booked ? null : admit(plan.plus);
-  if (capped) { controller.abort(); await giveBack(); stats.hit(`strop_${capped}`); log(`odpověď: ${capped}`); return fail(capped); }
-
-  let timedOut = false;
-  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, TIMEOUT);
   try {
-    const { r, before, nth = 1, read } = await (writing || write({ tone: plan.tone, style: plan.style, about: plan.about, plus: plan.plus }));
-    if (!r.readable || !r.reply) {
-      await giveBack(); // odpověď zdarma se vrátí, ale do stropu proti zneužití se volání počítá
-      // chat to byl, jen AI nic nenapsala: „na obrazovce není chat“ by člověka zmátlo
-      if (r.readable) { stats.error('prazdna'); log(`odpověď: AI nic nenapsala (${Date.now() - started} ms)`); return fail('empty'); }
-      log(`odpověď: na snímku není chat (${Date.now() - started} ms)`);
-      const why = r.problem ? `${r.problem.replace(/[.!\s]+$/, '')}. ` : '';
-      // se zapnutým placením otevře zkratka nastavení: tak se do něj člověk dostane (podrží tlačítko na ploše)
-      if (billing.enabled) return fail('unreadable', `${why}${MSG.unreadable_account}`, { url: accountUrl(req, phone, old ? `?z=plocha&nova=${version >= 4 ? 2 : 1}` : '?z=plocha') });
-      return fail('unreadable', why ? `${why}${MSG.unreadable}` : null);
+    // Odpovědi zdarma a předplatné (jen se zapnutým placením). Odpověď se odečte hned a vrátí se, když se nepovede.
+    let plan = { plus: false, left: null, taken: false, tone: null, style: null, learn: false };
+    // Do stropů se odpověď počítá, jakmile se začne psát. Vrací kód stropu, nebo null.
+    let booked = null;
+    const admit = (plus) => {
+      const code = capFor(ip, phone, plus);
+      if (!code) booked = { plus, undo: book(ip, phone, plus) };
+      return code;
+    };
+    const small = await shrink(image, type); // menší snímek = rychlejší a levnější odpověď
+    if (gone()) return undefined;
+    // limit API platí pro to, co se pošle: velký snímek z počítače se po zmenšení většinou vejde
+    if (small.tooBig || small.data.length > MAX_IMAGE) return fail('too_large');
+    const picture = { type: small.type, data: small.data.toString('base64') };
+    const wide = req.headers['x-codepsat-siroky'] === '1'; // snímek z počítače, posílá to stránka /napsat
+    const [fp, lighter] = wide ? [null, null] : await Promise.all([screenOf(small.data, small.type), smaller(small.data, small.type)]); // otisk obrazovky, podle něj se pozná další podržení ve stejném chatu
+    // Dvojité podržení: člověk podržel znovu, než přišla první odpověď (myslel si, že to nejde). Stejná obrazovka se už píše,
+    // druhé podržení proto počká na první a dostane stejnou odpověď. Neodečte se druhá odpověď zdarma ani se neplatí AI dvakrát.
+    const hash = crypto.createHash('sha1').update(small.data).digest('base64');
+    for (;;) {
+      const twin = inflight.get(phone);
+      if (!twin || !(twin.hash === hash || (fp && sameScreen(twin.fp, fp)))) break;
+      leave(); // jen čeká, nic se tu nepíše: třetí netrpělivé podržení kvůli tomu nesmí dostat „Ještě píšu“
+      const body = await twin.done;
+      if (gone()) return undefined;
+      if (body?.reply || SETTLED.has(body?.error)) { stats.hit('dvojite_podrzeni'); log('odpověď: dvojité podržení, posílám tu samou'); return sendJSON(res, 200, { ...extra, ...body }); }
     }
-    const who = plan.plus ? ', předplatné' : plan.left !== null ? `, zdarma zbývá ${plan.left}` : '';
-    const tone = plan.tone && toneOf(plan.tone) !== 'auto' ? `, tón ${toneOf(plan.tone)}` : '';
-    const how = `${tone}${plan.style?.text ? ', zná styl' : ''}${before.length ? `, ${nth}. návrh` : ''}`;
-    stats.hit('odpoved');
-    stats.hit('ms', Date.now() - started);
-    if (r.route !== 'predem') stats.speed(ai.model, Date.now() - started); // na druhý nápad napsaný předem se na model nečeká
-    stats.hit(`v_${r.email ? 'email' : r.whom || 'nejasne'}`);
-    stats.hit(`cesta_${r.route || 'haiku'}`); // podíl Haiku a Sonnetu v přehledu
-    if (r.trimmed) stats.hit('orez_prekladu');
-    // cena až po chvilce: zastavená volání se dopočítají, až doběhnou
-    if (r.spent) setTimeout(() => r.spent.length && log(`cena odpovědi: ${(stats.replyCost(r.spent) * 100).toFixed(2)} centu`), 2000).unref();
-    log(`odpověď ok ${Date.now() - started} ms, cesta ${r.route}${r.trimmed ? ', překlad oříznut' : ''}, ${Math.round(image.length / 1024)} kB → ${Math.round(small.data.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
-    let title = r.foreign ? okTitle(plan.left, 'Ať kamarád odepíše', ':') : okTitle(plan.left, before.length ? 'Jiná odpověď' : 'Zkopírováno');
-    if (r.foreign) stats.hit('pro_kamarada');
-    // úplně první odpověď: ať každý ví, že jiný návrh je jen o podržení dál
-    if (FREE >= 4 && plan.left === FREE - 1 && !before.length && !r.foreign) title = 'Zkopírováno · nesedí? Podrž znovu';
-    if (r.scam) { title = 'Pozor, vypadá to na podvod · nic neposílej'; stats.hit('podvod'); } // varování má přednost před vším
-    else if (old && !r.foreign && reminded.get(phone) !== today()) { reminded.set(phone, today()); title = 'Zkopírováno · nová verze v nastavení'; } // „Ať kamarád odepíše“ má přednost, připomene se příště
-    // ptali se na něco, co ví jen on, a v nastavení o sobě nic nemá: jednou denně mu poradíme, že to jde napsat
-    else if (r.personal && !r.foreign && !plan.about && billing.enabled && aboutTip.get(phone) !== today()) { aboutTip.set(phone, today()); title = 'Zkopírováno · tip: v nastavení si napiš pár věcí o sobě'; }
-    sendJSON(res, 200, { ...extra, title, reply: r.reply, left: plan.left });
-    const ms = Date.now() - started;
-    const id = read || (reads += 1);
-    shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now(), fp, info: r.info, next: r.next || null, mood: moodOf(plan), nth, read: id, full: read ? shown.get(phone)?.full : null });
-    if (!r.foreign) remember(phone, r.used); // odpověď za kamaráda o tomhle člověku nic neříká
-    // Slevu za pozvané kamarády předplatitel dostane, i když nastavení nikdy neotevře. Kdo neplatí, tomu se odměny počítají, až odpovědi dojdou.
-    if (plan.plus && rewarded.get(phone) !== today()) {
-      rewarded.set(phone, today());
-      phones.get(phone).then((row) => row && invites.refresh(phone, null, row)).catch((e) => log(`pozvánky: ${e.message}`));
+    if (gone()) return undefined; // jinak by na ni další podržení čekalo navždy
+    if (!working && !enter()) return fail('busy_ip');
+    mine = { fp, hash, done: new Promise((ok) => { settle = ok; }) };
+    inflight.set(phone, mine);
+    // Odpověď se čte z menšího snímku (je rychlejší a levnější), přepis na učení z většího. Fotka cizího telefonu se čte velká:
+    // většinou se pozná už tady (flat), jinak si o velkou řekne AI (big).
+    const less = fp?.flat ? lighter : null;
+    const forReply = less ? { type: less.type, data: less.data.toString('base64') } : picture;
+    const talk = talkOf(phone, fp);
+    if (talk) stats.hit('pamet');
+    const smartOkFor = (settings) => !billing.enabled || SMART_FREE || Boolean(settings.plus);
+    const write = (settings) => writeFor(phone, (seen) => ai.reply(
+      { image: forReply, big: less && picture, ...settings, seen, wide, earlier: talk?.messages, recent: recentOf(phone), smartOk: smartOkFor(settings) }, { signal: controller.signal },
+    ), fp, moodOf(settings));
+    let writing = null; // odpověď rozepsaná dřív, než se ozvala databáze
+    let wrote = null; // hotový výsledek writing (kvůli poznání připraveného nápadu při zavěšení)
+    let asked = null; // odečtení odpovědi v databázi, i když se ozve až pozdě
+    let learnOn = null; // první zapnutí učení běží na pozadí, přepis na něj počká až po odeslání odpovědi
+    let refunded = false;
+    const giveBack = async (taken = plan.taken, plus = plan.plus) => {
+      if (refunded) return;
+      refunded = true;
+      if (taken) await phones.refund(phone, plus).catch((e) => log(`úložiště: ${e.message}`));
+      // Databáze se ozvala až po chvíli a odpověď odečetla, i když žádná nepřišla. Vrátí se, jakmile o tom víme.
+      else asked?.then((late) => (late?.ok ? phones.refund(phone, Boolean(late.plus)) : null), () => null).catch((e) => log(`úložiště: ${e.message}`));
+    };
+    if (billing.enabled) {
+      const start = (k) => {
+        if (!(k.plus || k.left > 0) || admit(k.plus)) return;
+        writing = write({ ...settingsOf(k), plus: k.plus });
+        writing.then((x) => { wrote = x; }, () => {}); // chyba se vyřeší níž, až se na odpověď čeká
+      };
+      let k = knownNow(phone) || (fresh ? { plus: false, left: FREE } : null); // o úplně nové zkratce není co zjišťovat
+      const stranger = !k && Boolean(early); // o téhle zkratce server zatím nic neví
+      let beforeRow;
+      // Síť už vyčerpala limit nových zkratek: vymyšlené číslo odhalíme dřív, než založí řádek v databázi nebo zavolá AI.
+      if (stranger && newFull(ip, phone)) {
+        beforeRow = await inTime(early, DB_WAIT).catch(() => NO_DB);
+        if (gone()) return undefined;
+        if (beforeRow !== NO_DB && !pays(beforeRow) && neverUsed(beforeRow)) {
+          stats.hit('strop_nove_zkratky');
+          log('odpověď: z téhle sítě už je dnes moc nových zkratek (číslo od zkratky)');
+          return sendJSON(res, 200, { title: TITLE.ip_cap, message: MSG.ip_cap, error: 'ip_cap' });
+        }
+        if (beforeRow && beforeRow !== NO_DB && changeOf(phone) === earlyAt) k = fromRow(beforeRow);
+      }
+      if (k) start(k);
+      const dbAt = Date.now();
+      const ver = changeOf(phone);
+      asked = phones.take(phone, FREE);
+      asked.catch(() => {});
+      const taking = inTime(asked, DB_WAIT);
+      taking.catch(() => {});
+      if (!k && early) {
+        const row = await Promise.race([early, taking.then(() => null, () => null)]);
+        if (row && row !== NO_DB && !gone() && changeOf(phone) === earlyAt) {
+          k = fromRow(row);
+          if (k.plus || !(NEW_PER_IP > 0 && neverUsed(row))) start(k);
+        }
+      }
+      let t = null;
+      // Databáze neodpovídá: odpověď přijde i tak, jen se neodečte a nic se z ní neučí. Stropy proti zneužití platí dál.
+      try { t = await taking || {}; } catch (e) { stats.error('databaze'); log(`úložiště: ${e.message}, odpovídám bez něj`); }
+      if (gone()) {
+        controller.abort();
+        if (wrote?.r?.route === 'predem') booked?.undo();
+        if (!t || t.ok) await giveBack(Boolean(t?.ok), Boolean(t?.plus));
+        return undefined;
+      }
+      // Než pošleme člověka platit: neplatí už (zpráva o obnovení ze Stripu se může ztratit)? A nemá odměny za pozvané kamarády?
+      if (t && !t.ok) {
+        const row = await recheck(await phones.get(phone).catch(() => null));
+        const won = await invites.refresh(phone, codeFrom(req), row);
+        if (gone()) { controller.abort(); return undefined; }
+        if (won?.claimed || won?.added || pays(row)) t = await phones.take(phone, FREE).catch(() => t);
+      }
+      if (t && !t.ok) {
+        controller.abort();
+        known.delete(phone);
+        if (gone()) return undefined;
+        log('odpověď: odpovědi zdarma došly');
+        return fail('paywall', null, { url: accountUrl(req, phone) });
+      }
+      // Číslo, které server nevydal (vymyšlené), by obešlo limit nových zkratek z jedné sítě. Nová zkratka se proto pozná
+      // i podle databáze: ještě nikdy nic neposlala. Kdo tlačítko používá, ale první odpověď se mu vrátila, nový není.
+      if (t && stranger && !t.plus) {
+        const before = beforeRow !== undefined ? beforeRow : await inTime(early, Math.max(0, DB_WAIT - (Date.now() - dbAt))).catch(() => NO_DB);
+        if (gone()) { controller.abort(); await giveBack(true, false); return undefined; }
+        if (before !== NO_DB && neverUsed(before) && !newAllowed(ip, phone)) {
+          controller.abort();
+          await giveBack(true, false);
+          stats.hit('strop_nove_zkratky');
+          log('odpověď: z téhle sítě už je dnes moc nových zkratek (číslo od zkratky)');
+          return sendJSON(res, 200, { title: TITLE.ip_cap, message: MSG.ip_cap, error: 'ip_cap' });
+        }
+      }
+      // i „pár věcí o mně“: bez nich by druhá a další odpověď (psaná dřív, než odpoví databáze) údaje o člověku neznala
+      if (t && changeOf(phone) === ver) known.set(phone, { tone: t.tone ?? null, style: t.style ?? null, learn: t.learn, about: t.about ?? null, plus: Boolean(t.plus), left: t.left ?? 0, at: Date.now() });
+      const learn = t?.learn === true;
+      plan = t ? { plus: Boolean(t.plus), left: t.plus ? null : t.left, taken: true, ...settingsOf(t), learn } : { plus: Boolean(k?.plus), left: null, taken: false, ...settingsOf(k || {}), learn: false };
+      // první použití nové zkratky: učení se zapne a platí, dokud ho člověk v nastavení nevypne
+      if (t?.learn === null && Number(req.headers['x-codepsat-verze']) >= LEARN_SINCE) {
+        plan.learn = true;
+        learnOn = phones.set(phone, { learn: true, learn_at: new Date().toISOString() }).catch((e) => log(`úložiště (učení): ${e.message}`));
+      }
     }
-    // přepis do textu a učení až teď, ať na ně nikdo nečeká
-    // E-mail a chat kamaráda (fotka nebo jeho screenshot) se jen uloží, o tom, jak tenhle člověk píše, nic neříkají.
-    if (plan.learn && !isGuide(r.last)) {
-      const agent = String(req.headers['user-agent'] || '').slice(0, 200);
-      learning.observe({
-        phone, id, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone), whom: r.whom,
-        info: r.info, nth, route: r.route, model: r.model, ms, version, agent, screen: fp, device: deviceOf(agent, fp), only: r.email ? 'email' : r.foreign ? 'kamarad' : null,
-        // kde nesedí, kdo co napsal, to si paměť na chat nebere, jinak by AI strany popletla i příště
-        // (a druhý nápad psaný podle stejného čtení se zahodí, napíše se nový z pečlivého přepisu)
-        onRead: (messages, ok) => { const s = shown.get(phone); if (s?.read === id) { s.full = messages; if (ok === false) s.next = null; } if (ok !== false) keepTalk(phone, talk, fp, messages); },
-      });
+    if (gone()) { controller.abort(); if (wrote?.r?.route === 'predem') booked?.undo(); await giveBack(); return undefined; }
+
+    if (booked && booked.plus !== plan.plus) { booked.undo(); booked = null; } // předplatné mezitím začalo nebo skončilo
+    const capped = booked ? null : admit(plan.plus);
+    if (capped) { controller.abort(); await giveBack(); stats.hit(`strop_${capped}`); log(`odpověď: ${capped}`); return fail(capped); }
+
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, TIMEOUT);
+    try {
+      const { r, before, nth = 1, read } = await (writing || write({ tone: plan.tone, style: plan.style, about: plan.about, plus: plan.plus }));
+      if (gone()) { if (r.route === 'predem') booked?.undo(); await giveBack(); return undefined; }
+      if (!r.readable || !r.reply) {
+        await giveBack(); // odpověď zdarma se vrátí, ale do stropu proti zneužití se volání počítá
+        // chat to byl, jen AI nic nenapsala: „na obrazovce není chat“ by člověka zmátlo
+        if (r.readable) { stats.error('prazdna'); log(`odpověď: AI nic nenapsala (${Date.now() - started} ms)`); return fail('empty'); }
+        log(`odpověď: na snímku není chat (${Date.now() - started} ms)`);
+        const why = r.problem ? `${r.problem.replace(/[.!\s]+$/, '')}. ` : '';
+        // se zapnutým placením otevře zkratka nastavení: tak se do něj člověk dostane (podrží tlačítko na ploše)
+        if (billing.enabled) return fail('unreadable', `${why}${MSG.unreadable_account}`, { url: accountUrl(req, phone, old ? `?z=plocha&nova=${version >= 4 ? 2 : 1}` : '?z=plocha') });
+        return fail('unreadable', why ? `${why}${MSG.unreadable}` : null);
+      }
+      const who = plan.plus ? ', předplatné' : plan.left !== null ? `, zdarma zbývá ${plan.left}` : '';
+      const tone = plan.tone && toneOf(plan.tone) !== 'auto' ? `, tón ${toneOf(plan.tone)}` : '';
+      const how = `${tone}${plan.style?.text ? ', zná styl' : ''}${before.length ? `, ${nth}. návrh` : ''}`;
+      stats.hit('odpoved');
+      stats.hit('ms', Date.now() - started);
+      if (r.route !== 'predem') stats.speed(ai.model, Date.now() - started); // na druhý nápad napsaný předem se na model nečeká
+      stats.hit(`v_${r.email ? 'email' : r.whom || 'nejasne'}`);
+      stats.hit(`cesta_${r.route || 'haiku'}`); // podíl Haiku a Sonnetu v přehledu
+      if (r.trimmed) stats.hit('orez_prekladu');
+      // cena až po chvilce: zastavená volání se dopočítají, až doběhnou
+      if (r.spent) setTimeout(() => r.spent.length && log(`cena odpovědi: ${(stats.replyCost(r.spent) * 100).toFixed(2)} centu`), 2000).unref();
+      log(`odpověď ok ${Date.now() - started} ms, cesta ${r.route}${r.trimmed ? ', překlad oříznut' : ''}, ${Math.round(image.length / 1024)} kB → ${Math.round(small.data.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
+      let title = r.foreign ? okTitle(plan.left, 'Ať kamarád odepíše', ':') : okTitle(plan.left, before.length ? 'Jiná odpověď' : 'Zkopírováno');
+      if (r.foreign) stats.hit('pro_kamarada');
+      // úplně první odpověď: ať každý ví, že jiný návrh je jen o podržení dál
+      if (FREE >= 4 && plan.left === FREE - 1 && !before.length && !r.foreign) title = 'Zkopírováno · nesedí? Podrž znovu';
+      if (r.scam) { title = 'Pozor, vypadá to na podvod · nic neposílej'; stats.hit('podvod'); } // varování má přednost před vším
+      else if (old && !r.foreign && reminded.get(phone) !== today()) { reminded.set(phone, today()); title = 'Zkopírováno · nová verze v nastavení'; } // „Ať kamarád odepíše“ má přednost, připomene se příště
+      // ptali se na něco, co ví jen on, a v nastavení o sobě nic nemá: jednou denně mu poradíme, že to jde napsat
+      else if (r.personal && !r.foreign && !plan.about && billing.enabled && aboutTip.get(phone) !== today()) { aboutTip.set(phone, today()); title = 'Zkopírováno · tip: v nastavení si napiš pár věcí o sobě'; }
+      if (gone()) { if (r.route === 'predem') booked?.undo(); await giveBack(); return undefined; }
+      sendJSON(res, 200, { ...extra, title, reply: r.reply, left: plan.left });
+      const ms = Date.now() - started;
+      const id = read || (reads += 1);
+      shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now(), fp, info: r.info, next: r.next || null, mood: moodOf(plan), nth, read: id, full: read ? shown.get(phone)?.full : null });
+      if (!r.foreign) remember(phone, r.used); // odpověď za kamaráda o tomhle člověku nic neříká
+      // Slevu za pozvané kamarády předplatitel dostane, i když nastavení nikdy neotevře. Kdo neplatí, tomu se odměny počítají, až odpovědi dojdou.
+      if (plan.plus && rewarded.get(phone) !== today()) {
+        rewarded.set(phone, today());
+        phones.get(phone).then((row) => row && invites.refresh(phone, null, row)).catch((e) => log(`pozvánky: ${e.message}`));
+      }
+      // přepis do textu a učení až teď, ať na ně nikdo nečeká
+      // E-mail a chat kamaráda (fotka nebo jeho screenshot) se jen uloží, o tom, jak tenhle člověk píše, nic neříkají.
+      if (plan.learn && !isGuide(r.last)) {
+        const agent = String(req.headers['user-agent'] || '').slice(0, 200);
+        learning.observe({
+          phone, id, ready: learnOn, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone), whom: r.whom,
+          info: r.info, nth, route: r.route, model: r.model, ms, version, agent, screen: fp, device: deviceOf(agent, fp), only: r.email ? 'email' : r.foreign ? 'kamarad' : null,
+          // kde nesedí, kdo co napsal, to si paměť na chat nebere, jinak by AI strany popletla i příště
+          // (a druhý nápad psaný podle stejného čtení se zahodí, napíše se nový z pečlivého přepisu)
+          onRead: (messages, ok) => { const s = shown.get(phone); if (s?.read === id) { s.full = messages; if (ok === false) s.next = null; } if (ok !== false) keepTalk(phone, talk, fp, messages); },
+        });
+      }
+      return undefined;
+    } catch (err) {
+      await giveBack();
+      const e = err instanceof AIError ? err : new AIError('internal', err?.message);
+      if (UNPAID.has(e.code)) booked?.undo();
+      if (gone()) return; // zkratka to mezitím vzdala
+      if (e.code !== 'aborted' || timedOut) stats.error(timedOut ? 'timeout' : e.code);
+      log(`odpověď chyba: ${timedOut ? 'timeout' : `${e.code} ${e.message}`}`);
+      return fail(timedOut ? 'slow' : e.code === 'rate_limit' ? 'busy' : e.code === 'refusal' ? 'refusal' : 'failed');
+    } finally {
+      clearTimeout(timer);
     }
-    return undefined;
-  } catch (err) {
-    await giveBack();
-    const e = err instanceof AIError ? err : new AIError('internal', err?.message);
-    if (UNPAID.has(e.code)) booked?.undo();
-    if (res.destroyed) return; // zkratka to mezitím vzdala
-    if (e.code !== 'aborted' || timedOut) stats.error(timedOut ? 'timeout' : e.code);
-    log(`odpověď chyba: ${timedOut ? 'timeout' : `${e.code} ${e.message}`}`);
-    return fail(timedOut ? 'slow' : e.code === 'rate_limit' ? 'busy' : e.code === 'refusal' ? 'refusal' : 'failed');
   } finally {
-    clearTimeout(timer);
+    // Dvojče se probudí až po případném vrácení odpovědi v giveBack, jinak by narazilo na prázdný zůstatek.
+    leave();
+    if (mine && inflight.get(phone) === mine) inflight.delete(phone);
+    settle(res.sent || null);
   }
 }
 
@@ -686,7 +765,19 @@ async function learnView(row) {
 async function accountView(row) {
   let sub = null;
   if (row?.stripe_subscription) {
-    try { sub = await billing.subscription(row.stripe_subscription); } catch (e) { log(`Stripe (stav předplatného): ${e.message}`); }
+    try {
+      const before = row.stripe_subscription;
+      sub = await billing.subscription(before);
+      const sameUntil = (!sub.plusUntil && !row.plus_until)
+        || (sub.plusUntil && row.plus_until && Math.abs(new Date(sub.plusUntil) - new Date(row.plus_until)) < 1000);
+      if (sub.status !== row.sub_status || !sameUntil) {
+        await sub.save(row.id);
+        row = await phones.get(row.id) || row;
+        if (row.stripe_subscription && row.stripe_subscription !== before) {
+          sub = await billing.subscription(row.stripe_subscription).catch(() => null);
+        }
+      }
+    } catch (e) { log(`Stripe (stav předplatného): ${e.message}`); }
   }
   const [price, manage, learn] = await Promise.all([
     billing.plan().then((x) => x.label).catch((e) => { log(`Stripe (cena): ${e.message}`); return null; }),
@@ -716,50 +807,86 @@ async function accountView(row) {
 }
 
 // ---------- Placení ----------
+const RECHECK_OK = 600e3;
+const RECHECK_ERR = num(process.env.CODEPSAT_RECHECK_ERR, 60e3);
 const openCheckout = new Map(); // otisk zkratky → { id, at }: rozdělaná platba ve Stripu
 const paying = new Map(); // otisk zkratky → platba, která se právě zakládá
-const askedStripe = new Map(); // otisk zkratky → kdy se server naposledy ptal, jestli předplatné opravdu skončilo
+const askedStripe = new Map(); // otisk zkratky → do kdy se server znovu neptá Stripu
 let hookWarned = 0; // kdy se naposledy psalo do logu, že webhook ze Stripu má špatný podpis
 setInterval(() => {
   for (const [k, v] of openCheckout) if (Date.now() - v.at > 3600e3) openCheckout.delete(k);
-  for (const [k, at] of askedStripe) if (Date.now() - at > 600e3) askedStripe.delete(k);
+  for (const [k, until] of askedStripe) if (Date.now() >= until) askedStripe.delete(k);
 }, 600e3).unref();
+
+const missingSub = (e) => e?.statusCode === 404 || e?.code === 'resource_missing';
+const missingCustomer = (e) => /No such customer/i.test(e?.message || '') || (e?.code === 'resource_missing' && (!e?.param || e.param === 'customer') && !/price/i.test(e?.message || ''));
 
 /**
  * Podle databáze předplatné neběží, i když ho člověk měl. Zpráva o obnovení se ale může ztratit, a pak by platil a odpovědi
- * nedostal, nebo by si pořídil druhé. Zeptá se proto přímo Stripu (nejvýš jednou za 10 minut, now = hned) a zapíše, co zjistí.
- * Vrací řádek zkratky podle nejnovějšího stavu.
+ * nedostal, nebo by si pořídil druhé. Zeptá se proto přímo Stripu (nejvýš jednou za 10 minut po odpovědi, minutu po chybě,
+ * now = hned) a zapíše, co zjistí. Vrací řádek zkratky podle nejnovějšího stavu.
  */
 async function recheck(row, { now = false } = {}) {
   if (!row?.stripe_subscription || pays(row) || ['canceled', 'incomplete_expired'].includes(row.sub_status)) return row;
-  if (!now && Date.now() - (askedStripe.get(row.id) || 0) < 600e3) return row;
-  askedStripe.set(row.id, Date.now());
+  if (!now && Date.now() < (askedStripe.get(row.id) || 0)) return row;
+  askedStripe.set(row.id, Date.now() + RECHECK_ERR);
   try {
-    await billing.subscription(row.stripe_subscription, { save: true });
+    await billing.subscription(row.stripe_subscription, { save: true, hint: row.id });
+    askedStripe.set(row.id, Date.now() + RECHECK_OK);
     const after = await phones.get(row.id) || row;
     if (pays(after)) { stats.error('stripe_zprava'); log('Stripe: předplatné běží, jen o tom nedorazila zpráva. Zapsáno. (Zkontroluj ve Stripu Developers → Webhooks.)'); }
     return after;
-  } catch (e) { log(`Stripe (ověření předplatného): ${e.message}`); return row; }
+  } catch (e) {
+    log(`Stripe (ověření předplatného): ${e.message}`);
+    if (missingSub(e)) {
+      askedStripe.set(row.id, Date.now() + RECHECK_OK);
+      return { ...row, stripe_subscription: null, sub_status: null };
+    }
+    askedStripe.set(row.id, Date.now() + RECHECK_ERR);
+    if (now) throw e;
+    return row;
+  }
 }
 
 /** Odkaz na platbu pro jednu zkratku: [stav HTTP, odpověď]. */
 async function checkoutFor(phone, ticket, home) {
   let row;
   // Bez databáze nejde poznat, jestli předplatné už neběží. Radši „zkus to za chvíli“ než druhé předplatné vedle prvního.
-  try { row = await recheck(await phones.get(phone), { now: true }); } catch (e) { log(`úložiště (platba): ${e.message}`); return [502, { code: 'storage' }]; }
-  if (pays(row)) return [409, { code: 'already' }];
-  // Nezaplacené předplatné ve Stripu pořád trvá, opravuje se u něj karta. Nové by běželo vedle něj a platilo by se dvakrát.
-  if (['past_due', 'unpaid'].includes(row?.sub_status) && row.stripe_customer && await billing.canManage()) {
-    const url = await billing.portal(row.stripe_customer, `${home}/ucet#t=${ticket}`).catch((e) => { log(`Stripe (portál): ${e.message}`); return null; });
-    if (url) return [200, { url }];
+  try { row = await phones.get(phone); } catch (e) { log(`úložiště (platba): ${e.message}`); return [502, { code: 'storage' }]; }
+  try { row = await recheck(row, { now: true }); } catch { return [502, { code: 'stripe' }]; }
+  if (row?.stripe_customer && !pays(row) && !['past_due', 'unpaid', 'incomplete'].includes(row.sub_status)) {
+    try {
+      if (await billing.syncCustomer(row.stripe_customer, phone)) row = await phones.get(phone) || row;
+    } catch (e) {
+      if (!missingCustomer(e)) { log(`Stripe (předplatná zákazníka): ${e.message}`); return [502, { code: 'stripe' }]; }
+    }
   }
+  if (pays(row)) return [409, { code: 'already' }];
+  const toPortal = async (customer) => {
+    if (customer && await billing.canManage()) {
+      const url = await billing.portal(customer, `${home}/ucet#t=${ticket}`).catch((e) => { log(`Stripe (portál): ${e.message}`); return null; });
+      if (url) return [200, { url }];
+    }
+    return [502, { code: 'stripe' }];
+  };
+  // Nezaplacené předplatné ve Stripu pořád trvá, opravuje se u něj karta. Nové by běželo vedle něj a platilo by se dvakrát.
+  if (['past_due', 'unpaid'].includes(row?.sub_status)) return toPortal(row.stripe_customer);
+  if (row?.sub_status === 'incomplete') return [502, { code: 'stripe' }];
   // Rozdělaná platba z poslední hodiny (druhá karta prohlížeče, tlačítko zpět, dvojí klepnutí): stejný odkaz, ne druhá
   // platba. Dvě dokončené platby by založily dvě předplatná a člověk by platil dvakrát.
   const open = openCheckout.get(phone);
   if (open && Date.now() - open.at < 3600e3) {
-    const st = await billing.checkoutState(open.id, { save: true }).catch((e) => { log(`Stripe (rozdělaná platba): ${e.message}`); return null; });
-    if (st?.status === 'open' && st.url) return [200, { url: st.url }];
-    if (st?.status === 'complete' && st.active) return [409, { code: 'already' }]; // zaplaceno, webhook ještě nedorazil
+    let st;
+    try {
+      st = await billing.checkoutState(open.id, { save: true });
+    } catch (e) {
+      log(`Stripe (rozdělaná platba): ${e.message}`);
+      return [502, { code: 'stripe' }];
+    }
+    if (st.status === 'open' && st.url) return [200, { url: st.url }];
+    if (st.status === 'complete' && st.active) return [409, { code: 'already' }]; // zaplaceno, webhook ještě nedorazil
+    if (st.status === 'complete' && ['past_due', 'unpaid'].includes(st.subStatus)) { openCheckout.delete(phone); return toPortal(st.customer || row?.stripe_customer); }
+    if (st.status === 'complete' && st.subStatus === 'incomplete') { openCheckout.delete(phone); return [502, { code: 'stripe' }]; }
     openCheckout.delete(phone);
   }
   try {
@@ -767,7 +894,7 @@ async function checkoutFor(phone, ticket, home) {
     try {
       session = await billing.checkout(phone, ticket, home, row?.stripe_customer || null);
     } catch (e) {
-      if (!row?.stripe_customer) throw e;
+      if (!row?.stripe_customer || !missingCustomer(e)) throw e;
       log(`Stripe (platba se zákazníkem): ${e.message}, zkouším bez něj`);
       session = await billing.checkout(phone, ticket, home, null);
     }
@@ -837,7 +964,7 @@ async function api(req, res, url) {
     const open = openCheckout.get(phone);
     if (open && !pays(row)) {
       const st = await billing.checkoutState(open.id, { save: true }).catch((e) => { log(`Stripe (rozdělaná platba): ${e.message}`); return null; });
-      if (st?.active) row = await phones.get(phone).catch(() => row);
+      if (st?.active || st?.subStatus) row = await phones.get(phone).catch(() => row);
     }
     row = await recheck(row);
     const won = row && await invites.refresh(phone, codeFrom(req), row);
@@ -858,7 +985,7 @@ async function api(req, res, url) {
       log(`úložiště (o mně): ${e.message}${/about/.test(e.message) ? ' → v Supabase spusť znovu supabase/schema.sql' : ''}`);
       return sendJSON(res, 502, { code: 'storage' });
     }
-    known.delete(phone); // další odpověď už s novým textem
+    dropKnown(phone); // další odpověď už s novým textem
     return sendJSON(res, 200, { about });
   }
 
@@ -874,7 +1001,7 @@ async function api(req, res, url) {
       log(`úložiště (tón): ${e.message}${/tone/.test(e.message) ? ' → v Supabase spusť znovu supabase/schema.sql' : ''}`);
       return sendJSON(res, 502, { code: 'storage' });
     }
-    known.delete(phone); // další odpověď už v novém tónu
+    dropKnown(phone); // další odpověď už v novém tónu
     return sendJSON(res, 200, { tone: body.tone });
   }
 
@@ -887,7 +1014,7 @@ async function api(req, res, url) {
     try {
       if (body.on) await phones.set(phone, { learn: true, learn_at: new Date().toISOString() });
       else { await learning.forget(phone); spices.delete(phone); talks.delete(phone); shown.delete(phone); }
-      known.delete(phone); // smazaný styl nesmí použít ani jediná další odpověď
+      dropKnown(phone); // smazaný styl nesmí použít ani jediná další odpověď
       return sendJSON(res, 200, { learn: await learnView(await phones.get(phone)) });
     } catch (e) {
       log(`úložiště (učení): ${e.message}`);

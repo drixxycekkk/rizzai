@@ -309,6 +309,20 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   r = await hold(ai, { neu: 'premysli' }, {}, { signal: stop.signal });
   await sleep(600);
   ok('člověk to zruší: nic dalšího se neposílá', r.out.error === 'aborted' && r.ms < 450 && seen.at(-1).model === NEW, [r.out, r.ms]);
+  {
+    const p0 = paid.length;
+    r = await hold(ai, {}, { seen: { same: true, next: { reply: 'x' }, last: CHAT, texts: ['a'], info: null } }, { signal: AbortSignal.abort() });
+    ok('už zrušený signál nevrátí připravený nápad a nevolá API', r.out.error === 'aborted' && r.asked.length === 0 && paid.length === p0, [r.out, r.asked.length, paid.length - p0]);
+    const p1 = paid.length;
+    r = await hold(ai, {}, {}, { signal: AbortSignal.abort() });
+    await sleep(30);
+    ok('už zrušený signál při čtení snímku skončí hned bez volání API', r.out.error === 'aborted' && r.asked.length === 0 && paid.length === p1, [r.out, r.asked.length, paid.length - p1]);
+    const mid = new AbortController();
+    const first0 = await hold(ai, { reply: 'jo, kam?', jina: 'predem' });
+    const seenMid = { same: false, next: first0.out.next, get last() { mid.abort(); return first0.out.last; }, texts: [first0.out.reply], info: first0.out.info };
+    r = await hold(ai, {}, { seen: seenMid }, { signal: mid.signal });
+    ok('zrušení těsně po přečtení stejných zpráv nevrátí připravený nápad', r.out.error === 'aborted', r.out);
+  }
   r = await hold((await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_DVE_KOLA: '1' })).ai, { pauza: 'ano', neu: 'premysli' });
   ok('záloha funguje v obou kolech', r.out.reply === 'tak v kolik' && r.out.model === OLD && r.asked.map((x) => `${x.task} ${x.model}`).join() === `reply ${NEW},reply ${OLD},text ${NEW},text ${OLD}`, r.asked.map((x) => [x.task, x.model]));
 }
