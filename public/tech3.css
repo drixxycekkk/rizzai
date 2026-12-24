@@ -207,6 +207,7 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
 
 /* neviditelný inkoust v odpovědi pro Káju */
 .ink { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: inherit; }
+.no3d .ink { display: block; } /* prášek 3D nepotřebuje */
 /* cena: pět lidí, co čekají na odpověď. Nová zpráva spadne na starou a ta pod ní vykukuje, jako když iOS oznámení seskupí */
 .lide { position: absolute; left: var(--x, 0); bottom: var(--hb, 50svh); display: grid; gap: 1.05em; width: 22.5em; font-size: var(--lf, 17px); pointer-events: none; }
 .lide[hidden], .lide > [hidden], :is(.no3d, html:not(.on)) .lide { display: none; }

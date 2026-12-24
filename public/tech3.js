@@ -719,7 +719,7 @@ function drawEnd(rest, t) { // rest = kolik zbývá do konce (0 = konec), t = do
 
 // ---------- válec se jmény ----------
 // Každému přijde odpověď s efektem z iMessage: Tomášovi hlasitě, Káje neviditelným inkoustem a ex ji dostane bouchnutím, až to s okolím cukne.
-const kf = (offset, transform, more) => ({ offset, transform, transformOrigin: '100% 60%', ...more });
+const kf = (offset, transform, more) => ({ offset, transform, ...more });
 const FX = {
   loud: [[kf(0, 'scale(0.5)', { opacity: 0.2 }), kf(0.08, 'scale(0.8)', { opacity: 1 }), kf(0.24, 'scale(1.2) rotate(-2.4deg)'), kf(0.33, 'scale(1.2) rotate(2.4deg)'), kf(0.42, 'scale(1.19) rotate(-2deg)'), kf(0.51, 'scale(1.17) rotate(1.5deg)'), kf(0.6, 'scale(1.12) rotate(-0.7deg)'), kf(0.8, 'scale(0.985)'), kf(1, 'none')], 900],
   slam: [[kf(0, 'scale(4.2) rotate(-7deg)', { opacity: 0, easing: 'cubic-bezier(0.6, 0, 0.95, 0.5)' }), kf(0.1, 'scale(3.9) rotate(-6.6deg)', { opacity: 1, easing: 'cubic-bezier(0.7, 0, 1, 0.6)' }), kf(0.34, 'scale(0.9)', { easing: 'ease-out' }), kf(0.5, 'scale(1.06)', { easing: 'ease-in-out' }), kf(0.7, 'scale(0.985)', { easing: 'ease-in-out' }), kf(1, 'none')], 680],
@@ -731,15 +731,18 @@ function shock(q, row) { // náraz: otázka nad ní odskočí a jméno pod sklem
 }
 function ink(box, text) { // prášek jiskří přes schovaný text a po chvíli se rozletí
   const w = box.clientWidth, h = box.clientHeight, d = Math.min(2, devicePixelRatio || 1), c = document.createElement('canvas'), g = c.getContext('2d');
-  c.className = 'ink'; c.width = w * d; c.height = h * d; box.append(c); text.style.opacity = 0;
+  c.className = 'ink'; c.setAttribute('aria-hidden', 'true'); c.width = w * d; c.height = h * d; g.scale(d, d); g.fillStyle = '#fff';
+  if (g.roundRect) { g.roundRect(0, 0, w, h, parseFloat(getComputedStyle(box).borderTopLeftRadius)); g.clip(); } // ořez přímo v kresbě, ať nezáleží na tom, jak prohlížeč zaobluje plátno, které se zvětšuje
+  box.append(c); text.style.opacity = 0;
   const dots = Array.from({ length: Math.min(2600, Math.round(w * h / 11)) }, () => ({ x: Math.random() * w, y: Math.random() * h, vx: Math.random() * 14 - 7, vy: Math.random() * 14 - 7, p: Math.random() * 6.3, f: 3 + Math.random() * 7, r: 0.8 + Math.random() * 0.9 }));
   const t0 = performance.now(); let was = t0;
   requestAnimationFrame(function tick(now) {
     if (!c.isConnected) return;
+    if (sWhom.classList.contains('off')) { c.remove(); text.style.opacity = ''; return; }
     const t = now - t0, dt = Math.min(0.034, (now - was) / 1000), out = clamp((t - 950) / 520); was = now;
     if (out > 0) text.style.opacity = ease(clamp(out * 1.5));
     if (out >= 1) { c.remove(); return; }
-    g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); g.fillStyle = '#fff';
+    g.globalAlpha = 1; g.clearRect(0, 0, w, h);
     for (const o of dots) {
       const k = 1 + out * 26; o.x += (o.vx + (o.x - w / 2) * out * 1.6) * dt * k / (1 + out * 9); o.y += (o.vy + (o.y - h / 2) * out * 1.6) * dt * k / (1 + out * 9);
       g.globalAlpha = (0.5 + 0.5 * Math.sin(o.p + t * 0.001 * o.f)) * (1 - out) * Math.min(1, t / 90); if (g.globalAlpha > 0.02) g.fillRect(o.x, o.y, o.r, o.r);
@@ -755,6 +758,7 @@ function pick(n, first) {
   const text = document.createElement('span'); text.textContent = people[n].dataset.r; duoR.replaceChildren(text);
   if (calm || first) return;
   const fx = people[n].dataset.fx;
+  duoR.style.transformOrigin = FX[fx] ? '100% 60%' : ''; // mimo klíčové snímky, ať animace běží na grafické kartě
   if (FX[fx]) {
     duoR.animate(FX[fx][0], { duration: FX[fx][1] });
     if (fx === 'slam') { hitT = setTimeout(() => shock(duo.children[0], G.names[n]), HIT); return; }

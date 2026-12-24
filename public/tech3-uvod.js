@@ -533,12 +533,13 @@ function studioLayout() {
   }
   K.tagW = tag.offsetWidth;
   if (K.price) {
+    lide.hidden = false;
     if (!K.rows.length) K.rows = [$('n0'), $('n1')].filter((e) => e.textContent).map((e) => film.letters(e.textContent.replace(/\u00a0/g, ' ')));
-    const [zero] = K.rows, cost = stB.querySelectorAll('.cost');
+    const [zero] = K.rows, cost = [...stB.querySelectorAll('.cost')].filter((e) => !e.hidden);
     if (m) {
       // na mobilu jsou obě částky natřené na zdi pod sebou, popisek vždy hned pod svojí
       const head = stB.querySelector('h2'), under = head.offsetTop + head.offsetHeight;
-      pileUp(true); lide.hidden = false; lide.style.setProperty('--lt', px(under + 14));
+      pileUp(true); lide.style.setProperty('--lt', px(under + 14));
       const pile = lide.offsetHeight * 1.24 + 20; // i s okraji starších karet
       lide.hidden = sh - under - pile < 300;
       const top = under + (lide.hidden ? 0 : pile), room = sh - top - 20, em = Math.min(wide / zero.wide, room * 0.3);
@@ -603,7 +604,8 @@ function pinDraw(now) {
   text(stA, a);
   text(stB, K.price ? seg(t, 0.62, 0.86) * (K.inv ? 1 - seg(t, 1.14, 1.34) : 1) : 0);
   text(stC, K.inv ? seg(t, K.inv - 0.36, K.inv - 0.12) : 0);
-  if (K.price && !lide.hidden && t > 0.8 && t < 1.3) crowd(true); else if (!K.price || t < 0.62 || t > 1.36) crowd(false);
+  const shown = K.price && !lide.hidden; // bez pozvánky je cena poslední obraz a karty na ní zůstanou
+  if (shown && t > 0.8 && (t < 1.3 || !K.inv)) crowd(true); else if (!shown || t < 0.62 || (K.inv && t > 1.36)) crowd(false);
   film.show(tag, a > 0.02);
   if (a > 0.02) {
     const [x, y] = film.project(p, { x: -219, y: -273, z: 0 }, vw, vh);
@@ -654,6 +656,7 @@ function scrolled() {
       const on = own === X;
       if (on && !X.on) { X.on = true; X.t = X.T; X.v = 0; X.next = 0; if (X === K) { studioLayout(); pinDraw(performance.now()); } else if (X.row) X.row.cold = true; }
       X.on = on; X.wake();
+      if (!on && X === K) crowd(false); // i když se ze scény skočí odkazem pryč
     }
   }
   const set = $('set');
@@ -803,6 +806,10 @@ async function invite(terms) {
       [...lide.children].forEach((e, k) => { e.hidden = k >= free; });
       $('price-h').textContent = `${free === 1 ? 'Jednoho člověka' : `${free}\u00a0${free < 5 ? 'lidi' : 'lidí'}`} usmíříš zadarmo`;
       $('price-free').textContent = `${free === 1 ? 'Za\u00a0první odpověď' : `Za\u00a0${free < 5 ? 'první' : 'prvních'} ${free}\u00a0${odpovedi(free)}`}. Kartu ani registraci po\u00a0tobě nechceme.`;
+    } else if (s.billing) { // server nedává nic zadarmo, tak se to ani neslibuje
+      $('price-h').textContent = 'Klid má svou cenu';
+      $('n0').textContent = ''; $('n0').parentElement.hidden = true;
+      [...lide.children].forEach((e) => { e.hidden = true; });
     }
   }
   const settle = () => film.begun.then(() => { tryLayout(); studioLayout(); film.measureIsland(); onScroll(); });
