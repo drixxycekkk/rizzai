@@ -19,11 +19,12 @@ h1, .part .lang-h, #stB h2, .faq h2 { font-size: var(--f-a); letter-spacing: -0.
 h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); letter-spacing: -0.038em; line-height: 0.99; }
 .cap h2 { display: block; margin: 0; } /* vysvětlení začíná vždycky pod nadpisem */
 .cap { text-wrap: balance; }
-.tel .try-note b, .try-note b { font-size: var(--f-m); }
+.try-note b { font-size: var(--f-m); }
+.tel .try-note b { margin-left: -0.036em; font-size: var(--f-b); letter-spacing: -0.038em; line-height: 0.99; }
 
 /* ---------- texty ---------- */
 .lead, .cap { font-size: var(--f-l); }
-.lang-c, .duo { font-size: var(--f-m); }
+.duo { font-size: var(--f-m); }
 .sub, .cost, .try-note, .end-cta p, .ask-qs, .ask-c, .qas, .after .tlink { font-size: var(--f-t); }
 .ask-c .them, .tel .moods { font-size: 1em; }
 .tel .after { font-size: var(--f-t); }
@@ -35,12 +36,43 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
 .btn-sm { height: 2.67em; padding: 0 1.2em; border-radius: 1.4em; font-size: max(15px, var(--f-s)); }
 .tlink { font-size: var(--f-k); }
 
+/* ---------- zkus to: volba situace drží s nadpisem ---------- */
+.whos button { color: rgba(0, 0, 0, 0.44); }
+.whos button[aria-pressed='true'] { color: #000; text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 2.5px; text-underline-offset: 0.28em; }
+
+/* ---------- jazyky: cizí zpráva, český koncept v poli a překlad od blynkru ---------- */
+.lang-c { gap: 0; font-size: var(--f-m); }
+.lang-res { display: flex; align-items: center; gap: 0.45em; padding: 0.5em 0.65em 0.54em 0.55em; border-radius: 0.9em; background: var(--blue); color: #000; transform-origin: 50% 0; transition: transform 0.24s var(--glide), opacity 0.16s; }
+.lang-res.gone { opacity: 0; transform: translateY(-10px) scale(0.92); }
+.lang-res img { flex: none; width: 1.55em; height: 1.55em; border-radius: 0.36em; }
+.lang-res > span { flex: 1; min-width: 0; }
+.lang-res b { display: block; font-size: var(--f-t); font-weight: 700; letter-spacing: -0.015em; line-height: 1.22; opacity: 0.78; }
+.lang-slot, .lang-q { display: grid; grid-template-columns: minmax(0, 1fr); }
+.lang-slot { align-items: start; margin-top: 0.08em; }
+.lang-slot > *, .lang-q > * { grid-area: 1 / 1; }
+.lang-slot > span { display: block; font-size: 1em; font-weight: 600; letter-spacing: -0.028em; line-height: 1.1; text-wrap: balance; }
+.lang-q { align-items: end; justify-items: start; }
+.lang-q .b { align-self: end; justify-self: start; max-width: calc(100% - 0.36em); margin-top: 0; margin-left: 0.36em; font-size: 1em; }
+.lang-ghost { visibility: hidden; pointer-events: none; }
+.lang-bar { display: flex; align-items: center; gap: 0.34em; margin-top: 0.48em; }
+.lang-plus { position: relative; flex: none; width: 1.45em; height: 1.45em; border-radius: 50%; background: #26262A; }
+.lang-plus::before, .lang-plus::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0.64em; height: 2.5px; margin: -1.25px 0 0 -0.32em; border-radius: 1.5px; background: #fff; }
+.lang-plus::after { transform: rotate(90deg); }
+.lang-in { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.5em; min-height: 2.2em; padding: 0.38em 0.68em 0.42em 0.85em; border-radius: 1.15em; background: #000; box-shadow: inset 0 0 0 1.5px #3A3A3F; color: #fff; font-size: var(--f-l); font-weight: 500; letter-spacing: -0.02em; line-height: 1.24; }
+.lang-mic { flex: none; width: 0.6em; height: auto; }
+
+/* ---------- otázky: bílá s linkou, modrá patří živému chatu ---------- */
+.ask-qs .b { background: #fff; box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.16); color: #000; transition: background 0.2s, box-shadow 0.2s, color 0.2s, transform 0.572s var(--spring); }
+.ask-qs .b[aria-pressed='true'] { background: #F2F4F6; box-shadow: none; color: rgba(0, 0, 0, 0.38); }
+@media (hover: hover) { .ask-qs .b:not([aria-pressed='true']):hover { background: var(--blue); box-shadow: none; color: #000; } }
+
 /* ---------- mezery: nadpis, text, tlačítko, poznámka ---------- */
 .lead, #stA .sub, .whom-head .sub, .fan-head .sub { margin-top: calc(1.4 * var(--u)); }
 .hero .ctas, #stA .ctas { margin-top: calc(2.12 * var(--u)); }
 .inv-t .sub { margin: calc(1.4 * var(--u)) 0 calc(2.12 * var(--u)); }
 .ctas .free-n { flex-basis: 100%; margin-top: calc(0.5 * var(--u)); }
 #stA .tiny, .inv-t .tiny { margin-top: calc(1.06 * var(--u)); }
+.hero .free-n, #stA .tiny, .inv-t .tiny { color: rgba(0, 0, 0, 0.82); } /* nejmenší písmo na modré */
 
 @media (min-width: 901px) {
   .nav { height: max(72px, 4.8 * var(--u)); }
@@ -49,15 +81,26 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   .hero-copy { width: 52vw; }
   .cap, .whom-head, .inv-t { top: var(--top); }
   .part { --pt: var(--top); }
-  .tel .try-l { width: 58vw; padding-top: var(--top); }
-  .tel .whos { gap: 0 0.9em; font-size: var(--f-k); }
+  .tel .try-l { width: calc(50vw - var(--side)); padding-top: var(--top); }
+  .tel .try-note { max-width: none; }
+  .tel .whos { position: static; bottom: auto; margin-top: calc(2.12 * var(--u)); gap: 0.12em 0.9em; font-size: var(--f-l); }
   .fan-head { top: var(--top); }
-  #stB h2 { top: var(--top); }
+  #stB h2 { top: auto; bottom: var(--hb, 50svh); }
   .cap { width: 16.5em; }
   .fan-head h2 { max-width: 12.5em; margin-inline: auto; }
   #stA h2 { max-width: 8em; }
-  #stB h2 { max-width: none; }
-  .lang { --pb: 5.4svh; }
+  #stB h2 { max-width: 8em; }
+  .lang { --pb: var(--top); display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); grid-template-rows: auto auto; gap: calc(2.4 * var(--u)) 4.5vw; align-content: center; align-items: start; }
+  .part .lang-h { display: block; grid-area: 1 / 1; }
+  .lang-h > span { display: block; }
+  .lang .sub { grid-area: 2 / 1; max-width: 24em; }
+  .lang-c { grid-area: 1 / 2 / 3 / 3; align-self: stretch; justify-content: flex-start; padding-top: calc(0.6 * var(--u)); }
+  .lang-q { margin-top: auto; padding-top: calc(2.2 * var(--u)); }
+  .on .faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.94fr); grid-template-rows: auto 1fr; gap: calc(2.12 * var(--u)) 5vw; align-items: start; --pb: 5.4svh; }
+  .on .faq h2 { grid-area: 1 / 1; max-width: 9em; }
+  .on .faq .ask { display: contents; margin-top: 0; }
+  .on .faq .ask-qs { grid-area: 2 / 1; }
+  .on .faq .ask-c { grid-area: 2 / 2; align-self: start; }
   .faq h2 { max-width: 9em; }
   .inv-t { width: 54vw; }
   .inv-t h2 { max-width: none; }
@@ -112,13 +155,42 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   #stA .tiny { margin-top: 8px; }
   .inv-t .sub { margin: 12px 0 16px; }
   .inv-t .tiny { margin-top: 10px; font-size: var(--f-s); }
-  .whos { font-size: var(--f-l); }
+  /* zkus to na mobilu: bez prázdné rezervy a všechny scénáře uvnitř šířky displeje */
+  .try { padding-bottom: 18px; }
+  .try-note { min-height: 3.4em; font-size: var(--f-t); }
   .on:not(.no3d) .try-note { margin-top: 4px; }
+  .whos { flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; padding: 0; overflow-x: visible; font-size: var(--f-s); }
+  .whos button { min-height: 30px; }
+  .chat { margin-top: 6px; }
+  .try .who { margin-bottom: 4px; }
+  .log { justify-content: flex-start; min-height: 2.6em; padding-top: 6px; }
+  /* jazyky na mobilu: celý postup v telefonu do 659 bodů */
+  .lang { padding-top: 68px; padding-bottom: 24px; gap: 16px; }
+  .part .lang-h { line-height: 0.95; }
+  .lang-c { font-size: var(--f-t); }
+  .lang-res { gap: 0.6em; padding: 0.6em 0.8em; border-radius: 1.2em; }
+  .lang-res img { width: 2.2em; height: 2.2em; border-radius: 0.45em; }
+  .lang-res b { font-size: var(--f-s); line-height: 1.25; }
+  .lang-slot > span { line-height: 1.18; }
+  .lang-q { margin-top: 0.65em; }
+  .lang-bar { gap: 0.4em; margin-top: 0.5em; }
+  .lang-plus { width: 2em; height: 2em; }
+  .lang-plus::before, .lang-plus::after { width: 0.76em; height: 2px; margin: -1px 0 0 -0.38em; }
+  .lang-in { min-height: 1.75em; font-size: var(--f-s); padding: 0.42em 0.65em 0.44em 0.8em; }
+  .lang-mic { width: 0.65em; }
+  /* otázky na mobilu: jedna odpověď nahoře a zabalená tlačítka celá v obrazovce */
+  .faq { padding-top: 68px; --pb: 42px; }
+  .ask { gap: 16px; margin-top: 16px; }
+  .ask-size { display: none; }
+  .ask-log { position: relative; inset: auto; }
+  .ask-c { font-size: var(--f-t); }
+  .ask-qs { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; padding: 0; overflow-x: visible; font-size: var(--f-s); }
+  .ask-qs .b { max-width: 100%; padding: 0.46em 0.78em 0.5em; white-space: normal; }
 }
 /* nejnižší telefony: tady je pointa až ve druhé větě, tak musí být vidět */
 @media (max-width: 900px) and (max-height: 600px) {
   .cap:is(:nth-of-type(1), :nth-of-type(3)) p { display: block; margin-top: 4px; font-size: 15px; line-height: 1.32; }
-  .try-note { min-height: 4.3em; } /* pole na psaní i tlačítko na konci mají být vidět celé */
+  .try-note { min-height: 2.8em; } /* pole na psaní i tlačítko na konci mají být vidět celé */
   .try .who { display: none; }
   .moods button { min-height: 36px; }
 }
@@ -131,6 +203,25 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   .work .foot-row { gap: 6px; }
   .work .foot-row h2 { font-size: min(9.2vw, 5.6svh); }
   .work .foot-row .sub { font-size: 15px; line-height: 1.3; }
+}
+
+/* neviditelný inkoust v odpovědi pro Káju */
+.ink { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: inherit; }
+/* cena: pět lidí, co čekají na odpověď. Nová zpráva spadne na starou a ta pod ní vykukuje, jako když iOS oznámení seskupí */
+.lide { position: absolute; left: var(--x, 0); bottom: var(--hb, 50svh); display: grid; gap: 1.05em; width: 22.5em; font-size: var(--lf, 17px); pointer-events: none; }
+.lide[hidden], .lide > [hidden], :is(.no3d, html:not(.on)) .lide { display: none; }
+.lide > div { display: grid; }
+.lide.one { gap: 0; }
+.lide.one > div { display: contents; } /* všechny zprávy na jedné hromádce: telefony a nízká okna */
+.lide .pn { grid-area: 1 / 1; gap: 0.8em; padding: 0.7em 1em 0.74em 0.76em; border-radius: 1.5em; background: #15181C; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 1.1em 1.9em -0.9em rgba(0, 40, 64, 0.6); font-size: 1em; opacity: 0; transform: translateY(-3.6em) scale(0.5); transform-origin: 50% 100%; transition: transform 0.26s var(--glide), opacity 0.16s; }
+.lide .pn.in { opacity: 1; transform: translateY(calc(var(--d, 0) * 0.46em)) scale(calc(1 - var(--d, 0) * 0.055)); transition: transform 0.614s var(--pop), opacity 0.1s; }
+.lide .pn.in.deep { opacity: 0; }
+.lide .pn + .pn { background: #fff; color: #000; }
+.lide .pn em { font-size: 0.86em; }
+.lide .pn + .pn em { color: rgba(0, 0, 0, 0.56); }
+.lide .av { width: 2.25em; height: 2.25em; color: #fff; font-size: 1.06em; }
+@media (max-width: 900px) {
+  .lide { left: 0; top: var(--lt, 150px); bottom: auto; width: 100%; font-size: var(--f-s); }
 }
 
 /* záloha bez 3D: slova jsou stejně velká jako ve studiu */

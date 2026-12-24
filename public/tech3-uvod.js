@@ -428,45 +428,60 @@ actor(Z, (dt) => {
 }, () => Z.t === Z.T && !Z.row?.busy && !pressed(Z));
 again(true);
 
-// ---------- jazyky: koncept v češtině se označí a odejde přeložený ----------
-const DRAFT = 'jo ale az vecer, rano mam brigadu';
+// ---------- jazyky: v poli je český koncept, blynkr ho přeloží a zkopíruje ----------
 const LANGS = [
-  ['are you free on saturday? 🙂', 'yeah but only in the evening, got work in the morning', 'Česky → anglicky'],
-  ['hast du am samstag zeit? 🙂', 'ja aber erst abends, morgens muss ich arbeiten', 'Česky → německy'],
-  ['¿tienes tiempo el sábado? 🙂', 'sí pero por la noche, por la mañana trabajo', 'Česky → španělsky'],
+  ['Hi, did you settle in okay?\u00a0🙂', "All good, just can't get the hot water working"],
+  ['Hallo, hat mit dem Check-in alles geklappt?\u00a0🙂', 'Alles super, nur das warme Wasser läuft nicht'],
+  ['Hola, ¿todo bien con el apartamento?\u00a0🙂', 'Todo genial, solo que no sale agua caliente'],
 ];
-const lq = $('lq'), la = $('la'), langs = [...$('langs').children];
-const inLa = (t) => { const s = el('span', '', t); la.replaceChildren(s); };
+const lq = $('lq'), la = $('la'), laT = $('laT'), langs = [...$('langs').children];
+// neviditelné kopie drží výšku nejdelšího jazyka, takže při přepnutí nic neposkočí
+for (const [q, a] of LANGS) {
+  const sq = el('p', 'b them lang-ghost', q), sa = el('span', 'lang-ghost', a);
+  sq.setAttribute('aria-hidden', 'true'); sa.setAttribute('aria-hidden', 'true');
+  $('lqS').append(sq); $('laS').append(sa);
+}
 let lang = 0, lTok = 0;
-async function speak(k) {
+async function speak(k, fast) {
   const my = ++lTok, ok = () => my === lTok;
   lang = k;
   langs.forEach((b, i) => b.setAttribute('aria-pressed', String(i === k)));
   const [q, a] = LANGS[k];
-  lq.textContent = q; pop(lq);
-  // pole pro zprávu je rovnou tak velké jako hotová bublina, takže se překlad vymění na místě
-  la.className = 'b me gone'; la.style.width = la.style.height = ''; inLa(a);
-  const size = la.getBoundingClientRect();
-  la.style.width = px(size.width + 0.5); la.style.height = px(size.height);
-  la.className = 'b me cz gone'; inLa(DRAFT);
-  await wait(620); if (!ok()) return;
-  la.classList.remove('gone'); pop(la);
-  await wait(1500); if (!ok()) return;
+  lq.textContent = q;
+  if (calm) {
+    laT.textContent = a;
+    la.classList.remove('gone');
+    return;
+  }
+  if (!fast) {
+    // při prvním příchodu už anglická ukázka stojí hotová, další jazyk přijde po chvilce
+    laT.textContent = a;
+    la.classList.remove('gone');
+    await wait(3400); if (!ok()) return;
+    speak((k + 1) % LANGS.length, true);
+    return;
+  }
+  lq.getAnimations().forEach((x) => x.cancel());
+  la.getAnimations().forEach((x) => x.cancel());
+  pop(lq);
+  la.classList.add('gone');
+  await wait(360); if (!ok()) return;
   isl.classList.add('busy');
-  la.classList.add('sel');
-  await wait(900); if (!ok()) return;
+  await wait(480); if (!ok()) return;
+  isl.classList.add('done');
+  await wait(240); if (!ok()) return;
   film.idleIsland();
-  la.className = 'b me'; inLa(a);
-  if (calm) return;
-  la.animate([{ transform: 'scale(0.955)' }, { transform: 'none' }], { duration: 614, easing: curve('--pop') });
-  await wait(3800); if (!ok()) return;
-  speak((k + 1) % LANGS.length);
+  laT.textContent = a;
+  la.classList.remove('gone');
+  pop(la);
+  await wait(4200); if (!ok()) return;
+  speak((k + 1) % LANGS.length, true);
 }
-langs.forEach((b, k) => b.addEventListener('click', () => { film.idleIsland(); speak(k); }));
+langs.forEach((b, k) => b.addEventListener('click', () => { film.idleIsland(); speak(k, true); }));
 let talking = false;
-addEventListener('resize', () => { la.style.width = la.style.height = ''; });
 new IntersectionObserver(([e]) => {
-  if (e.isIntersecting && !talking) { talking = true; speak(lang); } else if (!e.isIntersecting && talking) { talking = false; lTok++; film.idleIsland(); }
+  if (e.isIntersecting && !talking) { talking = true; speak(lang, false); }
+  else if (!e.isIntersecting && talking) { talking = false; lTok++; laT.textContent = LANGS[lang][1]; la.classList.remove('gone'); film.idleIsland(); }
 }, { rootMargin: '0px 0px -18% 0px' }).observe(document.querySelector('.lang-c'));
 
 // ---------- studio podruhé: detail tlačítka, cena, pozvánka ----------
@@ -479,6 +494,30 @@ function onFloor(rows, notes, wide, max) {
   film.hang(rows[0], em, side);
   if (rows[1]) film.hang(rows[1], em, side + (rows[0].wide + gap) * em);
   rows.forEach((row, k) => { notes[k].style.top = ''; notes[k].style.setProperty('--b', px(L.sh * 0.065 + em * 0.86)); notes[k].style.setProperty('--x', px(k ? (rows[0].wide + gap) * em : 0)); });
+}
+// Cena: pět lidí čeká na odpověď a jeden po druhém se uklidní. Karta spadne na hromádku a starší pod ní ustoupí. Na mobilu a v nízkém okně je hromádka jedna (`one`), jinak má každý svou.
+const lide = $('lide'), cards = [...lide.querySelectorAll('.pn')];
+let crowdOn = false, crowdTok = 0;
+const piled = () => lide.classList.contains('one');
+function pileUp(one) { if (one !== piled()) { crowd(false); lide.classList.toggle('one', one); } }
+function land(c) {
+  const pile = (piled() ? cards : [...c.parentElement.children]).filter((e) => e.classList.contains('in'));
+  c.style.setProperty('--d', 0); c.classList.add('in');
+  pile.forEach((e, k) => { const d = pile.length - k; e.style.setProperty('--d', Math.min(d, 2)); e.classList.toggle('deep', d > 2); });
+}
+async function crowd(on) {
+  if (on === crowdOn) return;
+  crowdOn = on; const my = ++crowdTok, ok = () => my === crowdTok, who = [...lide.children].filter((e) => !e.hidden).map((e) => e.children);
+  if (!on) { cards.forEach((c) => c.classList.remove('in', 'deep')); return; }
+  if (calm) { who.forEach((w) => [...w].forEach(land)); return; }
+  if (piled()) for (const w of who) { land(w[0]); await wait(760); if (!ok()) return; land(w[1]); await wait(1000); if (!ok()) return; }
+  else {
+    for (const w of who) { land(w[0]); await wait(95); if (!ok()) return; }
+    await wait(900);
+    for (const w of who) { if (!ok()) return; land(w[1]); await wait(620); }
+    if (!ok()) return;
+  }
+  film.wave(K.rows[0], 0, 1.3); K.wake(); // všichni v klidu a stálo to 0 Kč
 }
 function studioLayout() {
   if (!film.studio) return;
@@ -498,13 +537,25 @@ function studioLayout() {
     const [zero] = K.rows, cost = stB.querySelectorAll('.cost');
     if (m) {
       // na mobilu jsou obě částky natřené na zdi pod sebou, popisek vždy hned pod svojí
-      const head = stB.querySelector('h2'), top = head.offsetTop + head.offsetHeight, room = sh - top - 20, em = Math.min(wide / zero.wide, room * 0.3);
+      const head = stB.querySelector('h2'), under = head.offsetTop + head.offsetHeight;
+      pileUp(true); lide.hidden = false; lide.style.setProperty('--lt', px(under + 14));
+      const pile = lide.offsetHeight * 1.24 + 20; // i s okraji starších karet
+      lide.hidden = sh - under - pile < 300;
+      const top = under + (lide.hidden ? 0 : pile), room = sh - top - 20, em = Math.min(wide / zero.wide, room * 0.3);
       K.rows.forEach((row, k) => {
         const e = Math.min(em, wide / row.wide), base = top + room * (k ? 0.53 : 0.04) + row.w.up * e + 6;
         film.hang(row, e, side, base);
         cost[k].style.setProperty('--b', 'auto'); cost[k].style.setProperty('--x', '0px'); cost[k].style.top = px(base + 0.1 * e);
       });
-    } else onFloor(K.rows, cost, wide, sh * 0.42);
+    } else {
+      onFloor(K.rows, cost, wide, sh * 0.42);
+      // nadpis stojí hned nad popisky, ať k cenám patří
+      const hb = parseFloat(cost[0].style.getPropertyValue('--b')) + cost[0].offsetHeight + 1.96 * parseFloat(getComputedStyle(stB.querySelector('h2')).fontSize) / 6.2;
+      stB.style.setProperty('--hb', px(hb));
+      // pět zpráv vedle něj nad druhou částkou; do nízkého okna se vejdou jen na jedné hromádce
+      const x = K.rows[1] ? parseFloat(cost[1].style.getPropertyValue('--x')) : wide * 0.52, lf = Math.min(18 * U, (sh - hb - 88) / 24.6, (wide - x) / 22.5);
+      pileUp(lf < 12.5); lide.style.setProperty('--x', px(x)); lide.style.setProperty('--lf', px(piled() ? Math.max(14, 18 * U) : lf));
+    }
   }
   if (K.inv) {
     const text = stC.firstElementChild, under = text.offsetTop + text.offsetHeight;
@@ -552,6 +603,7 @@ function pinDraw(now) {
   text(stA, a);
   text(stB, K.price ? seg(t, 0.62, 0.86) * (K.inv ? 1 - seg(t, 1.14, 1.34) : 1) : 0);
   text(stC, K.inv ? seg(t, K.inv - 0.36, K.inv - 0.12) : 0);
+  if (K.price && !lide.hidden && t > 0.8 && t < 1.3) crowd(true); else if (!K.price || t < 0.62 || t > 1.36) crowd(false);
   film.show(tag, a > 0.02);
   if (a > 0.02) {
     const [x, y] = film.project(p, { x: -219, y: -273, z: 0 }, vw, vh);
@@ -644,14 +696,14 @@ film.begun.then(() => { tryLayout(); studioLayout(); scrolled(); });
     return d;
   };
   list.forEach((x, k) => { x.b = el('button', 'b me', x.q); x.b.type = 'button'; x.b.addEventListener('click', () => ask(k)); });
-  pills.append(...[0, 1, 2].map((r) => { const d = el('div'); d.append(...list.filter((x, k) => k % 3 === r).map((x) => x.b)); return d; })); // na mobilu tři řady, které se posouvají do strany
+  pills.append(...list.map((x) => x.b)); // otázky drží přesné pořadí na počítači i na mobilu
   /** Co se do chatu nevejde, nahoře zmizí, jako když se odroluje. Bubliny, které v něm zrovna jsou, zešednou. */
   function trim() {
-    const gap = parseFloat(getComputedStyle(log).rowGap) || 0, room = log.clientHeight + 2;
+    const gap = parseFloat(getComputedStyle(log).rowGap) || 0, room = log.clientHeight + 2, one = innerWidth <= 900;
     let h = 0;
     for (const d of [...log.children].filter((e) => !e.classList.contains('out')).reverse()) {
       h += d.offsetHeight;
-      if (h > room && d !== log.lastElementChild) {
+      if ((one || h > room) && d !== log.lastElementChild) {
         if (calm) d.remove(); else {
           d.style.top = px(d.offsetTop); d.classList.add('out');
           d.animate([{ opacity: 1 }, { transform: 'translateY(-36px)', opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).finished.then(() => d.remove(), () => d.remove());
@@ -681,13 +733,19 @@ film.begun.then(() => { tryLayout(); studioLayout(); scrolled(); });
     await wait(680); if (my !== tok) return;
     finish(); pop(a);
   }
-  /** Výška chatu je podle nejdelší odpovědi a vejdou se do něj aspoň první dvě. Než se někdo zeptá, je v něm pár prvních otázek. */
+  /** Výška chatu je podle nejdelší odpovědi a vejdou se do něj aspoň první dvě. Na mobilu stačí jedna, aby se pod ni vešla všechna tlačítka. */
   film.asked = () => {
+    const one = innerWidth <= 900;
     const two = el('div', 'two');
     two.append(...list.slice(0, 2).map(talk));
-    $('askS').replaceChildren(...list.map(talk), two);
+    $('askS').replaceChildren(...(one ? [] : [...list.map(talk), two]));
     if (asked) { trim(); return; }
     log.replaceChildren();
+    if (one) {
+      const x = list[0]; x.d = talk(x); log.append(x.d);
+      trim();
+      return;
+    }
     for (const x of list) { x.d = talk(x); log.append(x.d); if (log.childElementCount > 1 && log.lastElementChild.offsetTop + x.d.offsetHeight - log.firstElementChild.offsetTop > log.clientHeight + 2) { x.d.remove(); break; } }
     trim();
   };
@@ -742,8 +800,9 @@ async function invite(terms) {
     freeName = all ? `${all} ${odpovedi(all)} zadarmo` : 'Přidat do iPhonu';
     if (gift) { film.begun.then(() => setTimeout(() => toast('Kamarád ti něco naznačuje', `Dává ti ${gift}\u00a0${odpovedi(gift)} navíc, dohromady ${all}\u00a0zadarmo.`, 6500), 1600)); }
     if (free) { // počet odpovědí zadarmo určuje server
+      [...lide.children].forEach((e, k) => { e.hidden = k >= free; });
       $('price-h').textContent = `${free === 1 ? 'Jednoho člověka' : `${free}\u00a0${free < 5 ? 'lidi' : 'lidí'}`} usmíříš zadarmo`;
-      $('price-free').textContent = `${free}\u00a0${odpovedi(free)} na\u00a0zkoušku. Kartu ani registraci po\u00a0tobě nechceme.`;
+      $('price-free').textContent = `${free === 1 ? 'Za\u00a0první odpověď' : `Za\u00a0${free < 5 ? 'první' : 'prvních'} ${free}\u00a0${odpovedi(free)}`}. Kartu ani registraci po\u00a0tobě nechceme.`;
     }
   }
   const settle = () => film.begun.then(() => { tryLayout(); studioLayout(); film.measureIsland(); onScroll(); });

@@ -129,7 +129,9 @@ function typed(m, edge) {
   }
   const em = Math.min(wide / Math.max(...T.rows.map((r) => r.wide)), m ? sh * 0.146 : sh * 0.302), top = (m ? 60 : 70) + 0.8 * em;
   T.rows.forEach((row, k) => hang(row, em, edge, top + k * em * (m ? 0.9 : 0.94)));
-  T.floor = (sh * (m ? 0.775 : 0.8) - vh / 2) * (L.f - R.zf) / L.f; T.cove = 170 * U;
+  // spadlé háčky zůstanou ležet nad nadpisem, i ty nejblíž k divákovi
+  const front = (talkIn.offsetTop - 12 - vh / 2) * (L.f + 0.32 * T.rows[0].k) / L.f;
+  T.floor = Math.min((sh * (m ? 0.775 : 0.8) - vh / 2) * (L.f - R.zf) / L.f, front); T.cove = 170 * U;
   whole();
 }
 function whole() { // všechno je zpátky na zdi
@@ -716,13 +718,50 @@ function drawEnd(rest, t) { // rest = kolik zbývá do konce (0 = konec), t = do
 }
 
 // ---------- válec se jmény ----------
-let picked = 0;
+// Každému přijde odpověď s efektem z iMessage: Tomášovi hlasitě, Káje neviditelným inkoustem a ex ji dostane bouchnutím, až to s okolím cukne.
+const kf = (offset, transform, more) => ({ offset, transform, transformOrigin: '100% 60%', ...more });
+const FX = {
+  loud: [[kf(0, 'scale(0.5)', { opacity: 0.2 }), kf(0.08, 'scale(0.8)', { opacity: 1 }), kf(0.24, 'scale(1.2) rotate(-2.4deg)'), kf(0.33, 'scale(1.2) rotate(2.4deg)'), kf(0.42, 'scale(1.19) rotate(-2deg)'), kf(0.51, 'scale(1.17) rotate(1.5deg)'), kf(0.6, 'scale(1.12) rotate(-0.7deg)'), kf(0.8, 'scale(0.985)'), kf(1, 'none')], 900],
+  slam: [[kf(0, 'scale(4.2) rotate(-7deg)', { opacity: 0, easing: 'cubic-bezier(0.6, 0, 0.95, 0.5)' }), kf(0.1, 'scale(3.9) rotate(-6.6deg)', { opacity: 1, easing: 'cubic-bezier(0.7, 0, 1, 0.6)' }), kf(0.34, 'scale(0.9)', { easing: 'ease-out' }), kf(0.5, 'scale(1.06)', { easing: 'ease-in-out' }), kf(0.7, 'scale(0.985)', { easing: 'ease-in-out' }), kf(1, 'none')], 680],
+};
+const HIT = 230; // za jak dlouho bublina pro ex dopadne
+function shock(q, row) { // náraz: otázka nad ní odskočí a jméno pod sklem taky
+  q.animate([{ transform: 'none' }, { transform: 'translate(-0.16em, -0.3em) rotate(-2.6deg)', offset: 0.16, easing: 'ease-in-out' }, { transform: 'translate(0.04em, 0.07em) rotate(0.9deg)', offset: 0.45, easing: 'ease-in-out' }, { transform: 'translateY(-0.02em) rotate(-0.3deg)', offset: 0.7 }, { transform: 'none' }], { duration: 640, easing: 'cubic-bezier(0.1, 0.8, 0.3, 1)' });
+  if (studio) wave(row, L.m ? L.vw / 2 : L.vw * 0.56, 2.5);
+}
+function ink(box, text) { // prášek jiskří přes schovaný text a po chvíli se rozletí
+  const w = box.clientWidth, h = box.clientHeight, d = Math.min(2, devicePixelRatio || 1), c = document.createElement('canvas'), g = c.getContext('2d');
+  c.className = 'ink'; c.width = w * d; c.height = h * d; box.append(c); text.style.opacity = 0;
+  const dots = Array.from({ length: Math.min(2600, Math.round(w * h / 11)) }, () => ({ x: Math.random() * w, y: Math.random() * h, vx: Math.random() * 14 - 7, vy: Math.random() * 14 - 7, p: Math.random() * 6.3, f: 3 + Math.random() * 7, r: 0.8 + Math.random() * 0.9 }));
+  const t0 = performance.now(); let was = t0;
+  requestAnimationFrame(function tick(now) {
+    if (!c.isConnected) return;
+    const t = now - t0, dt = Math.min(0.034, (now - was) / 1000), out = clamp((t - 950) / 520); was = now;
+    if (out > 0) text.style.opacity = ease(clamp(out * 1.5));
+    if (out >= 1) { c.remove(); return; }
+    g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); g.fillStyle = '#fff';
+    for (const o of dots) {
+      const k = 1 + out * 26; o.x += (o.vx + (o.x - w / 2) * out * 1.6) * dt * k / (1 + out * 9); o.y += (o.vy + (o.y - h / 2) * out * 1.6) * dt * k / (1 + out * 9);
+      g.globalAlpha = (0.5 + 0.5 * Math.sin(o.p + t * 0.001 * o.f)) * (1 - out) * Math.min(1, t / 90); if (g.globalAlpha > 0.02) g.fillRect(o.x, o.y, o.r, o.r);
+    }
+    requestAnimationFrame(tick);
+  });
+}
+let picked = 0, hitT = 0;
 function pick(n, first) {
   picked = n;
   people.forEach((el, k) => el.setAttribute('aria-pressed', String(k === n)));
-  duoR.getAnimations().forEach((x) => x.cancel());
-  duoR.textContent = people[n].dataset.r;
+  clearTimeout(hitT); [...duo.children].forEach((e) => e.getAnimations().forEach((x) => { if (!x.transitionProperty) x.cancel(); }));
+  const text = document.createElement('span'); text.textContent = people[n].dataset.r; duoR.replaceChildren(text);
   if (calm || first) return;
+  const fx = people[n].dataset.fx;
+  if (FX[fx]) {
+    duoR.animate(FX[fx][0], { duration: FX[fx][1] });
+    if (fx === 'slam') { hitT = setTimeout(() => shock(duo.children[0], G.names[n]), HIT); return; }
+    if (studio) wave(G.names[n], 0, 1.3);
+    return;
+  }
+  if (fx === 'ink') ink(duoR, text);
   duoR.animate([{ transform: 'scale(0.55)', opacity: 0.2 }, { opacity: 1, offset: 0.14 }, { transform: 'none', opacity: 1 }], { duration: 614, easing: curve('--pop') });
   if (studio) wave(G.names[n], 0, 1.3);
 }

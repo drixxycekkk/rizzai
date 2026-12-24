@@ -120,14 +120,14 @@
     <section class="sc whom" id="sWhom">
       <div class="whom-head">
         <h2>Na&nbsp;ex stačí dvě&nbsp;písmena</h2>
-        <p class="sub">blynkr pozná, komu píšeš. Zatoč jmény a&nbsp;koukni, co dostane máma, šéf a&nbsp;Kája.</p>
+        <p class="sub">Mámě se píše jinak než šéfovi a&nbsp;Káje úplně jinak. blynkr to pozná, zkus zatočit jmény.</p>
       </div>
       <div class="wheel" id="wheel" role="group" aria-label="Komu odepsat">
         <button type="button" data-r="jo mami, co bude k&nbsp;obědu?">Máma</button>
         <button type="button" data-r="V&nbsp;sobotu bohužel ne. Hodilo by se pondělí?">Šéf</button>
-        <button type="button" data-r="to záleží, kam mě vezmeš 😏">Kája</button>
-        <button type="button" data-r="jo jasne, kam jdem">Tomáš</button>
-        <button type="button" data-r="Ne.">Ex</button>
+        <button type="button" data-r="to záleží, kam mě vezmeš 😏" data-fx="ink">Kája</button>
+        <button type="button" data-r="jo jasne, kam jdem" data-fx="loud">Tomáš</button>
+        <button type="button" data-r="Ne." data-fx="slam">Ex</button>
       </div>
       <div class="duo" id="duo">
         <p class="b them">Máš v&nbsp;sobotu čas?</p>
@@ -158,7 +158,7 @@
 
     <section class="sc steps" id="sSteps">
       <div class="cap"><h2>Napíšeš tři&nbsp;slova, čtyři&nbsp;smažeš.</h2> <p>Radši podrž tlačítko nad hlasitostí a&nbsp;máš to z&nbsp;krku. Instagram, WhatsApp, Tinder, je&nbsp;to&nbsp;fuk.</p></div>
-      <div class="cap"><h2>Přečte si to pořádně, na&nbsp;rozdíl od&nbsp;tebe.</h2> <p>Ví, kdo píše, co po&nbsp;tobě chce i&nbsp;že se ptá už potřetí. Ty&nbsp;nic nekopíruješ.</p></div>
+      <div class="cap"><h2>Přečte si to pořádně, na&nbsp;rozdíl od&nbsp;tebe.</h2> <p>Ví, kdo píše, co po&nbsp;tobě chce a&nbsp;že se ptá už potřetí. Kopírovat ani vysvětlovat nic nemusíš.</p></div>
       <div class="cap"><h2>Tohle by tě napadlo až ve&nbsp;sprše.</h2> <p>Odpověď vyskočí za&nbsp;pár&nbsp;vteřin a&nbsp;rovnou je zkopírovaná.</p></div>
       <div class="cap"><h2>Odeslat to musíš ty, ať&nbsp;taky něco děláš.</h2> <p>Nesedí ti? Podrž znovu a&nbsp;přijde jiná.</p></div>
     </section>
@@ -243,10 +243,14 @@
   <section class="part lang" id="jazyky" aria-labelledby="lang-h">
     <h2 class="lang-h" id="lang-h"><span>Odteď&nbsp;umíš</span> <span class="langs" id="langs"><button type="button" aria-pressed="true">anglicky</button> <button type="button" aria-pressed="false">německy</button> <button type="button" aria-pressed="false">španělsky</button></span></h2>
     <div class="lang-c" aria-live="off">
-      <p class="b them" id="lq">are you free on saturday? 🙂</p>
-      <p class="b me" id="la">yeah but only in the evening, got work in the morning</p>
+      <div class="lang-res" id="la"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b><span class="lang-slot" id="laS"><span id="laT">All good, just can't get the hot water working</span></span></span></div>
+      <div class="lang-q" id="lqS"><p class="b them" id="lq">Hi, did you settle in okay?&nbsp;🙂</p></div>
+      <div class="lang-bar" aria-label="Rozepsaná zpráva v češtině">
+        <i class="lang-plus" aria-hidden="true"></i>
+        <p class="lang-in"><span>všechno super, jen neteče teplá voda</span><svg class="lang-mic" viewBox="0 0 14 20" width="14" height="20" aria-hidden="true"><rect x="4.1" y="0.8" width="5.8" height="10.6" rx="2.9" fill="#8E8E95"/><path d="M1.4 8.6v.6a5.6 5.6 0 0 0 11.2 0v-.6M7 14.9v3.6M4.4 18.7h5.2" fill="none" stroke="#8E8E95" stroke-width="1.5" stroke-linecap="round"/></svg></p>
+      </div>
     </div>
-    <p class="sub">Napiš nebo nadiktuj do pole česky, co chceš říct, a&nbsp;podrž tlačítko. Hostitel z&nbsp;Airbnb konečně pochopí, že neteče teplá voda.</p>
+    <p class="sub">Tolik let angličtiny a&nbsp;stejně odepíšeš „ok&nbsp;thanks“. Napiš to do pole česky, podrž tlačítko a&nbsp;v&nbsp;Airbnb konečně pochopí, že neteče teplá voda.</p>
   </section>
 
   <!-- studio podruhé: detail tlačítka, cena a pozvánka; kreslí ho stejné plátno jako záběr nahoře, čísla stojí na zemi a kód svítí na displeji 3D telefonu -->
@@ -263,7 +267,15 @@
       </div>
       <div class="st-t" id="stB" data-price hidden>
         <h2 id="price-h">5&nbsp;lidí usmíříš zadarmo</h2>
-        <div class="cost"><p class="num" id="n0">0&nbsp;Kč</p><p class="sub" id="price-free">5&nbsp;odpovědí na&nbsp;zkoušku. Kartu ani registraci po&nbsp;tobě nechceme.</p></div>
+        <!-- pět lidí z válce se jmény: nejdřív čekají, pak přijde jejich reakce na to, co jim blynkr odepsal -->
+        <div class="lide" id="lide" aria-hidden="true">
+          <div><div class="pn"><i class="av">M</i><span><b>Máma</b>Žiješ vůbec?</span><em>včera</em></div><div class="pn"><i class="av">M</i><span><b>Máma</b>Svíčková. A&nbsp;vem si čepici.</span><em>teď</em></div></div>
+          <div><div class="pn"><i class="av">Š</i><span><b>Šéf</b>Tak co ta sobota?</span><em>před 4&nbsp;h</em></div><div class="pn"><i class="av">Š</i><span><b>Šéf</b>Pondělí platí, díky.</span><em>teď</em></div></div>
+          <div><div class="pn"><i class="av">K</i><span><b>Kája</b>tak nic no 🙄</span><em>před 2&nbsp;h</em></div><div class="pn"><i class="av">K</i><span><b>Kája</b>nech se překvapit 😏</span><em>teď</em></div></div>
+          <div><div class="pn"><i class="av">T</i><span><b>Tomáš</b>halo???</span><em>před 1&nbsp;h</em></div><div class="pn"><i class="av">T</i><span><b>Tomáš</b>v&nbsp;8 u&nbsp;me</span><em>teď</em></div></div>
+          <div><div class="pn"><i class="av">E</i><span><b>Ex</b>vidím, že jsi online</span><em>út 2:14</em></div><div class="pn"><i class="av">E</i><span><b>Ex</b>aspoň že odepisuješ</span><em>teď</em></div></div>
+        </div>
+        <div class="cost"><p class="num" id="n0">0&nbsp;Kč</p><p class="sub" id="price-free">Za&nbsp;prvních 5&nbsp;odpovědí. Kartu ani registraci po&nbsp;tobě nechceme.</p></div>
         <div class="cost" id="price" hidden><p class="num" id="n1"></p><p class="sub"><span id="price-unit"></span><span id="price-plus">, když tě to chytne.</span></p></div>
       </div>
       <div class="st-t" id="stC" data-inv hidden>
@@ -300,7 +312,7 @@
       <details class="qa"><summary><span class="b them">A&nbsp;když mi to nesedne?</span></summary><div class="qa-a"><div class="b me"><p>Podrž tlačítko znovu a&nbsp;zkusím to úplně jinak. Já&nbsp;se&nbsp;neurazím.</p></div></div></details>
       <details class="qa"><summary><span class="b them">V&nbsp;jakých appkách funguješ?</span></summary><div class="qa-a"><div class="b me"><p>Ve všech, kde tu zprávu vidíš na displeji: WhatsApp, Instagram, Tinder, a&nbsp;když musíš, tak i&nbsp;Teams. Nic ke mně připojovat&nbsp;nemusíš.</p></div></div></details>
       <details class="qa"><summary><span class="b them">Pozná to ten druhý?</span></summary><div class="qa-a"><div class="b me"><p>Ode mě ne, odesíláš to ty. Podezřelé bude leda to, že najednou odepisuješ hned. Pozor jen na Snapchat a&nbsp;na mizející zprávy na Instagramu a&nbsp;v&nbsp;Messengeru, tam se mu může ukázat, že vznikl screenshot.</p></div></div></details>
-      <details class="qa"><summary><span class="b them">Nemám akční tlačítko</span></summary><div class="qa-a"><div class="b me"><p>Nevadí, to má až iPhone&nbsp;15&nbsp;Pro a&nbsp;novější. Na starším dvakrát ťukneš na záda telefonu, v&nbsp;návodu je, jak to zapnout. Na Androidu a&nbsp;na počítači mi nahraješ screenshot.</p></div></div></details>
+      <details class="qa"><summary><span class="b them">Co když nemám akční tlačítko?</span></summary><div class="qa-a"><div class="b me"><p>Nevadí, to má až iPhone&nbsp;15&nbsp;Pro a&nbsp;novější. Na starším dvakrát ťukneš na záda telefonu, v&nbsp;návodu je, jak to zapnout. Na Androidu a&nbsp;na počítači mi nahraješ screenshot.</p></div></div></details>
       <details class="qa"><summary><span class="b them">Umíš i&nbsp;jiné jazyky?</span></summary><div class="qa-a"><div class="b me"><p>Jo. Odepíšu jazykem, kterým si píšete, klidně i&nbsp;slovensky. A&nbsp;když ti angličtina dojde po „hello“, napiš do pole česky, co chceš říct, podrž tlačítko a&nbsp;já to přeložím.</p></div></div></details>
       <details class="qa"><summary><span class="b them">A&nbsp;co e‑maily?</span></summary><div class="qa-a"><div class="b me"><p>Ty taky, od „Dobrý den“ po „S&nbsp;pozdravem“. Otevři e‑mail a&nbsp;podrž tlačítko, nebo mi nahraj screenshot.</p></div></div></details>
       <details class="qa"><summary><span class="b them">Víš o&nbsp;mně něco?</span></summary><div class="qa-a"><div class="b me"><p>Jen jak píšeš a&nbsp;co mi o&nbsp;sobě řekneš v&nbsp;nastavení. Třeba že studuješ v&nbsp;Brně a&nbsp;v&nbsp;pondělí nikdy&nbsp;nemůžeš.</p></div></div></details>
@@ -325,8 +337,8 @@
         <div class="end-row">
           <h2>A&nbsp;nikdo se&nbsp;neurazil</h2>
           <div class="end-cta">
-            <p id="endFree">Bez karty, bez registrace a&nbsp;za&nbsp;minutu to máš v&nbsp;telefonu. Máma&nbsp;už&nbsp;čeká.</p>
-            <div class="ctas"><a class="btn btn-b" href="/navod" data-add data-free>Chci 5&nbsp;odpovědí zadarmo</a><a class="tlink" href="/napsat" data-alt>Mám Android</a></div>
+            <p id="endFree">Bez karty, bez registrace a&nbsp;za&nbsp;minutu to máš v&nbsp;telefonu. Máma už čeká se&nbsp;svíčkovou.</p>
+            <div class="ctas"><a class="btn btn-b" href="/navod" data-add data-free>Chci 5&nbsp;odpovědí zadarmo</a><a class="tlink" href="/napsat" data-alt>Nemám iPhone</a></div>
           </div>
         </div>
         <footer class="foot">
