@@ -125,6 +125,40 @@
     <p class="hint" id="email-login" hidden>Platíš předplatné a&nbsp;iPhone nemáš po ruce? <a id="email-link" href="#">Spravovat předplatné přes e‑mail</a></p>
     <a class="btn" href="/navod">Ještě zkratku nemám</a>
   </section>
+
+  <!-- nastavení zkratky: přímý odkaz + návod na tlačítko a záda -->
+  <section class="set setup" id="setup" aria-labelledby="setup-h">
+    <h2 id="setup-h">Jak nastavit zkratku</h2>
+    <div class="group setup-card">
+      <b>1. Přidej si blynkr do Zkratek</b>
+      <p id="setup-add-note">Klepni na tlačítko — otevře se přímo appka Zkratky, kde jen potvrdíš Přidat zkratku.</p>
+      <a class="cta setup-add" id="setup-add" href="/zkratka">Přidat zkratku</a>
+      <p class="cta-note" data-billing hidden>Aby psal jako ty, ukládá si blynkr celé chaty i&nbsp;se jmény a&nbsp;snímkem obrazovky a&nbsp;my je čteme, ať ho zlepšíme. Vypneš to tady v&nbsp;nastavení.</p>
+    </div>
+
+    <div class="setup-tabs" role="tablist" aria-label="Způsob spuštění na iPhonu">
+      <button type="button" role="tab" id="tab-akcni" aria-selected="true" aria-controls="panel-akcni" data-setup-tab="akcni">Akční tlačítko</button>
+      <button type="button" role="tab" id="tab-zada" aria-selected="false" aria-controls="panel-zada" data-setup-tab="zada">Klepnutí na záda</button>
+    </div>
+
+    <div id="panel-akcni" role="tabpanel" aria-labelledby="tab-akcni">
+      <ol class="group">
+        <li class="row"><span class="num-ico" aria-hidden="true">1</span><span><b>Nastavení → Akční tlačítko</b><small>Na iPhonu 15&nbsp;Pro a&nbsp;novějším najdeš položku přímo v&nbsp;Nastavení.</small></span></li>
+        <li class="row"><span class="num-ico" aria-hidden="true">2</span><span><b>Přejeď prstem na Zkratka</b><small>Posouvej ikony do strany, dokud se neukáže Zkratka.</small></span></li>
+        <li class="row"><span class="num-ico" aria-hidden="true">3</span><span><b>Vyber blynkr</b><small>Klepni na Vybrat zkratku a&nbsp;zvol blynkr. Pak stačí tlačítko podržet v&nbsp;jakémkoliv chatu.</small></span></li>
+      </ol>
+    </div>
+
+    <div id="panel-zada" role="tabpanel" aria-labelledby="tab-zada" hidden>
+      <ol class="group">
+        <li class="row"><span class="num-ico" aria-hidden="true">1</span><span><b>Nastavení → Zpřístupnění → Dotyk</b><small>Sjeď úplně dolů a&nbsp;klepni na Klepnutí na zadní stranu.</small></span></li>
+        <li class="row"><span class="num-ico" aria-hidden="true">2</span><span><b>Zvol Poklepání nebo Trojí klepnutí</b><small>Trojí klepnutí se hodí, když nechceš spouštět zkratku omylem.</small></span></li>
+        <li class="row"><span class="num-ico" aria-hidden="true">3</span><span><b>Vyber blynkr</b><small>V&nbsp;části Zkratky klepni na blynkr. Pak stačí dvakrát nebo třikrát ťuknout na záda telefonu v&nbsp;chatu.</small></span></li>
+      </ol>
+    </div>
+
+    <p class="under">Při prvním spuštění v&nbsp;chatu potvrď <b>Povolit vždy</b>, ať se iPhone příště neptá. <a href="/navod">Otevřít celého průvodce</a></p>
+  </section>
   </div>
 </main>
 </body>

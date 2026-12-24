@@ -314,6 +314,34 @@ $('learn-switch').addEventListener('change', () => {
 $('learn-off').addEventListener('click', () => setLearn(false));
 $('learn-keep').addEventListener('click', () => renderLearn(account.learn));
 
+// ---------- návod pro přidání zkratky a spuštění ----------
+{
+  const tabs = [...document.querySelectorAll('[data-setup-tab]')];
+  const setTab = (kind) => {
+    for (const b of tabs) b.setAttribute('aria-selected', String(b.dataset.setupTab === kind));
+    $('panel-akcni').hidden = kind !== 'akcni';
+    $('panel-zada').hidden = kind !== 'zada';
+  };
+  for (const b of tabs) b.addEventListener('click', () => setTab(b.dataset.setupTab));
+  // na starším iPhonu bez akčního tlačítka rovnou otevřeme záložku pro klepnutí na záda
+  if (/iPhone|iPod/.test(navigator.userAgent)) {
+    const size = `${Math.min(screen.width, screen.height)}x${Math.max(screen.width, screen.height)}`;
+    if (!['402x874', '440x956', '420x912', '393x852', '430x932', '390x844'].includes(size)) setTab('zada');
+  }
+  fetch('api/status', { cache: 'no-store' }).then((r) => r.json()).then((s) => {
+    for (const el of document.querySelectorAll('#setup [data-billing]')) el.hidden = !s.billing;
+    const add = $('setup-add');
+    if (s.shortcut === 'icloud' && s.shortcutUrl) {
+      add.href = s.shortcutUrl;
+      add.textContent = 'Přidat zkratku';
+    } else if (!s.shortcut) {
+      add.removeAttribute('href');
+      add.setAttribute('aria-disabled', 'true');
+      add.textContent = 'Zkratku právě chystáme';
+    }
+  }).catch(() => {});
+}
+
 // ---------- start ----------
 live.mood('premysli');
 if (fromHome) banner('Na obrazovce nebyl chat, tak se otevřelo nastavení. Pro odpověď otevři konverzaci a&nbsp;podrž tlačítko.');

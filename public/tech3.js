@@ -127,7 +127,8 @@ function typed(m, edge) {
     T.marks = [part(0, 1, 'ů', 'u'), part(0, 2, 'ž', 'z'), m ? part(1, 1, 'ž', 'z') : part(0, 5, 'ž', 'z'), part(m ? 2 : 1, 2, 'č', 'c'), end];
     T.big = T.rows[0].list[0]; T.tail = T.rows.at(-1).list.slice(-2);
   }
-  const em = Math.min(wide / Math.max(...T.rows.map((r) => r.wide)), m ? sh * 0.146 : sh * 0.302), top = (m ? 60 : 70) + 0.8 * em;
+  const topSafe = m ? Math.max(76, ($('isl')?.offsetTop || 8) + ($('isl')?.offsetHeight || 44) + 16) : 70;
+  const em = Math.min(wide / Math.max(...T.rows.map((r) => r.wide)), m ? sh * 0.122 : sh * 0.302), top = topSafe + 0.8 * em;
   T.rows.forEach((row, k) => hang(row, em, edge, top + k * em * (m ? 0.9 : 0.94)));
   // spadlé háčky zůstanou ležet nad nadpisem, i ty nejblíž k divákovi
   const front = (talkIn.offsetTop - 12 - vh / 2) * (L.f + 0.32 * T.rows[0].k) / L.f;
@@ -406,9 +407,9 @@ function layout() {
   const tall = m && vw < sh;
   const clockH = (b) => (winP.full.y + winP.h * b - (m ? 70 : 66)) / 1.01; // datum se musí vejít pod ostrůvek
   if (tall) {
-    full(winB, 1.06, 0.72, 0.521, 0.56, 0.62);
-    // slovo na dva řádky vyplní místo mezi oznámením a střechou auta
-    setWord(winB, Math.min(vw * 0.47, (winB.full.y + winB.h * 0.553 - 168) / 1.56), -winB.full.x + vw * 0.035, winB.h * 0.553);
+    full(winB, 1.06, 0.72, 0.521, 0.56, 0.64);
+    // slovo na dva řádky vyplní místo mezi oznámením a střechou auta bez ořezu
+    setWord(winB, Math.min(vw * 0.35, (winB.full.y + winB.h * 0.52 - 190) / 1.55), -winB.full.x + vw * 0.05, winB.h * 0.515);
     full(winP, 1.34, 0.655, 0.571, 0.6, 0.3, 0.12);
     setWord(winP, Math.min(vw * 0.345, clockH(0.571)), -winP.full.x, winP.h * 0.571);
     full(winE, 1.26, 0.45, 0.42, 0.5, 0.29);
@@ -424,9 +425,9 @@ function layout() {
   $('lockC').style.width = px(vw);
 
   // vějíř
-  const ch = m ? Math.min(vw * 1.0, sh * 0.5) : Math.min(sh * 0.445, vw * 0.3), cw = ch * 0.75;
-  const head = document.querySelector('.fan-head'), top = Math.max(m ? sh * 0.55 - ch / 2 : sh * 0.29, head.offsetTop + head.offsetHeight + (m ? 26 : 30));
-  const cy = top + ch / 2, sp = cw * (m ? 0.68 : 0.93);
+  const ch = m ? Math.min(vw * 0.86, sh * 0.42) : Math.min(sh * 0.445, vw * 0.3), cw = ch * 0.75;
+  const head = document.querySelector('.fan-head'), top = Math.max(m ? sh * 0.51 - ch / 2 : sh * 0.29, head.offsetTop + head.offsetHeight + (m ? 20 : 30));
+  const cy = top + ch / 2, sp = cw * (m ? 0.86 : 0.93);
   F.cards = [-2, -1, 0, 1, 2].map((d) => ({ x: vw / 2 + d * sp, y: cy + Math.abs(d) ** 1.7 * ch * 0.045, w: cw, h: ch, r: d * (m ? 6 : 5.5) }));
   ['c0', 'c1', 'c3'].forEach((id) => { $(id).style.width = px(cw); $(id).style.height = px(ch); $(id).style.setProperty('--cw', px(cw)); });
   [winB, winP].forEach((w) => { w.sh.style.width = px(cw); w.sh.style.height = px(ch); });
@@ -447,19 +448,20 @@ function layoutLetters(m, edge) {
   }
   const done = G.say[3], wide = vw - 2 * edge;
   if (m) { // na mobilu je slovo nahoře na zdi, popisek pod ním
-    G.say.forEach((row, k) => { const em = fit(row, wide, Math.min(vw * 0.31, sh * 0.17)), base = 70 + row.w.up * em; hang(row, em, edge, base); caps[k].style.left = caps[k].style.right = caps[k].style.maxWidth = ''; caps[k].style.setProperty('--cy', px(base + 0.2 * em)); });
+    const topSafe = Math.max(74, ($('isl')?.offsetTop || 8) + ($('isl')?.offsetHeight || 44) + 14);
+    G.say.forEach((row, k) => { const em = fit(row, wide, Math.min(vw * 0.3, sh * 0.16)), base = topSafe + row.w.up * em; hang(row, em, edge, base); caps[k].style.left = caps[k].style.right = caps[k].style.maxWidth = ''; caps[k].style.setProperty('--cy', px(base + 0.2 * em)); });
   } else {
     // všechna čtyři slova jsou stejně velká, nejdelší z nich se vejde vedle telefonu; popisek začíná na hraně svého slova
     const em = fit(done, vw * 0.515, sh * 0.34);
     G.say.forEach((row, k) => { const x = k % 2 ? vw - edge - row.wide * em : edge; hang(row, em, x); caps[k].style.left = px(x); caps[k].style.right = 'auto'; caps[k].style.maxWidth = px(vw - edge - x); });
   }
-  hang(G.where, m ? Math.min(vw * 0.268, sh * 0.2) : Math.min(vw * 0.2, sh * 0.34), 0);
+  hang(G.where, m ? Math.min(vw * 0.175, sh * 0.125) : Math.min(vw * 0.2, sh * 0.34), 0);
   const mid = G.where.list[14]; G.whereAt = -(G.where.list[9].rest + mid.rest + mid.g.x1 * G.where.k) / 2; // na zastávce je uprostřed „ve vaně“
   typed(m, edge);
   // válec se jmény: na počítači vlevo, na mobilu přes celou šířku; jeho obzor je těsně za okrajem okna
   // (na mobilu se pět jmen vejde přesně mezi nadpis a bubliny s dvouřádkovou odpovědí)
-  const wh = document.querySelector('.whom-head'), h0 = wh.offsetTop + wh.offsetHeight + 8, h1 = sh - Math.max(20, sh * 0.034) - 5.5 * Math.min(vw * 0.056, sh * 0.033) - 8;
-  const cy = m ? (h0 + h1) / 2 : sh * 0.555, rs = m ? sh * 0.42 : sh * 0.63, left = m ? 12 : edge, most = Math.max(...G.names.map((n) => n.wide)) + 0.84, en = m ? Math.min((vw - 24) / most, (h1 - h0) / 5.1) : Math.min((vw * 0.545 - edge) / most, sh * 0.2);
+  const wh = document.querySelector('.whom-head'), h0 = wh.offsetTop + wh.offsetHeight + (m ? 24 : 8), h1 = sh - Math.max(24, sh * 0.04) - 5.6 * Math.min(vw * 0.056, sh * 0.033) - (m ? 16 : 8);
+  const cy = m ? (h0 + h1) / 2 : sh * 0.555, rs = m ? sh * 0.42 : sh * 0.63, left = m ? 12 : edge, most = Math.max(...G.names.map((n) => n.wide)) + 0.84, en = m ? Math.min((vw - 28) / most, (h1 - h0) / 5.5) : Math.min((vw * 0.545 - edge) / most, sh * 0.2);
   R.en = en; R.nx = left + 0.42 * en; R.ny = cy;
   const D = R.drum = { z: -1.05 * rs, r: 0 };
   D.r = rs * (L.f - D.z) / L.f / 1.02;
@@ -468,7 +470,7 @@ function layoutLetters(m, edge) {
   G.names.forEach((row) => { row.k = row.h = en / pf; row.p = pf; row.mid = lerp(0.36, (Math.max(...row.list.map((l) => l.g.y1)) + Math.min(...row.list.map((l) => l.g.y0))) / 2, 0.4); const x0 = (R.nx - vw / 2) / pf; row.list.forEach((l) => { l.rest = l.px = x0 + (l.g.x - row.w.x0) * row.k; }); });
   // (row.mid: jméno s háčkem sedí o kousek níž a jméno s ocáskem výš, ať je sklo neuřízne)
   R.step = 1.17 * en / pf / D.r;
-  R.fade = [2.1 * R.step, 2.85 * R.step]; // jsou vidět dvě jména nad a dvě pod vybraným
+  R.fade = m ? [1.75 * R.step, 2.35 * R.step] : [2.1 * R.step, 2.85 * R.step]; // jsou vidět dvě jména nad a dvě pod vybraným
   wheel.style.fontSize = px(en);
   sWhom.style.setProperty('--dy', px(cy));
 }
@@ -1066,18 +1068,7 @@ function measureIsland() { // šířka ostrůvku podle textu
   const tw = w.offsetWidth + 1; w.style.display = ''; // ne getBoundingClientRect: ostrůvek může být zrovna zmenšený
   isl.style.setProperty('--iw', px(44 + tw + 20 + isl.querySelector('.isl-go').offsetWidth + 16));
 }
-const label = (t) => {
-  if (islT.firstElementChild.textContent === t) return;
-  islT.firstElementChild.textContent = t;
-  measureIsland();
-  if (!calm && body.classList.contains('in')) {
-    isl.animate([
-      { transform: 'translateX(-50%) scale(1.06, 0.92)' },
-      { transform: 'translateX(-50%) scale(0.985, 1.03)', offset: 0.45 },
-      { transform: 'translateX(-50%) scale(1, 1)' },
-    ], { duration: 480, easing: curve('--spring') });
-  }
-};
+const label = (t) => { if (islT.firstElementChild.textContent !== t) { islT.firstElementChild.textContent = t; measureIsland(); } };
 const tint = (a) => { html.style.backgroundColor = a?.bg || ''; meta.content = a?.bg || '#00C2F5'; };
 function enter(n) {
   const a = scenes[n], b = scenes[cur];
