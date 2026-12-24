@@ -16,7 +16,7 @@
 <link rel="icon" href="icons/blynkr.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/blynkr-180.png">
 <link rel="stylesheet" href="site.css">
-<link rel="modulepreload" href="chromik.js">
+<link rel="modulepreload" href="maskot.js">
 <script src="navod.js" type="module"></script>
 </head>
 <body>
@@ -25,7 +25,7 @@
   <!-- počítač a Android: průvodce je pro iPhone -->
   <section class="leaf" id="jinde" hidden>
     <header class="brand"><a class="brand-link" href="/"><img src="img/logo.webp" width="320" height="320" alt=""><span class="word">blynkr</span></a></header>
-    <div class="pic"><img class="bg" src="img/nebe-d.webp" width="2560" height="1440" alt=""><div class="scan-me"><img class="qr" id="qr" src="/qr.svg" width="260" height="260" alt="QR kód s&nbsp;odkazem na průvodce"><img class="droid" id="droid" src="img/klid.webp" width="320" height="320" alt="" hidden></div></div>
+    <div class="pic"><div class="scan-me"><img class="qr" id="qr" src="/qr.svg" width="260" height="260" alt="QR kód s&nbsp;odkazem na průvodce"><img class="droid" id="droid" src="img/logo.webp" width="320" height="320" alt="" hidden></div></div>
     <div class="body">
       <h1 id="jinde-h">Naskenuj to iPhonem</h1>
       <p class="lead" id="jinde-p">Otevře se průvodce, který tě přidáním provede. Zabere to minutu.</p>
@@ -36,7 +36,7 @@
   <!-- 1. přidat zkratku -->
   <section class="leaf" id="krok-1">
     <header class="brand"><a class="brand-link" href="/"><img src="img/logo.webp" width="320" height="320" alt=""><span class="word">blynkr</span></a><span class="top-link">1 ze 3</span></header>
-    <div class="pic" aria-hidden="true"><img class="bg" src="img/nebe-m.webp" width="1170" height="1950" alt=""><div class="tile"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr</b><small>Zkratka</small></span></div></div>
+    <div class="pic" aria-hidden="true"><div class="tile"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr</b><small>Zkratka</small></span></div></div>
     <div class="body">
       <h1 tabindex="-1">Přidej si zkratku</h1>
       <div class="inapp" id="inapp" hidden>
@@ -60,7 +60,7 @@
   <section class="leaf" id="krok-2" hidden>
     <header class="brand"><button class="top-link back-link" type="button" data-go="1">Zpět</button><span class="top-link">2 ze 3</span></header>
     <div class="pic night" id="pic-akcni" aria-hidden="true"><img class="bg" src="img/tlacitko.webp" width="1000" height="750" alt=""></div>
-    <div class="pic" id="pic-zada" aria-hidden="true" hidden><img class="bg" src="img/nebe-m.webp" width="1170" height="1950" alt=""><img class="back-view" src="img/zada.webp" width="800" height="1000" alt=""></div>
+    <div class="pic" id="pic-zada" aria-hidden="true" hidden><img class="back-view" src="img/zada.webp" width="800" height="1000" alt=""></div>
     <div class="body" id="co-nevim" hidden>
       <h1 tabindex="-1">Co máš nad hlasitostí?</h1>
       <p class="lead">Koukni na levý bok telefonu.</p>
@@ -119,7 +119,7 @@
   <!-- hotovo -->
   <section class="leaf done" id="hotovo" hidden>
     <header class="brand"><a class="brand-link" href="/"><img src="img/logo.webp" width="320" height="320" alt=""><span class="word">blynkr</span></a></header>
-    <div class="pic" aria-hidden="true"><img class="bg" src="img/nebe-m.webp" width="1170" height="1950" alt=""><span class="chromik" id="face"><img src="img/klid.webp" width="320" height="320" alt=""></span></div>
+    <div class="pic" aria-hidden="true"><span class="chromik" id="face"><img src="img/logo.webp" width="320" height="320" alt=""></span></div>
     <div class="body">
       <h1 tabindex="-1">Máš to</h1>
       <p class="lead">Otevři opravdový chat a&nbsp;podrž tlačítko. Funguje to v&nbsp;každé appce, kde vidíš konverzaci.</p>

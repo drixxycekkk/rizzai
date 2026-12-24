@@ -1,14 +1,14 @@
-// Obrázek do storky s QR kódem: obloha, maskot, nadpis a kód. Na Blink Blue patří černé písmo. Kreslí se v prohlížeči, na server nic nejde.
+// Obrázek do storky s QR kódem: maskot, nadpis a kód na čisté modré. Na Blink Blue patří černé písmo. Kreslí se v prohlížeči, na server nic nejde.
 const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
 export async function story({ qr, friend }) {
   const W = 1080, H = 1920;
-  const [sky, face, code] = await Promise.all([load('img/nebe-m.webp'), load('img/smich.webp'), load(qr)]);
+  const [face, code] = await Promise.all([load('img/logo.webp'), load(qr)]);
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
   const c = canvas.getContext('2d');
-  const k = Math.max(W / sky.width, H / sky.height);
-  c.drawImage(sky, (W - sky.width * k) / 2, H - sky.height * k, sky.width * k, sky.height * k);
+  c.fillStyle = '#00C2F5';
+  c.fillRect(0, 0, W, H);
   c.fillStyle = '#000';
   c.textAlign = 'center';
   const font = getComputedStyle(document.body).fontFamily;

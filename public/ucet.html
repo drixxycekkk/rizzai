@@ -12,14 +12,12 @@
 <link rel="icon" href="icons/blynkr.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/blynkr-180.png">
 <link rel="stylesheet" href="site.css">
-<link rel="modulepreload" href="chromik.js">
+<link rel="modulepreload" href="maskot.js">
 <script src="ucet.js" type="module"></script>
 </head>
 <body>
 <main class="settings">
   <div class="top">
-    <picture class="sky" aria-hidden="true"><source media="(min-width: 700px)" srcset="img/nebe-d.webp"><img src="img/nebe-m.webp" width="1170" height="1950" alt=""></picture>
-    <picture class="front" aria-hidden="true"><source media="(min-width: 700px)" srcset="img/mrak-d.webp"><img src="img/mrak-m.webp" width="1170" height="840" alt=""></picture>
     <div class="in">
   <header class="brand">
     <a class="brand-link" href="/"><img src="img/logo.webp" width="320" height="320" alt=""><span class="word">blynkr</span></a>
@@ -28,8 +26,8 @@
 
   <section class="pay" aria-live="polite">
     <p class="banner" id="banner" hidden></p>
-      <!-- výraz Chromíka podle stavu, kreslí ho ucet.js -->
-      <span class="mood chromik" id="mood" aria-hidden="true"><img src="img/premysli.webp" width="320" height="320" alt=""></span>
+      <!-- maskot reaguje na stav pohybem (ucet.js) -->
+      <span class="mood chromik" id="mood" aria-hidden="true"><img src="img/logo.webp" width="320" height="320" alt=""></span>
     <h1 id="acc-h">Nastavení</h1>
     <p class="lead" id="acc-lead">Načítám…</p>
 
@@ -69,7 +67,6 @@
   <!-- pozvánka -->
   <section class="set" id="invite" aria-labelledby="inv-h" hidden>
     <div class="invite">
-      <img class="bg" src="img/nebe-m.webp" width="1170" height="1950" alt="">
       <h2 id="inv-h"></h2>
       <p id="inv-p"></p>
       <img class="code" id="inv-qr" width="240" height="240" alt="QR kód s&nbsp;tvojí pozvánkou">
@@ -107,7 +104,7 @@
         </div>
       </div>
       <div class="row know" id="learn-know" hidden>
-        <img id="learn-mood" src="img/premysli.webp" width="320" height="320" alt="">
+        <img id="learn-mood" src="img/logo.webp" width="320" height="320" alt="">
         <p id="learn-style"></p>
       </div>
       <div class="row" id="learn-chats" hidden><span>Uložené chaty</span><span class="val" id="learn-count"></span></div>

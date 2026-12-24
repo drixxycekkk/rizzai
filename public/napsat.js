@@ -1,14 +1,14 @@
 // /napsat: verze bez zkratky, pro Android a počítač. Člověk vybere, přetáhne nebo vloží screenshot chatu, prohlížeč ho zmenší
 // a pošle na stejné /api/reply jako zkratka. Číslo z první odpovědi si stránka nechá v prohlížeči, takže i tady platí
 // odpovědi zdarma, předplatné a nastavení.
-import { chromik } from './chromik.js';
+import { maskot } from './maskot.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'codepsat_web';
 const store = { get: () => { try { return localStorage.getItem(KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(KEY, v); } catch { /* soukromé okno */ } } };
 const odpovedi = (n) => (n === 1 ? 'odpověď' : n >= 2 && n <= 4 ? 'odpovědi' : 'odpovědí');
 const touch = matchMedia('(pointer: coarse)').matches;
-const face = chromik($('face'));
+const face = maskot($('face'));
 
 if (!touch) {
   $('drop-tip').hidden = false;

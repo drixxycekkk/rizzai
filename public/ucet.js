@@ -2,7 +2,7 @@
 // s lístkem v adrese: /ucet#t=…  Lístek si stránka zapamatuje, takže nastavení jde příště otevřít i z úvodu.
 // Po platbě se Stripe vrátí na /ucet?hotovo=1#t=…
 // Kdo používá stránku /napsat místo zkratky, dostane lístek podle čísla uloženého v prohlížeči.
-import { chromik } from './chromik.js';
+import { maskot } from './maskot.js';
 import { story } from './pozvanka.js';
 const $ = (id) => document.getElementById(id);
 const KEY = 'codepsat_t';
@@ -17,13 +17,8 @@ const date = (iso) => new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 
 /** Pevné mezery: po jednopísmenných slovech a po číslech, ať nezůstanou na konci řádku. */
 const nbsp = (s) => s.replace(/(^|\s)(\S) /g, '$1$2\u00a0').replace(/(\d\.?) (?=\S)/g, '$1\u00a0');
 
-// Výrazy Chromíka: klid, smich, sok, premysli (obrázky v img/).
-const live = chromik($('mood'), { start: 'premysli' });
-const face = (id, name) => {
-  if (id === 'mood') { live.mood(name); return; }
-  const src = `img/${name}.webp`;
-  if ($(id).getAttribute('src') !== src) $(id).src = src;
-};
+// Maskot nahoře: kolébá se, poskočí, nebo zavrtí hlavou podle toho, co se děje.
+const live = maskot($('mood'), { start: 'premysli' });
 addEventListener('pointermove', (e) => live.lookAt(e.clientX, e.clientY, 1400), { passive: true });
 
 let token = new URLSearchParams(location.hash.slice(1)).get('t');
@@ -55,7 +50,7 @@ function head(h, lead, mood) {
   $('acc-h').classList.remove('sr-only');
   $('acc-lead').textContent = nbsp(lead);
   $('acc-lead').hidden = !lead;
-  face('mood', mood);
+  live.mood(mood);
 }
 
 function banner(html, kind) {
@@ -242,7 +237,6 @@ function renderLearn(l) {
   $('learn-chats').hidden = !l.on || !l.chats;
   $('learn-count').textContent = l.chats;
   $('learn-style').textContent = l.style ? nbsp(l.style) : 'Zatím koukám, jak píšeš. Po pár chatech ti sem napíšu, co už vím.';
-  face('learn-mood', l.style ? 'smich' : 'premysli');
   $('learn-state').textContent = nbsp(l.on ? LEARN_ON : LEARN_OFF);
 }
 
@@ -321,7 +315,7 @@ $('learn-off').addEventListener('click', () => setLearn(false));
 $('learn-keep').addEventListener('click', () => renderLearn(account.learn));
 
 // ---------- start ----------
-face('mood', 'premysli');
+live.mood('premysli');
 if (fromHome) banner('Na obrazovce nebyl chat, tak se otevřelo nastavení. Pro odpověď otevři konverzaci a&nbsp;podrž tlačítko.');
 
 if (!token) {

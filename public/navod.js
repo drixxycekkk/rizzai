@@ -1,6 +1,6 @@
 // /navod: přidání zkratky krok za krokem. Krok si pamatuje prohlížeč, protože Safari může stránku po návratu
 // z Nastavení načíst znovu. Na počítači ukáže QR kód, na Androidu pošle člověka na /napsat.
-import { chromik } from './chromik.js';
+import { maskot } from './maskot.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'codepsat_navod';
@@ -30,7 +30,7 @@ function go(step, focus = true) {
   memory({ step: step === 4 ? 1 : step, kind: state.kind, nova: update && step !== 4 });
   for (const [i, id] of ['krok-1', 'krok-2', 'krok-3', 'hotovo'].entries()) $(id).hidden = i + 1 !== step;
   if (step === 2) pick(state.kind || guess(), false);
-  if (step === 4) { face ||= chromik($('face')); setTimeout(() => face.mood('smich'), 350); setTimeout(() => face.mood('klid'), 3200); }
+  if (step === 4) { face ||= maskot($('face')); setTimeout(() => face.mood('smich'), 350); setTimeout(() => face.mood('klid'), 3200); }
   document.querySelector('meta[name=theme-color]').content = step === 3 ? '#111113' : step === 2 && !$('pic-akcni').hidden ? '#05060A' : '#00C2F5';
   scrollTo(0, 0);
   if (focus) document.querySelector(`#${['krok-1', 'krok-2', 'krok-3', 'hotovo'][step - 1]} h1:not([hidden])`)?.focus({ preventScroll: true });
