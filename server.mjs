@@ -701,6 +701,8 @@ async function reply(req, res) {
         if (billing.enabled) return fail('unreadable', `${why}${MSG.unreadable_account}`, { url: accountUrl(req, phone, old ? `?z=plocha&nova=${version >= 4 ? 2 : 1}` : '?z=plocha') });
         return fail('unreadable', why ? `${why}${MSG.unreadable}` : null);
       }
+      // „ne“ po „ano“ je druhá půlka jedné odpovědi: ze zdarma se neodečte podruhé
+      if (r.half && plan.taken) { if (Number.isFinite(plan.left)) plan.left += 1; giveBack(); }
       const who = plan.plus ? ', předplatné' : plan.left !== null ? `, zdarma zbývá ${plan.left}` : '';
       const tone = plan.tone && toneOf(plan.tone) !== 'auto' ? `, tón ${toneOf(plan.tone)}` : '';
       const how = `${tone}${plan.style?.text ? ', zná styl' : ''}${before.length ? `, ${nth}. návrh` : ''}`;

@@ -43,7 +43,7 @@ http.createServer(async (req, res) => {
   const data = props.names ? { kind: 'chat', app: 'instagram', messages: last.map(([s, text]) => ({ side: s === 'P' ? 'vpravo' : 'vlevo', from: s === 'P' ? 'me' : 'them', text })), names: [], private: false, title: '' }
     : props.za_uzivatele ? { za_uzivatele: 'nic', reply: 'jiny napad' }
       : plan.how === 'unreadable' ? shortly({ kind: 'jine', problem: 'Na obrazovce je plocha.' })
-        : shortly({ last: last.map(([s, t]) => `${s}: ${t}`).join('\n'), reply: plan.reply || 'jo, kam?', ...(plan.jina ? { jina: plan.jina } : {}) });
+        : shortly({ last: last.map(([s, t]) => `${s}: ${t}`).join('\n'), reply: plan.reply || 'jo, kam?', ...(plan.jina ? { jina: plan.jina } : {}), ...(plan.tah ? { tah: plan.tah } : {}) });
   const text = JSON.stringify(data);
   const ev = (type, x) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...x })}\n\n`);
   res.writeHead(200, { 'content-type': 'text/event-stream' });
@@ -361,6 +361,16 @@ console.log('\n— odpovědi zdarma —');
   from = asked.length;
   const p3 = await press(sz, { id: z2, body: predemBody, ip: '198.51.100.86' });
   ok('zavěšení u připraveného druhého nápadu: vrátí odpověď jednou a nápad nespotřebuje', p1.reply === 'prvni napad' && midUsed === 1 && p3.reply === 'druhy napad predem' && asked.length === from && (await rowOf(z2)).free_used === 2, [p1, midUsed, p3, asked.length - from, await rowOf(z2)]);
+
+  // „ne“ po „ano“ je druhá půlka jedné odpovědi
+  const z3 = idFor('ano-ne');
+  const anoBody = shot({ last: [['L', 'stihnes to do peti?']], tah: 'ano_ne', reply: 'jo stihnu', jina: 'ne nestihnu' }, 89);
+  const a1 = await press(sz, { id: z3, body: anoBody, ip: '198.51.100.87' });
+  const a2 = await press(sz, { id: z3, body: anoBody, ip: '198.51.100.87' });
+  await sleep(80);
+  const halfUsed = (await rowOf(z3)).free_used;
+  const a3 = await press(sz, { id: z3, body: anoBody, ip: '198.51.100.89' }); // jiná síť: na jednu jsou tu jen dvě odpovědi
+  ok('otázka na ano, nebo ne: „ne“ po druhém podržení se ze zdarma neodečte, třetí návrh už ano', a1.reply === 'jo stihnu' && a2.reply === 'ne nestihnu' && a2.left === a1.left && halfUsed === 1 && Boolean(a3.reply) && a3.left === a1.left - 1 && (await rowOf(z3)).free_used === 2, [a1, a2, halfUsed, a3]);
   sz.stop();
 }
 
