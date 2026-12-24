@@ -278,6 +278,7 @@ html:not(.on) .foot-row { margin-top: 28px; }
 .night :is(.hero .lead, .hero .free-n, #stA .sub, #stA .tiny) { color: rgba(255, 255, 255, 0.86); }
 .night :is(.hero, #stA) .btn { background: #fff; color: #000; }
 .night .hold span { background: #fff; color: #000; }
+.hold i { width: calc(var(--hl, 42px) + var(--far, 0px)); }
 .hold span { isolation: isolate; }
 .hold span::before { z-index: -1; }
 .night .hold span::before { background: var(--blue); }

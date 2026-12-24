@@ -110,10 +110,10 @@ vec3 paint(float l){
 }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 uniform float uLit, uDeep; uniform vec4 uWave; // uDeep: kolik ze studia zbude v noci; uWave: světlo z tlačítka (střed a poloměr v bodech plátna, šířka okraje)
-float F = 0.0, Q = 1.0, G = 1.0; // v tomhle bodě: světlo z tlačítka, jak moc se svítí a jak silné jsou odlesky na telefonu
+float F = 0.0, Q = 1.0; // v tomhle bodě: světlo z tlačítka a jak moc se svítí
 void light(){
   F = uWave.z > 0.0 ? 1.0 - smoothstep(uWave.z - uWave.w, uWave.z, distance(gl_FragCoord.xy, uWave.xy)) : 0.0;
-  Q = max(uLit, F); G = mix(mix(0.66, 1.0, clamp((uDeep - 0.012) / 0.088, 0.0, 1.0)), 1.0, Q);
+  Q = max(uLit, F);
 }
 uniform vec4 uLamp; uniform vec3 uLampN; uniform float uSize; // displej jako lampa: poloha, síla, kam svítí
 float lamp(vec3 p, vec3 n){
@@ -260,12 +260,16 @@ vec3 env(vec3 r, float s){
   vec3 room = mix(vec3(0.003), vec3(0.03, 0.036, 0.042), smoothstep(-0.4, 0.9, r.y));
   float az = atan(abs(r.x), r.z), tall = smoothstep(0.95, 0.35, abs(r.y - 0.06));   // úhel od kamery, 0 vpředu, 3,14 za telefonem
   vec3 c = mix(room, wall * 0.75, smoothstep(2.25, 2.75, az));                       // do stran jsou černé desky, bez nich kov splyne se stěnou
-  c += G * 2.6 * soft(r, vec3(-0.25, 1.0, 0.40), vec2(1.1, 0.5), 0.10 + s);
-  c += G * (r.x < 0.0 ? 1.0 : 0.72) * tall * (2.1 * band(az, 1.17, 0.085, 0.03 + s) + 0.9 * band(az, 1.60, 0.03, 0.02 + s) + 3.3 * band(az, 2.16, 0.12, 0.05 + s)) * vec3(0.95, 0.985, 1.0);
+  c += 2.6 * soft(r, vec3(-0.25, 1.0, 0.40), vec2(1.1, 0.5), 0.10 + s);
+  c += (r.x < 0.0 ? 1.0 : 0.72) * tall * (2.1 * band(az, 1.17, 0.085, 0.03 + s) + 0.9 * band(az, 1.60, 0.03, 0.02 + s) + 3.3 * band(az, 2.16, 0.12, 0.05 + s)) * vec3(0.95, 0.985, 1.0);
   return c;
 }
 vec3 tone(vec3 c){ return enc(1.0 - exp(-c * 1.35)); }
 float box(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+// jemně pískovaný povrch kovu: vidět je jen zblízka, z dálky splyne
+vec3 bead(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec3 r = vec3(0.0);
+  for (int k = 0; k < 8; k++) { vec3 c = vec3(k & 1, (k >> 1) & 1, k >> 2), q = i + c, w = mix(1.0 - f, f, c); r += w.x * w.y * w.z * fract(sin(vec3(dot(q, vec3(127.1, 311.7, 74.7)), dot(q, vec3(269.5, 183.3, 246.1)), dot(q, vec3(113.5, 271.9, 124.6)))) * 43758.5453); }
+  return r - 0.5; }
 void main(){
   light();
   vec3 n = normalize(vN) * vec3(1.0, -1.0, 1.0);
@@ -274,12 +278,13 @@ void main(){
   float nv = clamp(dot(n, v), 0.0, 1.0), fr = pow(1.0 - nv, 5.0);
   // kde se normála mezi body láme, odraz se rozmaže (hrany a tlačítka pak nejiskří)
   float bend = clamp(length(fwidth(n)) * 0.9, 0.0, 0.5);
+  float px = length(fwidth(vP)) * 3.6; if (vM != 1 && vM != 3 && vM != 4 && vM != 6 && px < 1.4) n = normalize(n + bead(vP * 3.6) * 0.10 * smoothstep(1.4, 0.45, px));
   if (vM == 1) { // sklo: kolem displeje černé, nad displejem jen čistý odraz softboxu s ostrou hranou
     vec3 r = reflect(-v, n);
     float d = box(vP.xy, vec2(${SCREEN.w / 2}.0, ${SCREEN.h / 2}.0), ${SCREEN.r}.0), aa = fwidth(d);
     float ring = smoothstep(-aa, aa, d);
     float g = soft(r, vec3(0.86, 0.30, 0.52), vec2(0.42, 0.75), 0.02) * 0.085 + soft(r, vec3(-0.86, 0.34, 0.52), vec2(0.40, 0.8), 0.02) * 0.075;
-    g *= G * smoothstep(-0.55, 0.65, r.y + 0.25 * r.x);
+    g *= smoothstep(-0.55, 0.65, r.y + 0.25 * r.x);
     vec3 sheen = vec3(0.90, 0.97, 1.0) * g * uSheen + vec3(0.5, 0.8, 1.0) * fr * 0.35 * uSheen;
     o = vec4(mix(sheen, vec3(0.010, 0.012, 0.015) + sheen * 1.1, ring), ring);
     return;
@@ -554,7 +559,7 @@ export function createStudio(canvas) {
     render(r, letters, s) {
       if (lost) return;
       const half = [vw / 2, vh / 2], L = r.lamp || [0, 0, 0, 0, 0, 0, 1], D = r.drum, lens = D && r.glass?.k > 0.001 ? r.glass : null;
-      const dw = canvas.width / vw, wv = r.wave ? [r.wave[0] * dw, canvas.height - r.wave[1] * dw, r.wave[2] * dw, r.wave[3] * dw] : [0, 0, 0, 1], deep = r.deep ?? 0.1, day = r.wave ? Math.min(1, r.wave[2] / (0.6 * vh)) : 0;
+      const dw = canvas.width / vw, wv = r.wave ? [r.wave[0] * dw, canvas.height - r.wave[1] * dw, r.wave[2] * dw, r.wave[3] * dw] : [0, 0, 0, 1], deep = r.deep ?? 0.1, day = r.wave ? Math.min(1, r.wave[2] / (0.6 * vh)) : 0, low = r.wave ? (1 - Math.min(1, r.wave[2] / (1.25 * Math.max(vw * 0.6, vh)))) ** 1.6 : 0; // low: světlo je ještě nízko u tlačítka, stín je dlouhý
       const scene = ({ u }) => { // společné údaje o studiu; co program nepoužívá, to WebGL přeskočí
         gl.uniform4f(u.uLamp, L[0], L[1], L[2], L[3]); gl.uniform3f(u.uLampN, L[4], L[5], L[6]); gl.uniform1f(u.uSize, r.size);
         gl.uniform2f(u.uHalf, ...half); gl.uniform1f(u.uZoom, r.zoom || 1); gl.uniform1f(u.uF, r.f); gl.uniform2f(u.uAim, ...r.aim); gl.uniform1f(u.uLit, r.lit); gl.uniform1f(u.uDeep, deep); gl.uniform4f(u.uWave, ...wv);
@@ -612,7 +617,7 @@ export function createStudio(canvas) {
         gl.blendFuncSeparate(gl.ZERO, gl.SRC_COLOR, gl.ZERO, gl.ONE); gl.useProgram(shade.p);
         gl.uniform2f(shade.u.uHalf, ...half); gl.uniform1f(shade.u.uZ, s.rz); gl.uniform1f(shade.u.uRad, 76 * s.k); gl.uniform2f(shade.u.uB, bw * 0.95, bh * 0.96); gl.uniform3f(shade.u.uTone, ...(r.white ? [0.46, 0.60, 0.69] : [0, 0.34, 0.52]));
         for (const [dx, dy, blur, a] of [[0.16, 0.11, 128, 0.52], [0.045, 0.03, 34, 0.40]]) {
-          gl.uniform2f(shade.u.uC, s.x + W * dx * s.k, s.y + H * dy * s.k); gl.uniform1f(shade.u.uBlur, blur * s.k); gl.uniform1f(shade.u.uA, a * s.shadow * (0.35 + 0.65 * Math.max(r.lit, day)));
+          gl.uniform2f(shade.u.uC, s.x + W * (dx + 0.62 * low) * s.k, s.y + H * (dy + 0.05 * low) * s.k); gl.uniform1f(shade.u.uBlur, blur * (1 + 0.5 * low) * s.k); gl.uniform1f(shade.u.uA, a * s.shadow * (0.35 + 0.65 * Math.max(r.lit, day)));
           quad();
         }
       }
