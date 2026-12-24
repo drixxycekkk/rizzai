@@ -16,16 +16,17 @@ Vzhled: bílá bublina chatu na světle modré (`CHATBUBBLE`, `LIGHT_BLUE`, z ba
 
 ## Co zkratka dělá
 
-1. **Pořídit snímek obrazovky**. Hned první krok, nic ho nesmí zdržet.
-2. **Komentář**: co zkratka dělá, co se ukládá a jak to vypnout.
-3. **Převést** na JPEG (kvalita 0,9) a **Změnit velikost** na šířku 800. V tomhle pořadí: obráceně by iPhone dvakrát ukládal velké PNG. Server si snímek pak zmenší sám, jak potřebuje.
-4. **Vizitka** ze souboru `blynkr.txt` ve složce Zkratky: `https://server/api/reply#číslo`. Adresa i číslo v jednom, takže se čte jediný soubor.
+1. **Čas** (milisekundy od půlnoci a `<ddHHmmss>`) a přečtení malého souboru `blynkr-znovu.txt` ze složky Zkratky.
+   - Když aktuální čas v `blynkr-znovu.txt` není: **Pořídit snímek obrazovky**, druhý **Čas** a **Převést** na JPEG (kvalita 0,3, bez metadat), bez změny velikosti. Jeden krok místo dvou: na iPhonu 16 Pro zabere 40 ms místo 100 a soubor je o pětinu menší (kolem 130 kB). Server si snímek zmenší jedním dekódováním na 800 px a 644 px. Rozdíl časů ukáže, jak dlouho iOS na snímek čekal: při dvou podrženích krátce po sobě iOS 27 přidá 3 sekundy, jinak snímek trvá 0,03 s.
+   - Když v souboru je (krátké okno po odpovědi, výchozích 7 s přes `CODEPSAT_ZNOVU`): nefotí se vůbec a místo snímku se připraví jen text `znovu`. Server vezme minulý snímek z paměti (drží si ho nejvýš 30 s) a pokračuje stejně, jako by přišel tentýž snímek podruhé.
+2. **Vizitka** ze souboru `blynkr.txt` ve složce Zkratky: `https://server/api/reply#číslo`. Adresa i číslo v jednom, takže se kromě okna čte jediný soubor.
    Když v něm `https://` není (první podržení, nebo tam je samotné číslo z verze 4), použije se výchozí adresa a přečte se i číslo ze starší zkratky (`codepsat.txt`).
-5. **Načíst obsah URL**: POST na adresu z vizitky, tělo **Soubor** = obrázek. Část za `#` se po síti neposílá, číslo jde v hlavičce:
+3. **Načíst obsah URL**: POST na adresu z vizitky, tělo **Soubor** = výsledek podmínky (**If Result**: JPEG, nebo text `znovu`). Část za `#` se po síti neposílá, číslo a časy jdou v hlavičkách:
    - `X-Codepsat-Id`: celá vizitka (server si z ní vezme číslo), napoprvé prázdné
    - `X-Codepsat-Stare-Id`: číslo ze starší zkratky. Server ho vezme, jen když vlastní ještě není, a pošle ho zpátky ve vizitce. Předplatné i nastavení tak po výměně zůstanou.
    - `X-Codepsat-Verze: 5`
-6. Podle odpovědi serveru (všechno nepovinné, co neposílá, musí vynechat), v tomhle pořadí:
+   - `X-Codepsat-Cas`: tři časy v milisekundách od půlnoci (podržení, po snímku, těsně před odesláním) a časové pásmo telefonu, třeba `+01:00`. Při podržení bez snímku je prostřední číslo prázdné (do průměrů čekání se nepočítá, pro výpočet okna stačí čas před odesláním a pásmo). Server podle nich v přehledu `/admin` vidí, co v telefonu zdržuje.
+4. Podle odpovědi serveru (všechno nepovinné, co neposílá, musí vynechat), v tomhle pořadí:
 
 | Pole | Co zkratka udělá |
 |---|---|
@@ -35,6 +36,9 @@ Vzhled: bílá bublina chatu na světle modré (`CHATBUBBLE`, `LIGHT_BLUE`, z ba
 | `title` | nadpis oznámení, pod ním `reply`. Bez nadpisu se oznámení neukáže, odpověď se zkopíruje potichu. |
 | `message` | text oznámení, když `reply` nepřišla (chyba, došly odpovědi zdarma) |
 | `reply` | krátce zavibruje. Až po oznámení, Zkratky totiž na konec vibrace čekají. |
+| `again` | uloží do `blynkr-znovu.txt` (až za oznámením a vibrací, takže na uložení nikdo nečeká). Časy `<ddHHmmss>` podle hodin telefonu za každou sekundu, kdy smí další podržení přijít bez snímku. `-` okno zruší (třeba po restartu serveru), bez pole se fotí pokaždé. |
+
+5. **Komentář** na konci: co zkratka dělá, co se ukládá a jak to vypnout.
 
 Když nepřijde nic (server neběží), ukáže oznámení „Odpověď se nepovedla“.
 
@@ -69,7 +73,7 @@ Starou adresu nech běžet aspoň pár měsíců, ať se přestěhují i ti, kdo
 | bez hlavičky | první zkratky. Odpovídají dál, ale nic z chatů se neukládá. |
 | 3 | zapne učení: server ukládá celé chaty i se snímkem. Stojí to u tlačítka na webu i v komentáři zkratky. |
 | 4 | blynkr: všechno řídí server včetně adresy (`server`, uloží se do `blynkr-server.txt`), `url` i po odpovědi, oznámení jde vypnout |
-| 5 | totéž, jen rychleji: snímek jako první krok, JPEG před zmenšením, jeden soubor s vizitkou místo tří a oznámení před vibrací. Do oznámení proběhne 28 kroků místo 35 a mezi odpovědí serveru a oznámením jsou jen drobné, na Macu pod půl milisekundy každý. Funguje i s vypnutými oznámeními. |
+| 5 | totéž, jen rychleji: krátké okno pro další podržení bez nového snímku (`blynkr-znovu.txt`, pole `again`, při podržení hned po odpovědi pošle jen `znovu`), jediný převod na JPEG (kvalita 0,3) bez změny velikosti (na iPhonu 16 Pro 40 ms místo 100 a soubor o pětinu menší), hlavička `X-Codepsat-Cas`, jeden soubor s vizitkou místo tří a oznámení před vibrací. Do oznámení proběhne nejvýš 36 kroků (bez snímku 34) a mezi odpovědí serveru a oznámením jsou jen drobné, na Macu pod půl milisekundy každý. Funguje i s vypnutými oznámeními. |
 
 Nová verze se do iPhonu sama nedostane. Kterou web nabízí, říká `LATEST` v `server.mjs`. Starší zkratky fungují dál a jednou denně v oznámení připomenou novou verzi. Výměnou provede:
 

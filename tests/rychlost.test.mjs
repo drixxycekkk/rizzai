@@ -15,6 +15,7 @@ import jpeg from 'jpeg-js';
 import sharp from 'sharp';
 import { shrink, smaller, prepare } from '../lib/image.mjs';
 import { screenOf } from '../lib/screen.mjs';
+import { phoneTime } from '../lib/stats.mjs';
 import { database, supabase, trouble } from './supabase-mock.mjs';
 import { chatScreen } from './obrazovka.mjs';
 import { shortly } from './tvar.mjs';
@@ -394,7 +395,7 @@ const ticketOf = async (id) => (await postJSON('/api/link', {}, { 'x-codepsat-id
   const slowUpload = await new Promise((resolve, reject) => {
     const req = http.request({
       host: '127.0.0.1', port: SRV_PORT, path: '/api/reply', method: 'POST',
-      headers: { 'content-type': 'image/jpeg', 'content-length': body800.length, 'x-codepsat-verze': '5', 'x-codepsat-id': id4 },
+      headers: { 'content-type': 'image/jpeg', 'content-length': body800.length, 'x-codepsat-verze': '5', 'x-codepsat-id': id4, 'x-codepsat-cas': '10000 10040 10090 +01:00' },
     }, (res) => { let d = ''; res.on('data', (c) => { d += c; }); res.on('end', () => resolve(JSON.parse(d))); });
     req.on('error', reject);
     const mid = Math.floor(body800.length / 2);
@@ -404,17 +405,46 @@ const ticketOf = async (id) => (await postJSON('/api/link', {}, { 'x-codepsat-id
   Object.assign(trouble, { wait: 0, only: null });
   // Flush přes /api/admin a kontrola před /napsat
   const a1 = await getAdmin();
-  // Odpověď z prohlížeče (/napsat posílá Origin) se do čísel ze zkratky nemá plést
+  // Odpověď z prohlížeče (/napsat posílá Origin) se do čísel ze zkratky nemá plést (ani X-Codepsat-Cas)
   const tiny = withPlan(chatScreen(['cau'], { w: 120, h: 200, gap: 30 }), { last: L('cau'), reply: 'zdar' });
-  await press(id4, tiny, { origin: 'https://blynkr.test' });
+  await press(id4, tiny, { origin: 'https://blynkr.test', 'x-codepsat-cas': '10000 13000 13100 +01:00' });
   const a2 = await getAdmin();
   const dny = (await db.query("select key, n from public.codepsat_dny where key in ('nahrani', 'priprava', 'kb', 'mereni')")).rows;
   const map = Object.fromEntries(dny.map((r) => [r.key, Number(r.n)]));
   const adminJs = fs.readFileSync(path.join(APP, 'public/admin.js'), 'utf8');
 
   ok('bod 4: denní čísla ukládají nahrani, priprava, kb a průměr je v /api/admin', Boolean(slowUpload.reply) && a1.nahrani >= 100 && a1.priprava >= 80 && a1.kb === expectedKb && map.mereni === 1 && map.nahrani >= 100 && map.priprava >= 80 && map.kb === expectedKb, { a1, map, expectedKb });
-  ok('bod 4: odpověď z webu (/napsat s Origin) nezkreslí průměr ze zkratky a models se nerozbily', a2.nahrani === a1.nahrani && a2.priprava === a1.priprava && a2.kb === a1.kb && a2.models.every((m) => !m.model.includes('mereni')), { a1, a2 });
+  ok('bod 4: odpověď z webu (/napsat s Origin) nezkreslí průměr ze zkratky a models se nerozbily', a2.nahrani === a1.nahrani && a2.priprava === a1.priprava && a2.kb === a1.kb && a2.stopky === 1 && a2.models.every((m) => !m.model.includes('mereni')), { a1, a2 });
   ok('bod 4: public/admin.js ukazuje nahrání, přípravu i kB vedle rychlosti', /data\.nahrani/.test(adminJs) && /data\.priprava/.test(adminJs) && /data\.kb/.test(adminJs));
+
+  // X-Codepsat-Cas: čistá funkce phoneTime + ukládání do denních čísel a zobrazení v /admin
+  const pt = (v) => phoneTime(v);
+  ok('X-Codepsat-Cas: běžný čas, přesně 1500 vs 1501 ms a nuly', JSON.stringify(pt('43200000 43200030 43200075 +01:00')) === '{"cekani":30,"telefon":45,"cekalo":false}'
+    && pt('1000 2500 2550 +01:00')?.cekalo === false && pt('1000 2501 2550 +01:00')?.cekalo === true
+    && JSON.stringify(pt('0 0 0 Z')) === '{"cekani":0,"telefon":0,"cekalo":false}');
+  ok('X-Codepsat-Cas: přechod přes půlnoc a různá pásma', JSON.stringify(pt('86399900 100 150 +01:00')) === '{"cekani":200,"telefon":50,"cekalo":false}'
+    && JSON.stringify(pt('86399800 86399950 50 -05:00')) === '{"cekani":150,"telefon":100,"cekalo":false}'
+    && JSON.stringify(pt('86399000 2000 2040 +05:30')) === '{"cekani":3000,"telefon":40,"cekalo":true}');
+  ok('X-Codepsat-Cas: hranice 60 s', pt('1000 61000 61000 +01:00')?.cekani === 60000
+    && pt('1000 61001 61001 +01:00') === null && pt('1000 1000 61001 +01:00') === null
+    && pt('1000 40000 70000 +01:00') === null && pt('10000 9999 10020 +01:00') === null);
+  ok('X-Codepsat-Cas: jen číslice 0–9 a platné pásmo, cokoliv jiného = null', [
+    null, undefined, '', '   ', 123, {}, [],
+    '١٠٠٠ ١٠٣٠ ١٠٨٠ +01:00', '-10 20 30 +01:00', '10.5 20 30 +01:00', '1e3 1030 1080 +01:00', '0x10 20 30 +01:00',
+    '1,000 1,030 1,080 +01:00', '86400000 86400010 86400020 +01:00', '10 20 30', '10 20 30 CET',
+    '10 20 30 +25:00', '10 20 30 +01:60', '10 20 30 +01:00 extra', '10 20 +01:00', '10 20 30 +01:00, 10 20 30 +01:00', '1'.repeat(200),
+  ].every((badVal) => pt(badVal) === null));
+
+  // Druhý požadavek přes půlnoc (iOS čekal 3000 ms) + třetí s rozbitou hlavičkou (nesmí shodit odpověď)
+  const rMid = await press(id4, withPlan(chatScreen(['pres pulnoc'], { w: 120, h: 200, gap: 30 }), { last: L('pres pulnoc'), reply: 'ok' }), { 'x-codepsat-cas': '86399000 2000 2060 +01:00' });
+  const rBad = await press(id4, withPlan(chatScreen(['spatna hlavicka'], { w: 120, h: 200, gap: 30 }), { last: L('spatna hlavicka'), reply: 'porad ok' }), { 'x-codepsat-cas': 'nesmysl 999999999 +99:00' });
+  const a3 = await getAdmin();
+  const dnyCas = Object.fromEntries((await db.query("select key, n from public.codepsat_dny where key in ('stopky', 'cekani', 'telefon', 'cekalo')")).rows.map((r) => [r.key, Number(r.n)]));
+  ok('X-Codepsat-Cas: server ukládá stopky, cekani, telefon, cekalo a rozbitá hlavička odpověď neshodí', Boolean(rMid.reply) && rBad.reply === 'porad ok'
+    && a3.stopky === 2 && a3.cekani === 1520 && a3.telefon === 55 && a3.cekalo === 1
+    && dnyCas.stopky === 2 && dnyCas.cekani === 3040 && dnyCas.telefon === 110 && dnyCas.cekalo === 1, { a3, dnyCas, rBad });
+  ok('X-Codepsat-Cas: public/admin.js ukazuje řádek v telefonu s průměry a iOS čekal X× z Y', /…v telefonu: čekání na snímek, příprava/.test(adminJs)
+    && /data\.cekani/.test(adminJs) && /data\.telefon/.test(adminJs) && /data\.cekalo/.test(adminJs) && /data\.stopky/.test(adminJs) && /iOS čekal/.test(adminJs));
 }
 
 srv.kill();

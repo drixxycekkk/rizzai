@@ -17,7 +17,7 @@ const { createAI, AIError } = await import('./lib/ai.mjs');
 const { imageFrom, imageType, prepare } = await import('./lib/image.mjs');
 const { netOf } = await import('./lib/net.mjs');
 const { newPhoneId, validPhoneId, phoneKey, cardFor, idFrom, createTokens } = await import('./lib/ids.mjs');
-const { createStats, usdOf } = await import('./lib/stats.mjs');
+const { createStats, usdOf, phoneTime } = await import('./lib/stats.mjs');
 const { createAdmin } = await import('./lib/admin.mjs');
 const { createData } = await import('./lib/data.mjs');
 const { createPhones } = await import('./lib/phones.mjs');
@@ -33,6 +33,7 @@ const { tryText, readyReply } = await import('./lib/try.mjs');
 const { createAssets } = await import('./lib/assets.mjs');
 const { qrSvg } = await import('./lib/qr.mjs');
 const { createInvites, codeFrom, validCode } = await import('./lib/invites.mjs');
+const { phoneClock, againTimes, isAgainBody, createShotStore } = await import('./lib/znovu.mjs');
 
 const PORT = Number(process.env.PORT) || 4174;
 const PUBLIC = path.join(here, 'public');
@@ -65,6 +66,8 @@ const TRY_PER_IP = num(process.env.CODEPSAT_TRY_PER_IP, 60);
 const TRY_DAILY = num(process.env.CODEPSAT_TRY_DAILY, 1500); // vyzkoušení píše Sonnet, strop hlídá cenu
 // Kolik odpovědí má každá zkratka zdarma, než ji tlačítko pošle na předplatné. Platí jen se zapnutým placením.
 const FREE = num(process.env.CODEPSAT_FREE, 5);
+// Kolik sekund po odpovědi smí další podržení ze zkratky přijít bez nového snímku (0 = vypnuto).
+const AGAIN_SEC = num(process.env.CODEPSAT_ZNOVU, 7);
 // Jak dlouho platí odkaz na nastavení, který otevře zkratka (dny).
 const ACCOUNT_DAYS = 7; // nový odkaz dostaneš podržením tlačítka mimo chat, dlouhá platnost by jen zvětšila riziko, kdyby unikl
 // Od které verze zkratky se chaty ukládají (na /navod a /napsat to u tlačítka tak stojí). Starší zkratky to nemají, u nich se
@@ -287,10 +290,17 @@ setInterval(() => { const now = Date.now(); for (const [k, h] of apiHits) if (no
 // Když člověk podrží tlačítko hned znovu a v chatu nic nepřibylo, návrh mu nesedl a má přijít jiný nápad.
 // Server si proto čtvrt hodiny pamatuje poslední chat a co v něm navrhl. Je to jen v paměti, nikam se to neukládá.
 const SHOWN_FOR = 15 * 60 * 1000;
+const REPLAY_CHECK_FOR = 20 * 1000;
 const inflight = new Map(); // otisk zkratky → { fp, hash, done }: odpověď, která se právě píše (kvůli dvojitému podržení)
 const shown = new Map(); // otisk zkratky → { last: poslední zprávy chatu, texts: co dostal navržené, next: druhý nápad napsaný předem, mood: s jakým nastavením, at, nth: kolikátý návrh to byl, read: číslo přepisu }
+const shots = createShotStore(); // otisk zkratky → minulý snímek pro podržení bez focení (nejvýš 30 s, 300 zkratek)
+const replayed = new Map(); // otisk zkratky → { fp, at }: poslední odpověď bez snímku (hlídá, jestli do 20 s nepřišel jiný chat)
 let reads = 0; // každý nový stav chatu má svoje číslo přepisu; další návrh ve stejném chatu ho sdílí a snímek se kvůli učení nečte znovu
-setInterval(() => { for (const [phone, s] of shown) if (Date.now() - s.at > SHOWN_FOR) shown.delete(phone); }, 60 * 1000).unref();
+setInterval(() => {
+  const now = Date.now();
+  for (const [phone, s] of shown) if (now - s.at > SHOWN_FOR) shown.delete(phone);
+  for (const [phone, r] of replayed) if (now - r.at > REPLAY_CHECK_FOR) replayed.delete(phone);
+}, 60 * 1000).unref();
 
 /**
  * Nechá napsat odpověď. Když od minulého návrhu uběhla nejvýš čtvrthodina, dostane AI i to, co v chatu bylo a co navrhla.
@@ -416,11 +426,13 @@ const TITLE = {
   hour_cap: 'Teď je toho moc',
   phone_cap: 'Dnes už to nepůjde',
   old: 'Je nová verze zkratky',
+  no_shot: 'Ještě jednou',
   default: 'Odpověď se nepovedla',
 };
 const MSG = {
   paywall: 'Pokračovat můžeš s předplatným. Otevírám ho na webu.',
   old: 'Tahle už nefunguje. Otevírám novou, nastavení i předplatné ti zůstanou.',
+  no_shot: 'Podrž tlačítko znovu.',
   image: 'Zkratka neposlala snímek obrazovky. Přidej si ji znovu.',
   format: 'Tenhle obrázek neumím přečíst.',
   too_large: 'Snímek je moc velký.',
@@ -489,11 +501,21 @@ async function reply(req, res) {
   if (version > 0 && version < OLDEST) return fail('old', null, { url: `${appUrl(req)}/navod?nova=${version >= 4 ? 2 : 1}` });
 
   if (!ai.available) return fail('ai_off');
-  const image = await imageFrom(raw, req.headers['content-type']);
-  if (gone()) return undefined;
-  if (!image) return fail('image');
-  const type = imageType(image);
-  if (!type) return fail('format');
+  const replay = isAgainBody(raw);
+  let image;
+  let type;
+  if (replay) {
+    const saved = shots.get(phone);
+    if (!saved) return fail('no_shot', null, { again: '-' });
+    image = saved.raw;
+    type = saved.type;
+  } else {
+    image = await imageFrom(raw, req.headers['content-type']);
+    if (gone()) return undefined;
+    if (!image) return fail('image');
+    type = imageType(image);
+    if (!type) return fail('format');
+  }
 
   const ip = clientIp(req);
   if (fresh && !newAllowed(ip, phone)) {
@@ -685,10 +707,19 @@ async function reply(req, res) {
       stats.hit('odpoved');
       stats.hit('ms', Date.now() - started);
       if (!req.headers.origin) {
-        stats.hit('mereni');
-        stats.hit('nahrani', bodyAt - started);
-        stats.hit('priprava', aiAt ? aiAt - bodyAt : 0);
-        stats.hit('kb', Math.round(image.length / 1024));
+        if (!replay) {
+          stats.hit('mereni');
+          stats.hit('nahrani', bodyAt - started);
+          stats.hit('priprava', aiAt ? aiAt - bodyAt : 0);
+          stats.hit('kb', Math.round(image.length / 1024));
+        }
+        const cas = phoneTime(req.headers['x-codepsat-cas']);
+        if (cas) {
+          stats.hit('stopky');
+          stats.hit('cekani', cas.cekani);
+          stats.hit('telefon', cas.telefon);
+          if (cas.cekalo) stats.hit('cekalo');
+        }
       }
       if (r.route !== 'predem') stats.speed(ai.model, Date.now() - started); // na druhý nápad napsaný předem se na model nečeká
       stats.hit(`v_${r.email ? 'email' : r.whom || 'nejasne'}`);
@@ -705,9 +736,23 @@ async function reply(req, res) {
       else if (old && !r.foreign && reminded.get(phone) !== today()) { reminded.set(phone, today()); title = 'Zkopírováno · nová verze v nastavení'; } // „Ať kamarád odepíše“ má přednost, připomene se příště
       // ptali se na něco, co ví jen on, a v nastavení o sobě nic nemá: jednou denně mu poradíme, že to jde napsat
       else if (r.personal && !r.foreign && !plan.about && billing.enabled && aboutTip.get(phone) !== today()) { aboutTip.set(phone, today()); title = 'Zkopírováno · tip: v nastavení si napiš pár věcí o sobě'; }
+      const sentAt = Date.now();
+      const clock = AGAIN_SEC > 0 && !req.headers.origin && version >= 5 ? phoneClock(req.headers['x-codepsat-cas']) : null;
+      const again = clock ? againTimes(clock, started, sentAt, AGAIN_SEC) : null;
       if (gone()) { if (r.route === 'predem' && r.free) booked?.undo(); await giveBack(); return undefined; }
-      sendJSON(res, 200, { ...extra, title, reply: r.reply, left: plan.left });
-      const ms = Date.now() - started;
+      sendJSON(res, 200, { ...extra, title, reply: r.reply, left: plan.left, ...(again ? { again } : {}) });
+      if (AGAIN_SEC > 0 && !req.headers.origin && version >= 5) shots.put(phone, image, type, sentAt);
+      if (replay) {
+        stats.hit('znovu');
+        replayed.set(phone, { fp, at: sentAt });
+      } else if (!req.headers.origin) {
+        const prevReplay = replayed.get(phone);
+        if (prevReplay) {
+          replayed.delete(phone);
+          if (sentAt - prevReplay.at <= REPLAY_CHECK_FOR && prevReplay.fp && fp && !sameChat(prevReplay.fp, fp)) stats.hit('znovu_jinde');
+        }
+      }
+      const ms = sentAt - started;
       const id = read || (reads += 1);
       shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now(), fp, info: r.info, next: r.next || null, mood: moodOf(plan), nth, read: id, full: read ? shown.get(phone)?.full : null });
       if (!r.foreign) remember(phone, r.used); // odpověď za kamaráda o tomhle člověku nic neříká
@@ -1045,7 +1090,7 @@ async function api(req, res, url) {
     if (typeof body.on !== 'boolean') return sendJSON(res, 400, { code: 'bad_value' });
     try {
       if (body.on) await phones.set(phone, { learn: true, learn_at: new Date().toISOString() });
-      else { await learning.forget(phone); spices.delete(phone); talks.delete(phone); shown.delete(phone); }
+      else { await learning.forget(phone); spices.delete(phone); talks.delete(phone); shown.delete(phone); shots.delete(phone); replayed.delete(phone); }
       dropKnown(phone); // smazaný styl nesmí použít ani jediná další odpověď
       return sendJSON(res, 200, { learn: await learnView(await phones.get(phone)) });
     } catch (e) {

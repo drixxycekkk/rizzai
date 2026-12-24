@@ -35,13 +35,48 @@ export async function hold({ steps, files, send, shot = 'snímek', ios = {} }) {
   const out = { clipboard: null, vibrated: 0, notes: [], opened: null, error: null, host: null, read: [], done: [] };
   let last = []; let skip = false; const blocks = [];
   const get = (token) => values.get((token?.Variable?.Value || token?.Value || token)?.OutputUUID) || [];
+  const parseZone = (z) => {
+    if (z === 'Z') return 0;
+    const m = String(z || '').match(/^([+-])(\d\d):(\d\d)$/);
+    return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : -new Date().getTimezoneOffset();
+  };
+  const offsetMin = () => (typeof ios.offset === 'number' ? ios.offset : ios.zone ? parseZone(ios.zone) : -new Date().getTimezoneOffset());
+  const localDate = () => {
+    const ms = typeof ios.now === 'function' ? Number(ios.now()) : ios.now !== undefined ? Number(ios.now) : Date.now();
+    return new Date(ms + offsetMin() * 60_000);
+  };
+  const clockNow = () => {
+    if (ios.clock) return String(ios.clock());
+    const d = localDate();
+    return String(((d.getUTCHours() * 60 + d.getUTCMinutes()) * 60 + d.getUTCSeconds()) * 1000 + d.getUTCMilliseconds());
+  };
+  const zoneNow = () => {
+    if (ios.zone) return String(ios.zone);
+    const off = offsetMin();
+    const abs = Math.abs(off);
+    return `${off >= 0 ? '+' : '-'}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`;
+  };
+  const ddHHmmss = () => {
+    const d = localDate();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}`;
+  };
+  const spotValue = (v) => {
+    if (v.Type === 'CurrentDate') {
+      const fmt = v.Aggrandizements?.find((a) => a.Type === 'WFDateFormatVariableAggrandizement')?.WFDateFormat;
+      if (fmt === 'A') return clockNow();
+      if (fmt === 'xxx') return zoneNow();
+      if (fmt === 'ddHHmmss') return ddHHmmss();
+    }
+    return (values.get(v.OutputUUID) || []).join('\n');
+  };
   const text = (t) => {
-    if (typeof t === 'string') return t;
+    if (typeof t !== 'object' || !t) return String(t ?? '');
     const spots = Object.entries(t.Value.attachmentsByRange || {}).map(([k, v]) => [Number(k.match(/\d+/)[0]), v]).sort((a, b) => b[0] - a[0]);
-    return spots.reduce((s, [at, v]) => s.slice(0, at) + (values.get(v.OutputUUID) || []).join('\n') + s.slice(at + 1), t.Value.string);
+    return spots.reduce((s, [at, v]) => s.slice(0, at) + spotValue(v) + s.slice(at + 1), t.Value.string);
   };
   // Podmínky se chovají jako na skutečném jádru Zkratek (macOS 26): prázdný text JE hodnota, nic není, a přeskočený krok je nic.
-  const has = (p) => get(p.WFInput).some((x) => String(x).includes(p.WFConditionalActionString));
+  const has = (p) => { const needle = text(p.WFConditionalActionString); return get(p.WFInput).some((x) => String(x).includes(needle)); };
   const test = (p) => ({ 100: () => get(p.WFInput).length > 0, 101: () => get(p.WFInput).length === 0, 99: () => has(p), 999: () => !has(p) })[p.WFCondition]();
   const run = {
     comment: () => last, nothing: () => [], takescreenshot: () => [shot], 'image.resize': (p) => get(p.WFImage), 'image.convert': (p) => get(p.WFInput),

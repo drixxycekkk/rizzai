@@ -115,7 +115,7 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   ok('…jinak je stejný a původní tvar se nezměnil', Object.keys(s.properties).join() === Object.keys(READ.schema.properties).join() && Object.keys(READ.schema.properties.messages.items.properties).join() === 'side,from,text' && JSON.stringify({ ...s.properties, messages: 0 }) === JSON.stringify({ ...READ.schema.properties, messages: 0 }));
   ok('odpověď má pro všechny modely stejný tvar a konec chatu je v ní text', JSON.stringify(laterShape(REPLY.schema)) === JSON.stringify(REPLY.schema) && REPLY.schema.properties.last.type === 'string');
   // podle pořadí polí se za běhu pozná, co už je přečtené (readTo v lib/ai.mjs)
-  ok('…pole jdou v pořadí, na kterém stojí čtení za běhu', Object.keys(REPLY.schema.properties).join() === 'co,last,lang,draft,situace,tah,prvni,druha,lepsi,problem', Object.keys(REPLY.schema.properties));
+  ok('…pole jdou v pořadí, na kterém stojí čtení za běhu', Object.keys(REPLY.schema.properties).join() === 'co,last,lang,draft,o,tah,a,b,c,problem', Object.keys(REPLY.schema.properties));
   // nový model vrací 400 na většinu slov, která do JSON Schema nepatří
   const words = new Set(); const walk = (x) => { if (Array.isArray(x)) return x.forEach(walk); if (x && typeof x === 'object') for (const [k, v] of Object.entries(x)) { words.add(k); if (k === 'properties') Object.values(v).forEach(walk); else walk(v); } return undefined; };
   for (const t of [REPLY, REPLY_TEXT, REPLY_MINE, READ]) walk(laterShape(t.schema));
@@ -221,13 +221,13 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
 
 // ---------- zkrácený rozbor ----------
 {
-  const a = (more) => widen({ co: 'kamarad', last: 'L: x', lang: 'cs', draft: '', situace: 's', tah: 'zareaguj', prvni: 'a', druha: 'b', lepsi: 'prvni', problem: '', ...more });
+  const a = (more) => widen({ co: 'kamarad', last: 'L: x', lang: 'cs', draft: '', o: 's', tah: 'reakce', a: 'a', b: 'b', c: 'a', problem: '', ...more });
   ok('rozbor: komu se píše, zůstane tak, jak to model určil', Object.keys(WHOM).every((k) => a({ co: k }).vztah === k && a({ co: k }).kind === 'chat') && a({ co: 'nejasne' }).vztah === 'nejasne', a());
   ok('…e-mail, profil a obrazovka bez chatu', ['email', 'profil', 'jine'].every((k) => a({ co: k }).kind === k));
   const scam = a({ co: 'podvod', tah: 'uhni' }); const friend = a({ co: 'chat_kamarada' });
   ok('…podvod a chat kamaráda', scam.podvod === 'ano' && scam.vztah === 'cizi' && friend.cizi === 'ano' && friend.podvod === 'ne' && a().cizi === 'ne' && a().podvod === 'ne', [scam, friend]);
   ok('…podle tahu se ví, kdo zná odpověď a jestli chat usnul', Object.entries(MOVES).every(([k, v]) => a({ tah: k }).odkud === v) && a({ tah: 'oziv' }).pauza === 'ano' && a().pauza === 'ne' && a({ tah: 'neznam' }).odkud === 'nic_nechce');
-  ok('…pošle se vybraný nápad, a když je prázdný, ten druhý', a().reply === 'a' && a().jina === 'b' && a({ lepsi: 'druha' }).reply === 'b' && a({ lepsi: 'druha' }).jina === 'a' && a({ prvni: ' ' }).reply === 'b' && a({ lepsi: 'druha', druha: '' }).reply === 'a');
+  ok('…pošle se vybraný nápad, a když je prázdný, ten druhý', a().reply === 'a' && a().jina === 'b' && a({ c: 'b' }).reply === 'b' && a({ c: 'b' }).jina === 'a' && a({ a: ' ' }).reply === 'b' && a({ c: 'b', b: '' }).reply === 'a');
   ok('…rozečtený rozbor ještě žádnou odpověď nemá a odpovědi z textu se nemění', !('reply' in widen({ co: 'kamarad', last: 'L: x' })) && widen({ reply: 'x' }).reply === 'x' && widen(null) === null);
 }
 

@@ -65,7 +65,7 @@ ok('starý popis: slang, smích a „nepiš o tom“ se k AI nedostanou', calmTe
   ok('nikdo naučený: jen úkol a dnešní den', on('2026-12-23T22:30:00Z') === '{"before":"","after":"Napiš, co mám odepsat. Dnes je středa 23. 12. 2026 (jen kvůli tomu, jak staré jsou zprávy)."}', on('2026-12-23T22:30:00Z'));
   ok('…den je podle Prahy, ne podle serveru', /čtvrtek 24\. 12\. 2026/.test(on('2026-12-23T23:30:00Z')), on('2026-12-23T23:30:00Z'));
 }
-ok('popis stylu nemá vypisovat slova a model má napsat dva nápady a vybrat', /žádná jeho slova necituj/.test(STYLE.system) && ['prvni', 'druha', 'lepsi'].every((k) => k in REPLY.schema.properties));
+ok('popis stylu nemá vypisovat slova a model má napsat dva nápady a vybrat', /žádná jeho slova necituj/.test(STYLE.system) && ['a', 'b', 'c'].every((k) => k in REPLY.schema.properties));
 ok('zvyky: smích bez toho, jak často', habits(MINE).includes('když se směje, píše „hh“') && !habits(MINE, NONE).includes('hh'), habits(MINE));
 
 {
@@ -82,7 +82,7 @@ ok('zvyky: smích bez toho, jak často', habits(MINE).includes('když se směje,
 // ---------- kdo psal poslední ----------
 {
   // zkrácený rozbor od modelu, uříznutý tam, kde se rozhoduje, jestli se má ptát znovu
-  const json = (last) => `${JSON.stringify({ co: 'kamarad', last, lang: 'cs', draft: '', situace: 's', tah: 'zareaguj' }).slice(0, -1)},"prvni":"`;
+  const json = (last) => `${JSON.stringify({ co: 'kamarad', last, lang: 'cs', draft: '', o: 's', tah: 'reakce' }).slice(0, -1)},"a":"`;
   ok('kdo psal poslední, se pozná z posledního řádku', lastIsMine(json('P: pujdem zitra na nohy?\nL: a dneska je utery')) === null && lastIsMine(json('L: ahoj\nP: cus'))?.last.length === 2);
   ok('…strana i zprávy vlevo sedí', lastOf({ last: 'L: a\nP: b' }).at(-1).from === 'me' && lastOf({ last: 'L: a\nJ: b' }).at(-1).from === 'me' && lastOf({ last: 'P: a\nL: b' }).at(-1).from === 'them' && lastOf({}).length === 0);
 }

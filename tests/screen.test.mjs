@@ -164,11 +164,49 @@ ok('chybějící otisk → jiný (radši znovu přečíst)', !sameScreen(base, n
   const hugePrep = await prepare(huge, 'image/jpeg');
   ok('příliš velký JPEG (přes 40 Mpx) jde přes shrink a vrátí tooBig', jpegHeader(huge) === null && hugePrep.small.tooBig === true);
 
-  // snímek širší než 800 px se zmenší přes shrink na 800 px
-  const big = await sharp({ create: { width: 1200, height: 2400, channels: 3, background: '#e0e0e0' } }).jpeg().toBuffer();
-  const bigPrep = await prepare(big, 'image/jpeg');
-  const bigMeta = await sharp(bigPrep.small.data).metadata();
-  ok('JPEG širší než 800 px se zmenší na 800 px přes shrink', bigMeta.width === 800 && Boolean(bigPrep.fp));
+  // snímek širší než 880 px na výšku (1206 × 2622, JPEG kvalita 30 ze zkratky): jedno dekódování na 800 px,
+  // otisk i flat stejné jako u verze 800 px, stejný chat a pokračování se poznají, jiný ne.
+  const firstLines = ['cau co vecer delas', '>asi nic moc zatim', 'my jedem na chatu', '>jo a kdo vsechno', 'marek petr a ja', '>to zni dobre', 'jedem v patek odpo', '>prijedu az v sobotu'];
+  const laterLines = [...firstLines.slice(1), 'dobre tak v sobotu', '>vezmu neco k jidlu', 'jj super'];
+  const otherLines = ['mas ten klic od sklepa', '>nemam dala jsem ho tobe', 'aha tak hledam', '>zkus bundu', 'tam neni', '>a kuchyn', 'ted koukam', '>ozvi se az ho najdes'];
+  const native1206 = (lines, opts = {}) => sharp(chatScreen(lines, { w: 400, h: 869, ...opts })).resize({ width: 1206, height: 2622, fit: 'fill' }).png().toBuffer();
+  const [srcFirst, srcLater, srcOther] = await Promise.all([native1206(firstLines), native1206(laterLines), native1206(otherLines)]);
+  const [jFull, jOld800, jLater, jOther] = await Promise.all([
+    sharp(srcFirst).jpeg({ quality: 30 }).toBuffer(),
+    sharp(srcFirst).resize({ width: 800 }).jpeg({ quality: 90 }).toBuffer(),
+    sharp(srcLater).jpeg({ quality: 30 }).toBuffer(),
+    sharp(srcOther).jpeg({ quality: 30 }).toBuffer(),
+  ]);
+  const [pFull, pOld800, pLater, pOther] = await Promise.all([prepare(jFull, 'image/jpeg'), prepare(jOld800, 'image/jpeg'), prepare(jLater, 'image/jpeg'), prepare(jOther, 'image/jpeg')]);
+  const [smMeta, ltMeta] = await Promise.all([sharp(pFull.small.data).metadata(), sharp(pFull.lighter.data).metadata()]);
+  ok('1206 × 2622 JPEG (q=30): small má 800 px, lighter 644 px a flat sedí s 800 px', smMeta.width === 800 && ltMeta.width === 644 && pFull.fp?.flat === true && pOld800.fp?.flat === true);
+  ok('…stejná obrazovka i chat se poznají mezi 1206 px (q=30) a 800 px', sameScreen(pFull.fp, pOld800.fp) && sameChat(pFull.fp, pOld800.fp));
+  ok('…pokračování chatu se pozná v 1206 px (q=30) a jiný chat ne', continues(pFull.fp, pLater.fp) && !continues(pFull.fp, pOther.fp) && !sameScreen(pFull.fp, pLater.fp) && !sameScreen(pFull.fp, pOther.fp));
+
+  // fotka displeje v 1206 × 2622 (q=30): flat je false, lighter se nedělá a small má 800 px
+  const photoRaw = Buffer.alloc(1206 * 2622 * 3);
+  let rndState = 13;
+  const nextRnd = () => { rndState = (rndState * 16807) % 2147483647; return rndState / 2147483647 - 0.5; };
+  for (let y = 0; y < 2622; y += 1) for (let x = 0; x < 1206; x += 1) {
+    const baseV = (y % 220 < 140 && x > 60 && x < 700) ? 210 : 120;
+    const v = Math.max(0, Math.min(255, Math.round(baseV * (0.92 - 0.28 * ((x - 600) / 1206) ** 2 - 0.22 * ((y - 1300) / 2622) ** 2) + nextRnd() * 24)));
+    const i = (y * 1206 + x) * 3; photoRaw[i] = photoRaw[i + 1] = photoRaw[i + 2] = v;
+  }
+  const photo1206 = await sharp(photoRaw, { raw: { width: 1206, height: 2622, channels: 3 } }).jpeg({ quality: 30 }).toBuffer();
+  const photo800 = await sharp(photoRaw, { raw: { width: 1206, height: 2622, channels: 3 } }).resize({ width: 800 }).jpeg({ quality: 90 }).toBuffer();
+  const [pPhoto, pPhoto800] = await Promise.all([prepare(photo1206, 'image/jpeg'), prepare(photo800, 'image/jpeg')]);
+  const pPhotoMeta = await sharp(pPhoto.small.data).metadata();
+  ok('fotka displeje 1206 × 2622 (q=30): flat je false jako u 800 px, lighter chybí a small má 800 px', pPhoto.fp?.flat === false && pPhoto800.fp?.flat === false && pPhoto.lighter === null && pPhotoMeta.width === 800);
+
+  // okrajové případy musí jít dnešní cestou: šířka do 880, na šířku, wide
+  const mid850 = await sharp({ create: { width: 850, height: 1700, channels: 3, background: '#e0e0e0' } }).jpeg({ quality: 80 }).toBuffer();
+  const midPrep = await prepare(mid850, 'image/jpeg');
+  ok('JPEG šířky 850 px (do 880) jde dnešní cestou a shrink ho nechá beze změny', midPrep.small.data === mid850 && midPrep.fp?.w === 850);
+  const land1200 = await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#e0e0e0' } }).jpeg({ quality: 80 }).toBuffer();
+  const landPrep = await prepare(land1200, 'image/jpeg');
+  ok('JPEG na šířku (1200 × 800) jde dnešní cestou', landPrep.small.data === land1200 && landPrep.lighter === null);
+  const widePrep = await prepare(jFull, 'image/jpeg', { wide: true });
+  ok('wide: true jde dnešní cestou bez otisku a lighter', widePrep.fp === null && widePrep.lighter === null);
 }
 
 console.log(bad ? `\n${bad} CHYB` : '\nObrazovky v pořádku');

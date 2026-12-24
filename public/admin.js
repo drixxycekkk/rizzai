@@ -217,6 +217,8 @@ function draw() {
     ['Odpovědi teď píše', cost.model ? modelName(cost.model) : '–'],
     ['Průměrná rychlost odpovědi', data.speed === null ? '–' : sec(data.speed)],
     ['…nahrání, příprava, snímek', data.nahrani === null || data.nahrani === undefined ? 'zatím nevíme' : `${num(data.nahrani)}\u00a0ms · ${num(data.priprava)}\u00a0ms · ${num(data.kb)}\u00a0kB`],
+    ['…v telefonu: čekání na snímek, příprava', !data.stopky ? 'zatím nevíme' : `${num(data.cekani)}\u00a0ms · ${num(data.telefon)}\u00a0ms · iOS čekal ${num(data.cekalo || 0)}× z\u00a0${num(data.stopky)}`],
+    ['Podržení bez nového snímku', `${num(data.znovu || 0)}×, z\u00a0toho ${num(data.znovu_jinde || 0)}× šlo nejspíš o\u00a0jiný chat`],
     ['…podle nastaveného modelu', data.models?.length ? data.models.map((m) => `${modelName(m.model)}: ${sec(m.ms)} (${num(m.n)}×)`).join(', ') : 'zatím nevíme'],
     ...(data.spare ? [['Zaskočil záložní model', `${num(data.spare)}×`]] : []),
     ['Chyby', data.failed ? `${num(data.failed)}${data.replies ? ` · ${((100 * data.failed) / (data.failed + data.replies)).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} %` : ''}` : 'žádné'],

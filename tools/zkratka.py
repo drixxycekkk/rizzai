@@ -6,9 +6,11 @@ texty oznámení, co se zkopíruje, jestli se otevře odkaz, číslo zkratky i a
 jen výjimečně.
 
 Každý krok tu stojí čas, na který člověk čeká. Při úpravách platí:
-  - Snímek je první krok, nic před něj.
-  - Nejdřív JPEG, pak zmenšit. Zmenšení ukládá obrázek ve stejném formátu, v jakém ho dostane. Z čistého snímku by proto
-    dvakrát ukládalo velké PNG (na Macu M4 stejnými funkcemi Apple 230 ms místo 44).
+  - Snímek co nejdřív po podržení. Před ním je jen zapsání času a čtení malého souboru, podle kterého se pozná, že snímek
+    vůbec není potřeba: iOS 27 na druhý snímek krátce po prvním čeká tři sekundy (první trvá 0,03 s). Kdo tlačítko podrží
+    hned po odpovědi, chce na tentýž chat jinou, tak se místo snímku pošle jen „znovu“ a server vezme ten minulý.
+  - Snímek se jen uloží jako JPEG v nižší kvalitě, nezmenšuje se. Je to jeden krok místo dvou: na iPhonu 16 Pro 40 ms místo 100
+    a soubor je o pětinu menší. Zmenší ho až server, písmo pak AI přečte stejně dobře a přepis na učení líp.
   - Před odesláním se čte jediný soubor. Čtení z iCloud Drivu je z drobných kroků nejpomalejší.
   - Vibrace až po oznámení. Zkratky čekají, až telefon dovibruje, a do té doby by oznámení nepřišlo.
   - Oznámení až po schránce, vizitce a odkazu. Kdo má oznámení pro Zkratky vypnutá, tomu se zkratka na tomhle kroku zastaví.
@@ -29,6 +31,8 @@ Co server může poslat (JSON, všechno nepovinné; co neposílá, musí vynecha
     title   nadpis oznámení; když přišlo reply bez něj, zkopíruje se potichu
     message text oznámení, když reply nepřišlo
     url     odkaz, který se otevře (i po úspěšné odpovědi)
+    again   kdy smí další podržení přijít bez snímku: časy „<ddHHmmss>“ podle hodin telefonu, jeden za každou sekundu. Uloží se
+            do blynkr-znovu.txt. Jak dlouho to platí a jestli vůbec, řídí server, bez tohohle pole se fotí pokaždé.
     id      vizitka do blynkr.txt: „https://adresa-serveru/api/reply#číslo“. Příště zkratka volá tuhle adresu a celou vizitku
             pošle v hlavičce X-Codepsat-Id. Server tak jedním textem řídí číslo zkratky i to, kam se posílá (stěhování na
             vlastní doménu). Co je za #, se v adrese po síti neposílá. V souboru může být i samotné číslo z verze 4.
@@ -46,8 +50,10 @@ import uuid
 DEFAULT_URL = 'https://rizzai-production.up.railway.app'  # stejná je v server.mjs (SHORTCUT_HOME)
 # Verze zkratky, posílá se serveru v hlavičce X-Codepsat-Verze. 3 = učení z chatů, 4 = všechno řídí server, 5 = rychlejší.
 VERSION = '5'
+QUALITY = 0.3  # kvalita JPEG celého snímku: chat má kolem 130 kB
 ID_FILE = 'blynkr.txt'        # vizitka od serveru (adresa a číslo zkratky), ve složce Zkratky (iCloud Drive)
 OLD_ID_FILE = 'codepsat.txt'  # číslo ze starší zkratky codepsat: čte se jen napoprvé, ať zůstane předplatné i nastavení
+AGAIN_FILE = 'blynkr-znovu.txt'  # do kdy smí další podržení přijít bez snímku (posílá server)
 NAME = 'blynkr'
 # logo do oznámení (malý náhled vpravo), je přímo ve zkratce, takže se nic nestahuje
 LOGO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logo-oznameni.png')
@@ -87,6 +93,32 @@ def action(identifier, **params):
     return {'WFWorkflowActionIdentifier': identifier, 'WFWorkflowActionParameters': params}
 
 
+def now(form='A'):
+    """Čas v telefonu. Výchozí A = kolik milisekund uběhlo od půlnoci, podle toho server pozná, co v telefonu zdržuje."""
+    return {'Value': {'string': '\ufffc', 'attachmentsByRange': {'{0, 1}': {'Type': 'CurrentDate', 'Aggrandizements': [
+        {'Type': 'WFDateFormatVariableAggrandizement', 'WFDateFormatStyle': 'Custom', 'WFDateFormat': form, 'WFISO8601IncludeTime': False}]}}},
+        'WFSerializationType': 'WFTextTokenString'}
+
+
+def zone():
+    """Časové pásmo telefonu, třeba +01:00."""
+    return now('xxx')
+
+
+def joined(*parts):
+    """Text složený z pevných kousků (str), výstupů akcí (dvojice číslo akce a název) a hotových textů, třeba now()."""
+    string, spots = '', {}
+    for part in parts:
+        if isinstance(part, str):
+            string += part
+            continue
+        value = part['Value'] if isinstance(part, dict) else text('', part)['Value']
+        for at, spot in value['attachmentsByRange'].items():
+            spots[f"{{{len(string) + int(at[1:].split(',')[0])}, 1}}"] = spot
+        string += value['string']
+    return {'Value': {'string': string, 'attachmentsByRange': spots}, 'WFSerializationType': 'WFTextTokenString'}
+
+
 def nothing():
     """Žádná akce: zahodí výstup předchozího kroku, ať se nepředá dál (třeba čtení souboru jako složka, ve které hledat)."""
     return action('is.workflow.actions.nothing', UUID=uid())
@@ -116,20 +148,21 @@ def when_has_value(group, action_uuid, name):
                   WFCondition=100, WFInput={'Type': 'Variable', 'Variable': var(action_uuid, name)})
 
 
-def when_no_address(group, action_uuid, name):
-    """Když text neobsahuje https://. Platí pro nic, prázdný text i samotné číslo z verze 4 (ověřeno na jádru Zkratek v macOS 26)."""
+def when_lacks(group, action_uuid, name, what):
+    """Když text neobsahuje what. Platí i pro nic a prázdný text (ověřeno na jádru Zkratek v macOS 26)."""
     source = var(action_uuid, name)
     source['Value']['Aggrandizements'] = [{'Type': 'WFCoercionVariableAggrandizement', 'CoercionItemClass': 'WFStringContentItem'}]
     return action('is.workflow.actions.conditional', UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=0,
-                  WFCondition=999, WFConditionalActionString='https://', WFInput={'Type': 'Variable', 'Variable': source})
+                  WFCondition=999, WFConditionalActionString=what, WFInput={'Type': 'Variable', 'Variable': source})
 
 
 def otherwise(group):
     return action('is.workflow.actions.conditional', UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=1)
 
 
-def end_if(group):
-    return action('is.workflow.actions.conditional', UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=2)
+def end_if(group, result=None):
+    """Konec podmínky. result = číslo pro výstup „If Result“, tedy to, co vrátil poslední krok větve, která proběhla."""
+    return action('is.workflow.actions.conditional', UUID=result or uid(), GroupingIdentifier=group, WFControlFlowMode=2)
 
 
 def logo():
@@ -148,24 +181,30 @@ def notify(title, body, picture):
 
 
 def build(url):
-    shot, jpeg, small, http = (uid() for _ in range(4))
+    pressed, clock, f_again, t_again, window, shot, shown, body, http, again = (uid() for _ in range(10))
     f_card, t_card, card, f_old, t_old, first = (uid() for _ in range(6))
     reply, title, message, link, new_card = (uid() for _ in range(5))
-    g = {k: uid() for k in ('first', 'reply', 'card', 'link', 'say', 'title', 'bad')}
+    g = {k: uid() for k in ('shot', 'first', 'reply', 'card', 'link', 'say', 'title', 'bad', 'again')}
     logo_steps, picture = logo()
     dv = 'Dictionary Value'
     return {
         'WFWorkflowActions': [
-            # snímek hned po podržení, před ním nic. Poznámka je až za ním, i ona je krok.
+            # Hned po odpovědi nový snímek není potřeba (proč, je nahoře): server minule poslal, do kdy to platí. Čas je v závorkách
+            # „<…>“, aby prázdný text nikdy neseděl. Časy pressed a shown ukážou, jestli iOS na snímek nečekal.
+            action('is.workflow.actions.gettext', UUID=pressed, WFTextActionText=now()),
+            action('is.workflow.actions.gettext', UUID=clock, WFTextActionText=joined('<', now('ddHHmmss'), '>')),
+            nothing(),
+            *read_file(f_again, t_again, AGAIN_FILE),
+            action('is.workflow.actions.gettext', UUID=window, WFTextActionText=text('', (t_again, 'Text'))),
+            when_lacks(g['shot'], window, 'Text', text('', (clock, 'Text'))),
             action('is.workflow.actions.takescreenshot', UUID=shot),
-            action('is.workflow.actions.comment', UUID=uid(), WFCommentActionText=NOTE),
-
-            # nejdřív JPEG, pak šířka 800 px (proč v tomhle pořadí, je nahoře). Text je dobře čitelný a odešle se rychle, server si
-            # snímek zmenší sám.
-            action('is.workflow.actions.image.convert', UUID=jpeg, WFImageFormat='JPEG', WFImageCompressionQuality=0.9,
+            action('is.workflow.actions.gettext', UUID=shown, WFTextActionText=now()),
+            # celý snímek jako JPEG v nižší kvalitě, zmenší si ho až server (proč, je nahoře)
+            action('is.workflow.actions.image.convert', UUID=uid(), WFImageFormat='JPEG', WFImageCompressionQuality=QUALITY,
                    WFImagePreserveMetadata=False, WFInput=var(shot, 'Screenshot')),
-            action('is.workflow.actions.image.resize', UUID=small, WFImageResizeKey='Size', WFImageResizeWidth='800',
-                   WFImage=var(jpeg, 'Converted Image')),
+            otherwise(g['shot']),
+            action('is.workflow.actions.gettext', UUID=uid(), WFTextActionText=text('znovu')),
+            end_if(g['shot'], body),
 
             # vizitka od serveru. Akce Text z chybějícího souboru udělá prázdný text, takže se dál vždycky pracuje s textem.
             nothing(),
@@ -174,7 +213,7 @@ def build(url):
 
             # jen napoprvé, než server vizitku pošle: výchozí adresa a číslo ze starší zkratky codepsat (server vezme vlastní číslo,
             # a když ještě není, to starší). Příště se tenhle blok přeskočí.
-            when_no_address(g['first'], card, 'Text'),
+            when_lacks(g['first'], card, 'Text', 'https://'),
             nothing(),
             *read_file(f_old, t_old, OLD_ID_FILE),
             action('is.workflow.actions.gettext', UUID=first, WFTextActionText=text(f"{url.rstrip('/')}/api/reply#")),
@@ -185,8 +224,9 @@ def build(url):
                    WFHTTPMethod='POST', ShowHeaders=True,
                    WFHTTPHeaders=headers([('X-Codepsat-Id', text('', (card, 'Text'))),
                                           ('X-Codepsat-Stare-Id', text('', (t_old, 'Text'))),
-                                          ('X-Codepsat-Verze', text(VERSION))]),
-                   WFHTTPBodyType='File', WFRequestVariable=var(small, 'Resized Image')),
+                                          ('X-Codepsat-Verze', text(VERSION)),
+                                          ('X-Codepsat-Cas', joined((pressed, 'Text'), ' ', (shown, 'Text'), ' ', now(), ' ', zone()))]),
+                   WFHTTPBodyType='File', WFRequestVariable=var(body, 'If Result')),
 
             # Nejdřív to hlavní, odpověď do schránky. Kdyby se cokoli dalšího nepovedlo, už tam je.
             value_of(reply, http, 'reply'),
@@ -223,6 +263,13 @@ def build(url):
             notify(text('Odpověď se nepovedla'), text('Server teď neodpovídá. Zkus to za chvíli.'), picture),
             end_if(g['bad']),
             end_if(g['say']),
+
+            # do kdy smí další podržení přijít bez snímku. Až úplně nakonec, na uložení nikdo nečeká.
+            value_of(again, http, 'again'),
+            when_has_value(g['again'], again, dv),
+            save_file(again, AGAIN_FILE, dv),
+            end_if(g['again']),
+            action('is.workflow.actions.comment', UUID=uid(), WFCommentActionText=NOTE),
         ],
         'WFWorkflowClientVersion': '2607.0.2',
         'WFWorkflowMinimumClientVersion': 900,

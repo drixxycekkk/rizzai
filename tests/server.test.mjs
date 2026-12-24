@@ -55,7 +55,7 @@ const claude = http.createServer(async (req, res) => {
     ev('content_block_start', { index, content_block: { type: 'text', text: '' } });
     const text = o.content[0].text;
     for (let i = 0; i < text.length; i += 7) {
-      if (data.slowTail && /"(?:reply|lepsi)":"/.test(text.slice(0, i)) && i > text.indexOf('"problem":')) await new Promise((r) => setTimeout(r, data.slowTail));
+      if (data.slowTail && /"(?:reply|c)":"/.test(text.slice(0, i)) && i > text.indexOf('"problem":')) await new Promise((r) => setTimeout(r, data.slowTail));
       ev('content_block_delta', { index, delta: { type: 'text_delta', text: text.slice(i, i + 7) } });
     }
     ev('content_block_stop', { index }); ev('message_delta', { delta: { stop_reason: o.stop_reason, stop_sequence: null }, usage: o.usage }); ev('message_stop', {});
@@ -158,7 +158,7 @@ const replyFrom = (port, headers = {}) => async (id, kase = 'ok', data = null) =
 /** Totéž, ale přes jinou adresu serveru: fetch hlavičku Host přepsat nedovolí, proto přímo přes node:http. */
 const via = (port, host, headers = {}, body = png(headers['x-test'] || 'ok')) => new Promise((resolve, reject) => {
   const own = Object.fromEntries(Object.entries(headers).filter(([k, v]) => k !== 'x-test' && v !== null && v !== undefined));
-  const q = http.request({ host: '127.0.0.1', port, path: '/api/reply', method: 'POST', headers: { 'content-type': 'image/png', ...own, host, 'content-length': body.length } }, (rs) => { let d = ''; rs.on('data', (c) => (d += c)); rs.on('end', () => { try { resolve(JSON.parse(d)); } catch { reject(new Error(d.slice(0, 200))); } }); });
+  const q = http.request({ host: '127.0.0.1', port, path: '/api/reply', method: 'POST', headers: { 'content-type': 'image/png', ...own, host, 'content-length': Buffer.byteLength(body) } }, (rs) => { let d = ''; rs.on('data', (c) => (d += c)); rs.on('end', () => { try { resolve(JSON.parse(d)); } catch { reject(new Error(d.slice(0, 200))); } }); });
   q.on('error', reject); q.end(body);
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1353,15 +1353,16 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   const steps = stepsOf(buildShortcut());
   const kase = (reply) => png('ok', { messages: [them(`zprava ${reply}`)], reply });
   const sendTo = (port) => async (url, { headers, body }) => JSON.stringify(await via(port, url.host, headers, body));
-  const files = new Map(); const press = (reply, port = 4231) => hold({ steps, files, shot: kase(reply), send: sendTo(port) });
+  const files = new Map(); let step = 0;
+  const press = (reply, port = 4231) => { const shift = (step += 1) * 60_000; return hold({ steps, files, shot: kase(reply), send: sendTo(port), ios: { now: () => Date.now() + shift } }); };
   const h1 = await press('prvni'); const saved = files.get('blynkr.txt');
   ok('skutečná zkratka, první podržení: odpověď ve schránce a vizitka uložená', h1.clipboard === 'prvni' && h1.notes.length === 1 && !h1.error && saved?.startsWith(`https://${HOME}/api/reply#`), [h1, saved]);
   const h2 = await press('druha');
-  ok('…druhé podržení: čte jediný soubor, číslo sedí a nic se nepřepisuje', h2.clipboard === 'druha' && h2.read.join() === 'blynkr.txt' && files.get('blynkr.txt') === saved && /poslední|zbývá|zbývají/.test(h2.notes[0][0]) && !h2.error, [h2, files.get('blynkr.txt')]);
+  ok('…druhé podržení: čte jen okno a vizitku, číslo sedí a nic se nepřepisuje', h2.clipboard === 'druha' && h2.read.join() === 'blynkr-znovu.txt,blynkr.txt' && files.get('blynkr.txt') === saved && /poslední|zbývá|zbývají/.test(h2.notes[0][0]) && !h2.error, [h2, files.get('blynkr.txt')]);
   files.clear(); files.set('codepsat.txt', was.id); const h3 = await press('treti');
   ok('…výměna za codepsat: předplatné platí hned napoprvé a číslo si uloží', h3.clipboard === 'treti' && /stačí vložit/.test(h3.notes[0][0]) && files.get('blynkr.txt') === `https://${HOME}/api/reply#${was.id}`, [h3, [...files]]);
   files.clear(); files.set('blynkr.txt', was.id); files.set('codepsat.txt', own.id); const h4 = await press('ctvrta'); const h5 = await press('pata');
-  ok('…výměna za verzi 4: platí vlastní číslo, podruhé už jede zkrácenou cestou', h4.clipboard === 'ctvrta' && /stačí vložit/.test(h4.notes[0][0]) && files.get('blynkr.txt') === `https://${HOME}/api/reply#${was.id}` && h5.clipboard === 'pata' && h5.read.join() === 'blynkr.txt', [h4, h5]);
+  ok('…výměna za verzi 4: platí vlastní číslo, podruhé už jede zkrácenou cestou', h4.clipboard === 'ctvrta' && /stačí vložit/.test(h4.notes[0][0]) && files.get('blynkr.txt') === `https://${HOME}/api/reply#${was.id}` && h5.clipboard === 'pata' && h5.read.join() === 'blynkr-znovu.txt,blynkr.txt', [h4, h5]);
   files.clear(); for (const x of ['a', 'b', 'c']) await press(x); const h6 = await press('d');
   ok('…po odpovědích zdarma otevře předplatné a schránku nechá být', h6.clipboard === null && h6.notes[0][0] === 'Odpovědi zdarma došly' && /\/ucet/.test(h6.opened) && !h6.vibrated, h6);
   srvY.kill();
