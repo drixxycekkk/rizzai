@@ -394,9 +394,9 @@ function layout() {
     P[0] = pose(vw * 0.235, sh * 0.108, 1.04 * U, -7, 28, 6);
     F.near = aim(pose(0, 0, 3.3 * U, -9, 60, 9), ACTION, vw * 0.72, sh * 0.52);
     P[1] = aim(pose(0, 0, 1.48 * U, -8, 50, 7), ACTION, vw * 0.665, sh * 0.43);
-    P[2] = pose(-vw * 0.235, sh * 0.03, 0.94 * U, 13, 27, 4);
+    P[2] = pose(-vw * 0.235, sh * 0.042, 0.94 * U, 13, 27, 4);
     P[3] = pose(vw * 0.225, sh * 0.115, 1.04 * U, -4, -19, -2.5);
-    P[4] = pose(-vw * 0.235, sh * 0.04, 0.96 * U, 0, 0, 0);
+    P[4] = pose(-vw * 0.235, sh * 0.052, 0.96 * U, 0, 0, 0);
   }
   const persp = L.f / (L.f - 25 * P[4].k);
   P[5] = { ...P[4], x: 0, y: 0, k: (Math.max(vw / SCREEN.w, vh / SCREEN.h) * 1.16) / persp };
@@ -559,7 +559,24 @@ const setW = (w, dx = 0, dy = 0) => { w.word.style.transform = `translate(${px(w
 
 // co a kde kreslí plátno: telefon a slova vpředu, řada slov pod kartami, bílé studio pod chatem, válec se jmény vpředu
 let stageNow = '', away = false;
-const room = (o) => ({ f: L.f, floor: R.floor, wall: R.wall, cove: R.cove, stand: R.zf, size: R.size, lit: 1, aim: [-0.06 * L.vw, -0.2 * L.sh], ...o });
+/** Lampa nad studiem visí na laně: posouvání stránky ji rozhoupe, myš ji přitáhne a stíny, odlesky i světlo na stěně jdou s ní. */
+const sun = { x: 0, y: 0, v: 0, p: 0, t: 0, at: 0, busy: false };
+function swing() {
+  const now = performance.now(), gone = (now - sun.t) / 1000, dt = Math.min(0.05, gone);
+  if (calm || dt < 0.002) return;
+  const speed = (scrollY - sun.at) / L.sh / gone;
+  sun.t = now; sun.at = scrollY;
+  sun.p += (clamp(speed * 0.3, -0.44, 0.44) - sun.p) * (1 - Math.exp(-dt * 9));
+  const to = sun.p + (L.m ? 0 : ptr.x * 0.27);
+  for (let k = 0; k < 5; k++) { sun.v += ((to - sun.x) * 12 - sun.v * 3.8) * dt / 5; sun.x += sun.v * dt / 5; }
+  sun.y += (ptr.y * 0.14 - sun.y) * (1 - Math.exp(-dt * 4));
+  sun.busy = Math.abs(to - sun.x) + Math.abs(sun.v) > 0.006;
+}
+function room(o) {
+  swing();
+  const r = { f: L.f, floor: R.floor, wall: R.wall, cove: R.cove, stand: R.zf, size: R.size, lit: 1, aim: [-0.06 * L.vw, -0.2 * L.sh], ...o };
+  return { ...r, sun: [sun.x + (r.lean || 0), sun.y], aim: [r.aim[0] - sun.x * 0.42 * L.vw, r.aim[1]] };
+}
 function talkStage() { out.length = 0; T.rows.forEach((row) => put(row)); marks(); studio.render(room({ white: 1, floor: T.floor, cove: T.cove, zoom: lerp(1.07, 1, ease(seg(s, 7.1, 8))), aim: [0, -0.16 * L.sh] }), out, null); }
 function stage(now, ph) {
   if (!studio || away) return;
@@ -621,7 +638,7 @@ function lensStep(dt) {
 function lensBox() {
   if (lens.k < 0.004) return null;
   const k = lerp(0.72, 1, lens.k), h = R.en * 1.34 * (1 + lens.q) * k, w = (lens.w + 0.84 * R.en) * (1 - lens.q * 0.4) * k;
-  return { x: R.nx + lens.w / 2, y: R.ny, w, h, r: h / 2, k: clamp(lens.k), tilt: ptr.x * 0.7 };
+  return { x: R.nx + lens.w / 2, y: R.ny, w, h, r: h / 2, k: clamp(lens.k), tilt: ptr.x * 0.5 + sun.x };
 }
 function drawNames(seen) { // jména jsou natřená na válci o odstín tmavší modrou; pod sklem zbělají
   const n = G.names.length, D = R.drum;
@@ -1099,12 +1116,12 @@ function loop(now) {
   raf = 0;
   const gap = now - last, dt = Math.min(0.034, gap / 1000 || 0.016);
   last = now; DT = dt;
-  pace(gap);
+  pace(gap); swing();
   // pružiny počítat po malých krocích, ať jsou stabilní i při 30 snímcích
   const n = Math.ceil(dt / 0.009);
   for (let k = 0; k < n; k++) step(dt / n);
   // v klidu se telefon jen zlehka vznáší, na to stačí každý druhý snímek
-  const still = !busy && !beam.on && Math.abs(cam.to - cam.x) < 0.0006 && s === S && !v && !spin && !spr.to && Math.abs(spr.vp) < 0.01 && Math.abs(spr.kick) < 0.02 && now >= ntfT && Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) < 0.004;
+  const still = !busy && !beam.on && !sun.busy && Math.abs(cam.to - cam.x) < 0.0006 && s === S && !v && !spin && !spr.to && Math.abs(spr.vp) < 0.01 && Math.abs(spr.kick) < 0.02 && now >= ntfT && Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) < 0.004;
   rest = !calm && still && !rest; // s omezeným pohybem je snímek často jediný, ten se musí nakreslit
   if (!rest) draw(now);
   // která scéna je na řadě
@@ -1112,7 +1129,7 @@ function loop(now) {
   scenes.forEach((a, k) => { const d = s < a.at ? a.at - s : Math.max(0, s - (a.to || a.at)); const db = s < scenes[best].at ? scenes[best].at - s : Math.max(0, s - (scenes[best].to || scenes[best].at)); if (d < db) best = k; });
   const near = s < scenes[best].at ? scenes[best].at - s : Math.max(0, s - (scenes[best].to || scenes[best].at));
   if (best !== cur && (near < (scenes[best].at > 4 ? 0.2 : 0.46) || cur < 0)) enter(best);
-  if (busy || s !== S || v || spin || s < 4.96 || spr.to || Math.abs(spr.vp) > 0.01 || now < ntfT || Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) > 0.004) wake();
+  if (busy || sun.busy || s !== S || v || spin || s < 4.96 || spr.to || Math.abs(spr.vp) > 0.01 || now < ntfT || Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) > 0.004) wake();
 }
 function wake() { if (booted && !raf && !document.hidden) { if (performance.now() - last > 120) last = performance.now() - 16; raf = requestAnimationFrame(loop); } }
 // než návštěvník sám pohne stránkou, vrací prohlížeč jen uloženou polohu: tam se skočí, film se nepřehrává
@@ -1275,6 +1292,6 @@ addEventListener('load', () => setTimeout(async () => { for (const i of set.quer
 Promise.all([begun, document.fonts?.ready]).then(() => { layout(); liftOf = null; buildLift(); if (cur >= 0 && cur <= 4 && !dawning) play(scenes[cur].at); measureIsland(); wake(); });
 // pro obsah pod záběrem na úvodní stránce
 export const film = {
-  L, R, END, DEEP, makeBeam, isl, styled, begun, calm, curve, studio, lend, shoot, letters, hang, follow, pose, aim, mix, project, matrix: screenMatrix, pace, ptr, go, wave, squeeze, snap, BLACK, dy: 0,
+  L, R, END, DEEP, makeBeam, sun, swing, isl, styled, begun, calm, curve, studio, lend, shoot, letters, hang, follow, pose, aim, mix, project, matrix: screenMatrix, pace, ptr, go, wave, squeeze, snap, BLACK, dy: 0,
   label, measureIsland, tint, wake, show, drawEnd, islandWork, idleIsland, fit: relayout, flash: (el) => blink(el), scene: () => scenes[cur], after: null, over: false,
 };

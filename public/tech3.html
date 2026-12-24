@@ -241,16 +241,22 @@
   </section>
 
   <section class="part lang" id="jazyky" aria-labelledby="lang-h">
-    <h2 class="lang-h" id="lang-h"><span>Odteď&nbsp;umíš</span> <span class="langs" id="langs"><button type="button" aria-pressed="true">anglicky</button> <button type="button" aria-pressed="false">německy</button> <button type="button" aria-pressed="false">španělsky</button></span></h2>
+    <div class="lang-bg" aria-hidden="true"><canvas id="jCv"></canvas></div>
+    <h2 class="lang-h" id="lang-h" aria-label="Odteď umíš anglicky, německy i španělsky"><span>Odteď&nbsp;umíš</span> <span id="lname">anglicky</span></h2>
     <div class="lang-c" aria-live="off">
       <div class="lang-res" id="la"><img src="img/logo.webp" width="320" height="320" alt=""><span><b>blynkr · Zkopírováno</b><span class="lang-slot" id="laS"><span id="laT">All good, just can't get the hot water working</span></span></span></div>
       <div class="lang-q" id="lqS"><p class="b them" id="lq">Hi, did you settle in okay?&nbsp;🙂</p></div>
       <div class="lang-bar" aria-label="Rozepsaná zpráva v češtině">
         <i class="lang-plus" aria-hidden="true"></i>
-        <p class="lang-in"><span>všechno super, jen neteče teplá voda</span><svg class="lang-mic" viewBox="0 0 14 20" width="14" height="20" aria-hidden="true"><rect x="4.1" y="0.8" width="5.8" height="10.6" rx="2.9" fill="#8E8E95"/><path d="M1.4 8.6v.6a5.6 5.6 0 0 0 11.2 0v-.6M7 14.9v3.6M4.4 18.7h5.2" fill="none" stroke="#8E8E95" stroke-width="1.5" stroke-linecap="round"/></svg></p>
+        <p class="lang-in"><span>všechno super, jen neteče teplá voda</span><svg class="lang-go" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle cx="14" cy="14" r="14" fill="#00C2F5"/><path d="M14 20.4V8.2M8.8 13.2 14 8l5.2 5.2" fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></p>
       </div>
     </div>
     <p class="sub">Tolik let angličtiny a&nbsp;stejně odepíšeš „ok&nbsp;thanks“. Napiš to do pole česky, podrž tlačítko a&nbsp;v&nbsp;Airbnb konečně pochopí, že neteče teplá voda.</p>
+    <div class="says" id="langs" role="group" aria-label="V jakém jazyce přišla zpráva">
+      <button type="button" aria-pressed="true"><span>anglicky</span> <b aria-hidden="true">Hi</b></button>
+      <button type="button" aria-pressed="false"><span>německy</span> <b aria-hidden="true">Hallo</b></button>
+      <button type="button" aria-pressed="false"><span>španělsky</span> <b aria-hidden="true">Hola</b></button>
+    </div>
   </section>
 
   <!-- studio podruhé: detail tlačítka, cena a pozvánka; kreslí ho stejné plátno jako záběr nahoře, čísla stojí na zemi a kód svítí na displeji 3D telefonu -->

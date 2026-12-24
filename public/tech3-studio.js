@@ -109,11 +109,14 @@ vec3 paint(float l){
   return lin(min(vec3(0.0, 0.7608 * pow(s, 0.6), 0.9608 * pow(s, 0.46)) + vec3(1.15, 0.40, 0.10) * h, 1.0));
 }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-uniform float uLit, uDeep; uniform vec4 uWave; // uDeep: kolik ze studia zbude v noci; uWave: světlo z tlačítka (střed a poloměr v bodech plátna, šířka okraje)
+uniform float uLit, uDeep; uniform vec4 uWave; uniform vec2 uSun; /* kam se zhoupla lampa */ uniform float uOval; /* o kolik je kužel reflektoru širší než vyšší */ // uDeep: kolik ze studia zbude v noci; uWave: světlo z tlačítka (střed a poloměr v bodech plátna, šířka okraje)
 float F = 0.0, Q = 1.0; // v tomhle bodě: světlo z tlačítka a jak moc se svítí
+float S = 1.0; // reflektor je uprostřed nejsilnější a k okraji slábne
 void light(){
-  F = uWave.z > 0.0 ? 1.0 - smoothstep(uWave.z - uWave.w, uWave.z, distance(gl_FragCoord.xy, uWave.xy)) : 0.0;
+  float q = length((gl_FragCoord.xy - uWave.xy) * vec2(1.0, 1.0 + uOval));
+  F = uWave.z > 0.0 ? 1.0 - smoothstep(uWave.z - uWave.w, uWave.z, q) : 0.0;
   Q = max(uLit, F);
+  if (uOval > 0.0) { q = min(q / uWave.z, 1.0); S = 1.12 - 0.36 * q * q; }
 }
 uniform vec4 uLamp; uniform vec3 uLampN; uniform float uSize; // displej jako lampa: poloha, síla, kam svítí
 float lamp(vec3 p, vec3 n){
@@ -133,7 +136,7 @@ float studio(vec3 p, float up){
   float flr = 0.88 + 0.28 * exp(-a.x * a.x * 0.50) - 0.14 * smoothstep(0.2, 1.4, (p.z + uZw) / uSize);
   return mix(wall, flr, u) - 0.07 * sin(up * 3.1416);
 }
-float dim(float l, vec3 p, float up){ float u = up * up * (3.0 - 2.0 * up); return l * mix(uDeep, 1.0, Q) + 0.34 * (1.0 - F) * lamp(p, normalize(vec3(0.0, -u, 1.001 - u))); }`;
+float dim(float l, vec3 p, float up){ float u = up * up * (3.0 - 2.0 * up); return l * mix(uDeep, S, Q) + 0.34 * (1.0 - F) * lamp(p, normalize(vec3(0.0, -u, 1.001 - u))); }`;
 // válec se jmény: nahoře na něj svítí softbox, dolů se stáčí do stínu
 const DRUM = `
 uniform vec3 uDrum;
@@ -160,7 +163,7 @@ void main(){
       vec2 h = vec2(0.0, uF) + d * q; p = vec3(vQ.x * (uF - h.y) / uF, h.x, h.y); up = clamp((h.x - cy) / uRc, 0.0, 1.0);
     }
   }
-  float l = studio(p, up), w = smoothstep(0.62, 1.12, l), m = texture(uMask, gl_FragCoord.xy * uPx).r; l = dim(l * (1.0 - 0.62 * Q * m), p, up);
+  float l = studio(p, up), w = smoothstep(0.62, 1.12, l), m = texture(uMask, gl_FragCoord.xy * uPx).r; l = dim(l * (1.0 - 0.70 * Q * m), p, up);
   vec3 snow = mix(vec3(0.80, 0.905, 0.955), vec3(1.0), w) * mix(vec3(1.0), vec3(0.865, 0.925, 0.955), up * up * (3.0 - 2.0 * up) * smoothstep(0.62, 0.0, (p.z + uZw) / uSize));
   vec3 c = mix(enc(paint(l)), snow * (1.0 - m * vec3(0.62, 0.47, 0.40)), uWhite);
   o = vec4(dither(mix(c, uFlat.rgb, uFlat.a)), 1.0);
@@ -202,7 +205,7 @@ void main(){
   float l = uKind > 1.5 ? barrel(vP, normalize(vN), uF, vP.x * uF / (uF - vP.z) - uAim.x) : studio(vP, 0.0), w = l;
   if (uKind < 1.5) l = dim(l, vP, 0.0);
   float foot = uKind < 0.5 ? exp(-max(uY - vP.y, 0.0) / uSize * 9.0) : 0.0; // u podlahy se do bílé odráží modrá
-  vec3 white = mix(vec3(0.62, 0.88, 0.97), vec3(1.0), smoothstep(0.40, 0.88, w - 0.14 * foot)) * mix(vec3(0.33, 0.50, 0.60), vec3(1.0), Q) + vec3(0.62, 0.70, 0.72) * (1.0 - Q) * max(l - 0.1 * w, 0.0) * 6.0; // potmě na slovo svítí displej
+  vec3 white = mix(vec3(0.62, 0.88, 0.97), vec3(1.0), smoothstep(0.40, 0.88, w - 0.14 * foot)) * mix(uOval > 0.0 ? vec3(0.15, 0.26, 0.42) : vec3(0.33, 0.50, 0.60), vec3(1.0), Q) + vec3(0.62, 0.70, 0.72) * (1.0 - Q) * max(l - 0.1 * w, 0.0) * 6.0; // potmě na slovo svítí displej
   vec3 c = mix(min(white, 1.0) * uInk.rgb, enc(paint(l * 0.62)), uInk.a);
   o = vec4(dither(c) * a, a);
 }`;
@@ -210,7 +213,8 @@ void main(){
 const CVS = `${HEAD}uniform vec2 uHalf; uniform float uF, uY, uZw, uRc, uZs, uZoom, uKind; uniform vec4 uBox, uAt; uniform vec3 uForm;
 out vec2 vT; out float vD;
 ${TURN}
-const vec3 L = vec3(0.4242, 0.7071, -0.5657);
+uniform vec2 uSun;
+#define L vec3(0.4242 + uSun.x, 0.7071, -0.5657 - uSun.y)
 void main(){
   vec2 e = mix(uBox.xy, uBox.zw, vec2(gl_VertexID & 1, float(gl_VertexID >> 1) / ${ROWS}.0)); vT = e; e = turn(e);
   float X = uAt.x + (e.x + e.y * uForm.y * uForm.x) * uAt.z, H = uAt.y + e.y * uForm.y * uAt.w, t = H / L.y; vec3 p = vec3(0.0, uY, uZs + L.z * t);
@@ -222,14 +226,14 @@ void main(){
   if (uKind > 0.5) { p = vec3(X + L.x * uAt.z * 0.27, uAt.y + e.y * uForm.y * uAt.w + L.y * uAt.z * 0.27, -uZw); vD = 1.08; } // slovo u stěny se vznáší kus před ní, stín je široký a měkký jako u telefonu
   gl_Position = vec4(p.xy / uHalf * vec2(uZoom, -uZoom), 0.0, (uF - p.z) / uF);
 }`;
-const CFS = `${HEAD}in vec2 vT; in float vD; out vec4 o; uniform sampler2D uTex; uniform vec4 uUV, uCell; uniform float uE, uFoot;
+const CFS = `${HEAD}in vec2 vT; in float vD; out vec4 o; uniform sampler2D uTex; uniform vec4 uUV, uCell; uniform float uE, uFoot; uniform vec2 uSun;
 float ink(vec2 p, float r){ vec2 c = clamp(p, uCell.xy, uCell.zw); return textureLod(uTex, uUV.xy + c * uUV.zw, log2(max(r * uE * 0.9, 1.0))).r * step(distance(p, c), 1e-4); }
 void main(){
   float d = max(vD, 0.0), r = 0.012 + 0.15 * d, a = 0.0; int n = d > 1.0 ? 34 : 16; // na zdi je stín nejširší, potřebuje víc vzorků
   for (int i = 0; i < n; i++) { float k = float(i) + 0.5, g = k * 2.39996; a += ink(vT + vec2(cos(g), sin(g)) * r * sqrt(k / float(n)), r * 0.5); }
   a *= mix(1.0, 0.55, clamp(d, 0.0, 1.0)) / float(n);
   // těsně u paty je stín nejhlubší
-  float c = 0.0, w = 0.02 + 0.5 * abs(vD); for (int i = -2; i <= 2; i++) c += ink(vec2(vT.x + 0.4242 * vD + float(i) * w * 0.4, 0.03), w * 0.6);
+  float c = 0.0, w = 0.02 + 0.5 * abs(vD); for (int i = -2; i <= 2; i++) c += ink(vec2(vT.x + (0.4242 + uSun.x) * vD + float(i) * w * 0.4, 0.03), w * 0.6);
   o = vec4(max(a, uFoot * c * 0.2 * exp(-abs(vD) * 9.0) * 1.15));
 }`;
 
@@ -260,7 +264,8 @@ vec3 env(vec3 r, float s){
   vec3 room = mix(vec3(0.003), vec3(0.03, 0.036, 0.042), smoothstep(-0.4, 0.9, r.y));
   float az = atan(abs(r.x), r.z), tall = smoothstep(0.95, 0.35, abs(r.y - 0.06));   // úhel od kamery, 0 vpředu, 3,14 za telefonem
   vec3 c = mix(room, wall * 0.75, smoothstep(2.25, 2.75, az));                       // do stran jsou černé desky, bez nich kov splyne se stěnou
-  c += 2.6 * soft(r, vec3(-0.25, 1.0, 0.40), vec2(1.1, 0.5), 0.10 + s);
+  c += 2.6 * soft(r, vec3(-0.25 - 1.3 * uSun.x, 1.0, 0.40), vec2(1.1, 0.5), 0.10 + s);
+  az += (r.x < 0.0 ? 0.32 : -0.32) * uSun.x;                                        // pruhy se po kovu posouvají s lampou
   c += (r.x < 0.0 ? 1.0 : 0.72) * tall * (2.1 * band(az, 1.17, 0.085, 0.03 + s) + 0.9 * band(az, 1.60, 0.03, 0.02 + s) + 3.3 * band(az, 2.16, 0.12, 0.05 + s)) * vec3(0.95, 0.985, 1.0);
   return c;
 }
@@ -283,7 +288,7 @@ void main(){
     vec3 r = reflect(-v, n);
     float d = box(vP.xy, vec2(${SCREEN.w / 2}.0, ${SCREEN.h / 2}.0), ${SCREEN.r}.0), aa = fwidth(d);
     float ring = smoothstep(-aa, aa, d);
-    float g = soft(r, vec3(0.86, 0.30, 0.52), vec2(0.42, 0.75), 0.02) * 0.085 + soft(r, vec3(-0.86, 0.34, 0.52), vec2(0.40, 0.8), 0.02) * 0.075;
+    float g = soft(r, vec3(0.86 + 0.6 * uSun.x, 0.30, 0.52), vec2(0.42, 0.75), 0.02) * 0.085 + soft(r, vec3(-0.86 + 0.6 * uSun.x, 0.34, 0.52), vec2(0.40, 0.8), 0.02) * 0.075;
     g *= smoothstep(-0.55, 0.65, r.y + 0.25 * r.x);
     vec3 sheen = vec3(0.90, 0.97, 1.0) * g * uSheen + vec3(0.5, 0.8, 1.0) * fr * 0.35 * uSheen;
     o = vec4(mix(sheen, vec3(0.010, 0.012, 0.015) + sheen * 1.1, ring), ring);
@@ -431,7 +436,7 @@ export function createStudio(canvas) {
   }
   /** Připraví znaky. Když je hned hotovo, vrátí null, jinak slib. */
   function alphabet(chars, E) {
-    const { ctx } = abc, pad = Math.ceil(PAD * E), list = [...new Set(chars.replace(/\s/g, ''))], word = 'Podrž';
+    const { ctx } = abc, pad = Math.ceil(PAD * E), list = [...new Set((chars + 'Hallo').replace(/\s/g, ''))], word = 'Podrž';
     Object.assign(abc, { E, img: null, base: pad + Math.ceil(UP * E) }); abc.h = abc.base + Math.ceil(DOWN * E) + pad;
     const plain = () => { // plátno umí stejně široké písmo jako stránka
       abc.img = null; ctx.font = FONT(E);
@@ -559,10 +564,10 @@ export function createStudio(canvas) {
     render(r, letters, s) {
       if (lost) return;
       const half = [vw / 2, vh / 2], L = r.lamp || [0, 0, 0, 0, 0, 0, 1], D = r.drum, lens = D && r.glass?.k > 0.001 ? r.glass : null;
-      const dw = canvas.width / vw, wv = r.wave ? [r.wave[0] * dw, canvas.height - r.wave[1] * dw, r.wave[2] * dw, r.wave[3] * dw] : [0, 0, 0, 1], deep = r.deep ?? 0.1, day = r.wave ? Math.min(1, r.wave[2] / (0.6 * vh)) : 0, low = r.wave ? (1 - Math.min(1, r.wave[2] / (1.25 * Math.max(vw * 0.6, vh)))) ** 1.6 : 0; // low: světlo je ještě nízko u tlačítka, stín je dlouhý
+      const dw = canvas.width / vw, wv = r.wave ? [r.wave[0] * dw, canvas.height - r.wave[1] * dw, r.wave[2] * dw, r.wave[3] * dw] : [0, 0, 0, 1], deep = r.deep ?? 0.1, sun = r.sun || [0, 0], day = r.wave ? Math.min(1, r.wave[2] / (0.6 * vh)) : 0, low = r.wave ? (1 - Math.min(1, r.wave[2] / (1.25 * Math.max(vw * 0.6, vh)))) ** 1.6 : 0; // low: světlo je ještě nízko u tlačítka, stín je dlouhý
       const scene = ({ u }) => { // společné údaje o studiu; co program nepoužívá, to WebGL přeskočí
         gl.uniform4f(u.uLamp, L[0], L[1], L[2], L[3]); gl.uniform3f(u.uLampN, L[4], L[5], L[6]); gl.uniform1f(u.uSize, r.size);
-        gl.uniform2f(u.uHalf, ...half); gl.uniform1f(u.uZoom, r.zoom || 1); gl.uniform1f(u.uF, r.f); gl.uniform2f(u.uAim, ...r.aim); gl.uniform1f(u.uLit, r.lit); gl.uniform1f(u.uDeep, deep); gl.uniform4f(u.uWave, ...wv);
+        gl.uniform2f(u.uHalf, ...half); gl.uniform1f(u.uZoom, r.zoom || 1); gl.uniform1f(u.uF, r.f); gl.uniform2f(u.uAim, ...r.aim); gl.uniform1f(u.uLit, r.lit); gl.uniform1f(u.uDeep, deep); gl.uniform4f(u.uWave, ...wv); gl.uniform2f(u.uSun, ...sun); gl.uniform1f(u.uOval, r.oval || 0);
         gl.uniform1f(u.uY, r.floor); gl.uniform1f(u.uZw, r.wall); gl.uniform1f(u.uRc, r.cove); gl.uniform1f(u.uZs, r.stand); gl.uniform1f(u.uWhite, r.white || 0);
         gl.uniform4f(u.uFlat, ...(r.flat || [0, 0, 0, 0])); gl.uniform3f(u.uDrum, ...(D || [0, 0, 1]));
       };
@@ -617,7 +622,7 @@ export function createStudio(canvas) {
         gl.blendFuncSeparate(gl.ZERO, gl.SRC_COLOR, gl.ZERO, gl.ONE); gl.useProgram(shade.p);
         gl.uniform2f(shade.u.uHalf, ...half); gl.uniform1f(shade.u.uZ, s.rz); gl.uniform1f(shade.u.uRad, 76 * s.k); gl.uniform2f(shade.u.uB, bw * 0.95, bh * 0.96); gl.uniform3f(shade.u.uTone, ...(r.white ? [0.46, 0.60, 0.69] : [0, 0.34, 0.52]));
         for (const [dx, dy, blur, a] of [[0.16, 0.11, 128, 0.52], [0.045, 0.03, 34, 0.40]]) {
-          gl.uniform2f(shade.u.uC, s.x + W * (dx + 0.62 * low) * s.k, s.y + H * (dy + 0.05 * low) * s.k); gl.uniform1f(shade.u.uBlur, blur * (1 + 0.5 * low) * s.k); gl.uniform1f(shade.u.uA, a * s.shadow * (0.35 + 0.65 * Math.max(r.lit, day)));
+          gl.uniform2f(shade.u.uC, s.x + W * (dx * (1 + 2.36 * sun[0]) + 0.62 * low) * s.k, s.y + H * (dy + 0.05 * low) * s.k); gl.uniform1f(shade.u.uBlur, blur * (1 + 0.5 * low) * s.k); gl.uniform1f(shade.u.uA, a * s.shadow * (0.35 + 0.65 * Math.max(r.lit, day)));
           quad();
         }
       }
@@ -626,7 +631,7 @@ export function createStudio(canvas) {
       gl.useProgram(main.p); gl.bindVertexArray(vao);
       gl.uniformMatrix3fv(main.u.uR, true, rotation(s.rx, s.ry, s.rz));
       gl.uniform3f(main.u.uT, s.x, s.y, s.z || 0); gl.uniform1f(main.u.uK, s.k); gl.uniform1f(main.u.uF, s.f);
-      gl.uniform2f(main.u.uHalf, ...half); gl.uniform1f(main.u.uPress, s.press || 0); gl.uniform1f(main.u.uLit, r.lit); gl.uniform1f(main.u.uDeep, deep); gl.uniform4f(main.u.uWave, ...wv); gl.uniform1f(main.u.uWhite, r.white || 0);
+      gl.uniform2f(main.u.uHalf, ...half); gl.uniform1f(main.u.uPress, s.press || 0); gl.uniform1f(main.u.uLit, r.lit); gl.uniform2f(main.u.uSun, ...sun); gl.uniform1f(main.u.uDeep, deep); gl.uniform4f(main.u.uWave, ...wv); gl.uniform1f(main.u.uWhite, r.white || 0);
       gl.uniform1f(main.u.uNight, s.night || 0); gl.uniform1f(main.u.uSheen, s.sheen ?? 1);
       gl.drawElements(gl.TRIANGLES, mesh.i.length, gl.UNSIGNED_SHORT, 0);
       gl.bindVertexArray(null);

@@ -59,7 +59,7 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
 /* ---------- jazyky: cizí zpráva, český koncept v poli a překlad od blynkru ---------- */
 .langs button[aria-pressed='false'] { color: rgba(255, 255, 255, 0.44); transition: color 0.2s; }
 @media (hover: hover) { .langs button[aria-pressed='false']:hover { color: rgba(255, 255, 255, 0.78); } }
-.lang-c { gap: 0; font-size: var(--f-m); }
+.lang-c { gap: 0; font-size: var(--f-l); }
 .lang-res { display: flex; align-items: center; gap: 0.45em; padding: 0.5em 0.65em 0.54em 0.55em; border-radius: 0.9em; background: var(--blue); color: #000; transform-origin: 50% 0; transition: transform 0.24s var(--glide), opacity 0.16s; }
 .lang-res.gone { opacity: 0; transform: translateY(-10px) scale(0.92); }
 .lang-res img { flex: none; width: 1.55em; height: 1.55em; border-radius: 0.36em; }
@@ -77,7 +77,7 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
 .lang-plus::before, .lang-plus::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0.64em; height: 2.5px; margin: -1.25px 0 0 -0.32em; border-radius: 1.5px; background: #fff; }
 .lang-plus::after { transform: rotate(90deg); }
 .lang-in { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.5em; min-height: 2.2em; padding: 0.38em 0.68em 0.42em 0.85em; border-radius: 1.15em; background: #0C0D10; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.22); color: #fff; font-size: var(--f-l); font-weight: 500; letter-spacing: -0.02em; line-height: 1.24; }
-.lang-mic { flex: none; width: 0.6em; height: auto; }
+.lang-go { flex: none; width: 1.46em; height: auto; margin: -0.2em -0.34em -0.2em 0; } /* iPhone má v rozepsané zprávě šipku, mikrofon jen v prázdném poli */
 
 /* ---------- otázky: bílá s linkou, modrá patří živému chatu ---------- */
 .ask-qs .b { background: #fff; box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.16); color: #000; transition: background 0.2s, box-shadow 0.2s, color 0.2s, transform 0.572s var(--spring); }
@@ -115,12 +115,12 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   #stA .sub { font-size: var(--f-l); max-width: 20em; color: rgba(0, 0, 0, 0.8); line-height: 1.28; }
   #stA .tiny { font-weight: 500; color: rgba(0, 0, 0, 0.78); }
   #stB h2 { max-width: 8em; }
-  .lang { --pb: var(--top); display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); grid-template-rows: auto auto; gap: calc(2.4 * var(--u)) 4.5vw; align-content: center; align-items: start; }
+  .lang { --pb: var(--top); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: calc(1.7 * var(--u)) 0; align-content: center; align-items: start; }
   .part .lang-h { display: block; grid-area: 1 / 1; }
   .lang-h > span { display: block; }
-  .lang .sub { grid-area: 2 / 1; max-width: 24em; }
-  .lang-c { grid-area: 1 / 2 / 3 / 3; align-self: stretch; justify-content: flex-start; padding-top: calc(0.6 * var(--u)); }
-  .lang-q { margin-top: auto; padding-top: calc(2.2 * var(--u)); }
+  .lang .sub { grid-area: 2 / 1; max-width: 17em; }
+  .lang-c { grid-area: 1 / 2 / 3 / 3; align-self: start; justify-content: flex-start; padding-top: calc(0.6 * var(--u)); }
+  .lang-q { padding-top: calc(1.7 * var(--u)); }
   .on .faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.94fr); grid-template-rows: auto 1fr; gap: calc(2.12 * var(--u)) 5vw; align-items: start; --pb: 5.4svh; }
   .on .faq h2 { grid-area: 1 / 1; max-width: 9em; }
   .on .faq .ask { display: contents; margin-top: 0; }
@@ -207,8 +207,8 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   .try .who { margin-bottom: 4px; }
   .log { justify-content: flex-start; min-height: 2.6em; padding-top: 6px; }
   /* jazyky na mobilu: celý postup v telefonu do 659 bodů */
-  .lang { padding-top: 68px; padding-bottom: 24px; gap: 16px; }
-  .part .lang-h { line-height: 0.95; }
+  .lang { padding-top: 66px; padding-bottom: 24px; gap: 16px; }
+  .part .lang-h { margin-bottom: 6px; line-height: 0.95; }
   .lang-c { font-size: var(--f-t); }
   .lang-res { gap: 0.6em; padding: 0.6em 0.8em; border-radius: 1.2em; }
   .lang-res img { width: 2.2em; height: 2.2em; border-radius: 0.45em; }
@@ -219,7 +219,7 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   .lang-plus { width: 2em; height: 2em; }
   .lang-plus::before, .lang-plus::after { width: 0.76em; height: 2px; margin: -1px 0 0 -0.38em; }
   .lang-in { min-height: 1.75em; font-size: var(--f-s); padding: 0.42em 0.65em 0.44em 0.8em; }
-  .lang-mic { width: 0.65em; }
+  .lang-plus { display: none; }
   /* otázky na mobilu: jedna odpověď nahoře a zabalená tlačítka celá v obrazovce */
   .faq { padding-top: 68px; --pb: 42px; }
   .ask { gap: 16px; margin-top: 16px; }
@@ -308,3 +308,21 @@ html:not(.on) .foot-row { margin-top: 28px; }
   .lang-c { font-size: clamp(28px, min(2.75 * var(--u), 3.1vw), 50px); }
   .lang-in { font-size: 0.86em; }
 }
+
+/* na konci auta mrknou a zůstanou svítit */
+.lit .lights { opacity: 1; transition: opacity 0.12s; }
+
+/* ---------- jazyky: pozdravy stojí potmě ve studiu, reflektor svítí na ten, na který se zrovna odpovídá ---------- */
+.lang { background: #000E20; }
+.lang > :not(.lang-bg, .says) { position: relative; z-index: 1; }
+.lang-bg { position: absolute; inset: 0; overflow: hidden; }
+.says { display: flex; flex-wrap: wrap; gap: 0.6em 1.4em; }
+.says button { color: rgba(255, 255, 255, 0.7); font-size: var(--f-t); font-weight: 500; line-height: 1.25; text-align: left; transition: color 0.2s; }
+.says b { display: block; font-family: inherit; font-size: 3em; font-weight: 800; letter-spacing: -0.04em; line-height: 1.05; }
+.says button[aria-pressed='true'], .says button:hover { color: #fff; }
+.on:not(.no3d) .lang { padding-bottom: var(--pb); align-content: start; }
+.on:not(.no3d) .says { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.on:not(.no3d) .says button { position: absolute; left: var(--x, 0); bottom: var(--fl, 0); display: flex; align-items: flex-start; width: var(--w); height: calc(0.8 * var(--em, 0px)); pointer-events: auto; transform: translateX(var(--pan, 0px)); }
+.on:not(.no3d) .says b { display: none; }
+.on:not(.no3d) .says span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 1100px) { .lang-plus { display: none; } }
