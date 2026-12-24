@@ -608,7 +608,7 @@ function scrolled() {
   queued = false;
   const y = scrollY, top = END * L.sh, q = trySec.getBoundingClientRect();
   html.classList.toggle('free', y > top + L.vh - 3); // pod záběrem se už nepřitahuje, list se posouvá volně
-  if (!tryIn && !calm && q.top < L.vh * 0.78) {
+  if (!tryIn && !calm && q.top < L.vh * 0.35) {
     tryIn = true;
     [...$('scenes').children].forEach((b, k) => b.animate(
       [{ opacity: 0, transform: 'translateY(14px) scale(0.92)' }, { opacity: 1, transform: 'none' }],
@@ -653,7 +653,7 @@ function scrolled() {
   const fOut = calm ? 0 : ease(clamp((1 - left) * 1.15));
   faq.style.setProperty('--in', fIn.toFixed(4));
   faq.style.setProperty('--out', fOut.toFixed(4));
-  if (!faqInOnce && !calm && fq.top < L.vh * 0.72) {
+  if (!faqInOnce && !calm && fq.top < L.vh * 0.38) {
     faqInOnce = true;
     [...$('askQ').children].forEach((b, k) => b.animate(
       [{ opacity: 0, transform: 'translateY(16px) scale(0.92)' }, { opacity: 1, transform: 'none' }],

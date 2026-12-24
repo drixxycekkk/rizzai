@@ -361,3 +361,9 @@ html:not(.on) .foot-row { margin-top: 28px; }
     opacity: 1 !important;
   }
 }
+
+/* plynulé přitahování po sekcích přes celou stránku (i pod záběrem) */
+.on.free { scroll-snap-type: y mandatory; }
+.on .at { width: 1px; height: 1px; pointer-events: none; }
+.on .dock, .on .at, .on .faq { scroll-snap-align: start; scroll-snap-stop: always; }
+.on .endbox { scroll-snap-align: end; scroll-snap-stop: always; }

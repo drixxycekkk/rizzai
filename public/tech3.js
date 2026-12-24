@@ -344,17 +344,17 @@ probe.className = 'sc probe'; probe.setAttribute('aria-hidden', 'true');
 set.append(probe);
 
 // ostrost plátna: plná, jen když telefon nebo počítač stíhá; jinak o stupeň méně (texty jsou HTML, ty zůstanou ostré vždy)
-const gear = { k: 1, t: [], was: 0, skip: 20, held: false };
-function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m ? 2.25 : 2) * gear.k); }
+const gear = { k: 1, t: [], was: 0, skip: 8, held: false };
+function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m ? 1.35 : 1.5) * gear.k); }
 function pace(ms) {
   if (gear.held || !studio || ms > 100) return;
   if (gear.skip) { gear.skip--; return; }
-  if (gear.t.push(ms) < 40) return;
-  const mid = gear.t.sort((a, b) => a - b)[20];
-  gear.t = []; gear.skip = 8;
+  if (gear.t.push(ms) < 18) return;
+  const mid = gear.t.sort((a, b) => a - b)[9];
+  gear.t = []; gear.skip = 6;
   if (gear.was && mid > gear.was * 0.88) { gear.k /= 0.8; gear.was = 0; gear.held = true; sharp(); return; } // nepomohlo, brzdí něco jiného (třeba úsporný režim)
   gear.was = 0;
-  if (mid > 19.5 && gear.k > 0.55) { gear.k *= 0.8; gear.was = mid; sharp(); }
+  if (mid > 18.5 && gear.k > 0.55) { gear.k *= 0.8; gear.was = mid; sharp(); }
 }
 
 function layout() {
@@ -1089,7 +1089,7 @@ let raf = 0, last = 0, touch = false;
 const read = () => clamp(scrollY / L.sh, 0, END);
 function step(dt) {
   // kamera má hmotnost: kriticky tlumená pružina, prst ji táhne pevněji než kolečko
-  const w = touch ? 19 : 9.5, d = s - S, e = Math.exp(-w * dt), c = v + w * d;
+  const w = touch ? 24 : 13, d = s - S, e = Math.exp(-w * dt), c = v + w * d;
   s = S + (d + c * dt) * e; v = (v - w * c * dt) * e;
   if (calm || (Math.abs(s - S) < 0.0004 && Math.abs(v) < 0.002)) { s = S; v = 0; }
   // tlačítko a odskok telefonu
@@ -1130,7 +1130,7 @@ function loop(now) {
   let best = 0;
   scenes.forEach((a, k) => { const d = s < a.at ? a.at - s : Math.max(0, s - (a.to || a.at)); const db = s < scenes[best].at ? scenes[best].at - s : Math.max(0, s - (scenes[best].to || scenes[best].at)); if (d < db) best = k; });
   const near = s < scenes[best].at ? scenes[best].at - s : Math.max(0, s - (scenes[best].to || scenes[best].at));
-  if (best !== cur && (near < (scenes[best].at > 4 ? 0.2 : 0.46) || cur < 0)) enter(best);
+  if (best !== cur && ((near < 0.08 && Math.abs(v) < 1.6) || cur < 0)) enter(best);
   if (busy || sun.busy || s !== S || v || spin || s < 4.96 || spr.to || Math.abs(spr.vp) > 0.01 || now < ntfT || Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) > 0.004) wake();
 }
 function wake() { if (booted && !raf && !document.hidden) { if (performance.now() - last > 120) last = performance.now() - 16; raf = requestAnimationFrame(loop); } }
