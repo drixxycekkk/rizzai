@@ -77,6 +77,7 @@ const server = http.createServer(async (req, res) => {
   if (how === 'tvar') { say(pieces.slice(0, 3)); ev('content_block_stop', { index }); return end('schema_enforcement_failed', { stop_details: null }); }
   if (how === 'dvakrat') { say(pieces.slice(0, 2)); ev('content_block_stop', { index }); index += 1; } // nedopsaný JSON, pak znovu celý
   if (how === 'zasek') { say(pieces.slice(0, 2)); await sleep(scene.ms); return res.end(); }
+  if (how === 'pomalu') { say(pieces.slice(0, 4)); await sleep(scene.ms); if (res.destroyed) return undefined; for (const t of [...pieces.slice(4), '}']) ev('content_block_delta', { index, delta: { type: 'text_delta', text: t } }); ev('content_block_stop', { index }); return end('end_turn'); }
   say([...pieces, '}']);
   ev('content_block_stop', { index });
   return end('end_turn');
@@ -242,11 +243,24 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   ok('…když je lepší druhý, je to naopak', r.out.reply === 'a co treba kino' && r.out.next?.reply === 'jo, kam?', r.out);
   const again = (more) => ({ seen: { last: first.last, texts: [first.reply], info: first.info, next: first.next, same: true, ...more } });
   r = await hold(ai, two, again());
-  ok('druhé podržení: schovaný nápad přijde hned a AI se nevolá', r.out.same && r.out.reply === 'a co treba kino' && r.out.route === 'predem' && r.out.model === NEW && r.out.whom === 'kamarad' && r.out.readable && !r.asked.length && !r.out.spent.length && r.ms < 50, [r.out, r.ms, tasks(r)]);
+  ok('druhé podržení: schovaný nápad přijde hned a AI se nevolá', r.out.same && r.out.free === true && r.out.reply === 'a co treba kino' && r.out.route === 'predem' && r.out.model === NEW && r.out.whom === 'kamarad' && r.out.readable && !r.asked.length && !r.out.spent.length && r.ms < 50, [r.out, r.ms, tasks(r)]);
   ok('…chat zůstane přečtený pro třetí podržení a schovaný už není nic', r.out.next === null && r.out.info === first.info && r.out.last === first.last, r.out);
   r = await hold(ai, two, again({ same: false }));
   await sleep(50);
-  ok('…když obrázky nesedí, stačí přečíst zprávy a zbytek se zastaví', r.out.same && r.out.reply === 'a co treba kino' && tasks(r) === 'reply' && r.out.spent.length === 1, [r.out, tasks(r)]);
+  ok('…když obrázky nesedí, stačí přečíst zprávy a zbytek se zastaví', r.out.same && r.out.free === false && r.out.reply === 'a co treba kino' && tasks(r) === 'reply' && r.out.spent.length === 1, [r.out, tasks(r)]);
+  // vložený vlastní návrh v poli (klávesnice posunula chat a zůstala jen krátká poslední zpráva, na kterou newSince nestačí)
+  const shortChat = L('jdem ven?');
+  const firstShort = (await hold(ai, { ...two, last: shortChat })).out;
+  const seenShort = (more) => ({ seen: { last: firstShort.last, texts: [firstShort.reply], info: firstShort.info, next: firstShort.next, same: false, ...more } });
+  r = await hold(ai, { ...two, last: shortChat, rozepsano: 'jo, kam?', neu: 'pomalu', ms: 500 }, seenShort());
+  await sleep(50);
+  ok('vložený náš návrh + stejná krátká poslední zpráva + next: pošle next hned po poli draft, zbytek utne a cenu počítá', r.out.same && r.out.free === false && r.out.reply === 'a co treba kino' && r.out.route === 'predem' && tasks(r) === 'reply' && r.ms < 250 && r.asked[0].closed && r.out.spent.length === 1, [r.out, r.ms, tasks(r), r.asked[0]?.closed]);
+  r = await hold(ai, { ...two, last: shortChat, rozepsano: 'jo, kam?' }, seenShort({ next: null }));
+  ok('…bez připraveného next jede dnešní cesta (druhé kolo z textu)', !r.out.same && r.out.reply === 'tak v kolik' && tasks(r) === 'reply,text', [r.out, tasks(r)]);
+  r = await hold(ai, { ...two, last: L('jdem ven?', 'tak co?'), rozepsano: 'jo, kam?' }, seenShort());
+  ok('…při jiné poslední zprávě se starý next nepošle (dnešní cesta)', !r.out.same && r.out.reply === 'tak v kolik' && tasks(r) === 'reply,text', [r.out, tasks(r)]);
+  r = await hold(ai, { ...two, last: shortChat, rozepsano: 'jasne ale az vecer', reply: 'jasne, ale az vecer' }, seenShort());
+  ok('…při vlastním rozepsaném textu se starý next nepošle', !r.out.same && r.out.reply === 'jasne, ale az vecer' && tasks(r) === 'reply', [r.out, tasks(r)]);
   r = await hold(ai, { ...two, last: L('jdem nekam?', '>jo, kam?', 'do kina'), reply: 'a na co?' }, again({ same: false }));
   ok('…když v chatu něco přibylo, starý nápad se nepošle', !r.out.same && r.out.reply === 'a na co?', r.out);
   r = await hold(ai, two, again({ next: null, texts: ['jo, kam?', 'a co treba kino'] }));

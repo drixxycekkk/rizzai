@@ -216,6 +216,7 @@ function draw() {
     ['Vrátili se po týdnu', back.z ? `${pct(back.zpet, back.z)} % z ${num(back.z)}` : 'zatím nevíme'],
     ['Odpovědi teď píše', cost.model ? modelName(cost.model) : '–'],
     ['Průměrná rychlost odpovědi', data.speed === null ? '–' : sec(data.speed)],
+    ['…nahrání, příprava, snímek', data.nahrani === null || data.nahrani === undefined ? 'zatím nevíme' : `${num(data.nahrani)}\u00a0ms · ${num(data.priprava)}\u00a0ms · ${num(data.kb)}\u00a0kB`],
     ['…podle nastaveného modelu', data.models?.length ? data.models.map((m) => `${modelName(m.model)}: ${sec(m.ms)} (${num(m.n)}×)`).join(', ') : 'zatím nevíme'],
     ...(data.spare ? [['Zaskočil záložní model', `${num(data.spare)}×`]] : []),
     ['Chyby', data.failed ? `${num(data.failed)}${data.replies ? ` · ${((100 * data.failed) / (data.failed + data.replies)).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} %` : ''}` : 'žádné'],

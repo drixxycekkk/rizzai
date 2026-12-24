@@ -1,7 +1,9 @@
 // Porovnání obrazovek bez AI (lib/screen.mjs): stejný chat se pozná i přes jinou kompresi, hodiny nebo oznámení,
 // jiný chat, nová zpráva nebo posun se nikdy nesmí splést se stejným.
 import jpeg from 'jpeg-js';
+import sharp from 'sharp';
 import { fingerprint, sameScreen, sameChat, screenOf, continues } from '../lib/screen.mjs';
+import { jpegHeader, prepare, shrink, smaller } from '../lib/image.mjs';
 import { chatScreen } from './obrazovka.mjs';
 
 let bad = 0;
@@ -107,6 +109,66 @@ ok('chybějící otisk → jiný (radši znovu přečíst)', !sameScreen(base, n
   // sameChat: hlavička rozhoduje, jestli se smí porovnávat zprávy proti minulému podržení
   ok('sameChat: stejné jméno i při změně stavu pod ním nebo oznámení přes hlavičku → stejný chat', sameChat(one, await shot(hi, { sub: 'aktivni pred 5 min' })) && sameChat(one, await shot(hi, { extra: banner })));
   ok('sameChat: jiné jméno v hlavičce → jiný chat', !sameChat(one, await shot(hi, { name: 'petra z' })) && !sameChat(one, null) && !sameChat(one, { ...one, w: one.w + 1 }));
+}
+
+// Jedno dekódování JPEG ze zkratky (lib/image.mjs: jpegHeader + prepare): otisk naprosto stejný, pixely nejvýš o 2.
+{
+  const shot800 = chatScreen(['cau co vecer delas', '>asi nic moc zatim', 'my jedem na chatu', '>jo a kdo vsechno', 'marek petr a ja', '>to zni dobre'], { w: 400, h: 869 });
+  const h = jpegHeader(shot800);
+  ok('jpegHeader přečte rozměry běžného JPEG z hlavičky v paměti', h?.width === 800 && h?.height === 1738, h);
+  const oldSmall = await shrink(shot800, 'image/jpeg');
+  const [oldFp, oldLighter] = await Promise.all([screenOf(oldSmall.data, oldSmall.type), smaller(oldSmall.data, oldSmall.type)]);
+  const fast = await prepare(shot800, 'image/jpeg');
+  const sameArr = (a, b) => Boolean(a && b) && a.length === b.length && a.every((v, i) => v === b[i]);
+  const fpExact = fast.fp && oldFp && fast.fp.w === oldFp.w && fast.fp.h === oldFp.h && fast.fp.flat === oldFp.flat
+    && sameArr(fast.fp.grid, oldFp.grid) && sameArr(fast.fp.ink, oldFp.ink) && sameArr(fast.fp.head, oldFp.head)
+    && sameArr(fast.fp.over, oldFp.over) && sameArr(fast.fp.under, oldFp.under);
+  ok('prepare: otisk obrazovky je naprosto stejný a shrink se přeskočil', fpExact && fast.small.data === shot800 && Boolean(fast.lighter?.data));
+  const [aRaw, bRaw] = await Promise.all([
+    sharp(oldLighter.data).toColourspace('srgb').removeAlpha().raw().toBuffer({ resolveWithObject: true }),
+    sharp(fast.lighter.data).toColourspace('srgb').removeAlpha().raw().toBuffer({ resolveWithObject: true }),
+  ]);
+  let maxDiff = 0;
+  for (let i = 0; i < aRaw.data.length; i += 1) { const d = Math.abs(aRaw.data[i] - bRaw.data[i]); if (d > maxDiff) maxDiff = d; }
+  ok(`prepare: zmenšený snímek má stejné pixely (největší rozdíl ${maxDiff} z 255)`, aRaw.info.width === bRaw.info.width && aRaw.info.height === bRaw.info.height && maxDiff <= 2);
+
+  // EXIF otočení, CMYK, poškozený a příliš velký snímek → jpegHeader vrátí null a jede dnešní cesta
+  const withExif = (ori, le = true) => {
+    const tiff = Buffer.alloc(26);
+    tiff.write(le ? 'II' : 'MM', 0, 'ascii');
+    const w16 = (o, v) => (le ? tiff.writeUInt16LE(v, o) : tiff.writeUInt16BE(v, o));
+    const w32 = (o, v) => (le ? tiff.writeUInt32LE(v, o) : tiff.writeUInt32BE(v, o));
+    w16(2, 42); w32(4, 8); w16(8, 1); w16(10, 0x0112); w16(12, 3); w32(14, 1); w16(18, ori);
+    const payload = Buffer.concat([Buffer.from('Exif\0\0', 'ascii'), tiff]);
+    const seg = Buffer.alloc(4); seg[0] = 0xff; seg[1] = 0xe1; seg.writeUInt16BE(payload.length + 2, 2);
+    return Buffer.concat([shot800.subarray(0, 2), seg, payload, shot800.subarray(2)]);
+  };
+  ok('EXIF orientace 1 (bez otočení) projde rychlou cestou', jpegHeader(withExif(1, true))?.width === 800 && jpegHeader(withExif(1, false))?.width === 800);
+  ok('EXIF otočení (orientace 6, II i MM) jde dnešní cestou', jpegHeader(withExif(6, true)) === null && jpegHeader(withExif(6, false)) === null);
+  const rotated = await sharp({ create: { width: 800, height: 1738, channels: 3, background: '#e0e0e0' } }).jpeg().withMetadata({ orientation: 6 }).toBuffer();
+  const rotPrep = await prepare(rotated, 'image/jpeg');
+  const rotOld = await smaller(rotated, 'image/jpeg');
+  const [rotMeta, rotOldMeta] = await Promise.all([sharp(rotPrep.lighter.data).metadata(), sharp(rotOld.data).metadata()]);
+  ok('…otočený snímek se otočí stejně jako dnes', jpegHeader(rotated) === null && rotMeta.width === rotOldMeta.width && rotMeta.height === rotOldMeta.height && rotMeta.width > rotMeta.height);
+
+  const cmyk = await sharp({ create: { width: 800, height: 1200, channels: 4, background: { r: 100, g: 120, b: 140, alpha: 1 } } }).toColourspace('cmyk').jpeg().toBuffer();
+  const cmykPrep = await prepare(cmyk, 'image/jpeg');
+  ok('CMYK JPEG jde dnešní cestou a nespadne', jpegHeader(cmyk) === null && Boolean(cmykPrep.fp) && Boolean(cmykPrep.lighter));
+
+  const corrupt = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x01, 0x02]);
+  const corruptPrep = await prepare(corrupt, 'image/jpeg');
+  ok('poškozený JPEG jde dnešní cestou a nespadne', jpegHeader(corrupt) === null && corruptPrep.fp === null && corruptPrep.lighter === null);
+
+  // hlavička s víc než 40 Mpx (např. 8000 × 6000) se odmítne jako příliš velká
+  const huge = await sharp({ create: { width: 7000, height: 6000, channels: 3, background: '#ffffff' } }).jpeg().toBuffer();
+  const hugePrep = await prepare(huge, 'image/jpeg');
+  ok('příliš velký JPEG (přes 40 Mpx) jde přes shrink a vrátí tooBig', jpegHeader(huge) === null && hugePrep.small.tooBig === true);
+
+  // snímek širší než 800 px se zmenší přes shrink na 800 px
+  const big = await sharp({ create: { width: 1200, height: 2400, channels: 3, background: '#e0e0e0' } }).jpeg().toBuffer();
+  const bigPrep = await prepare(big, 'image/jpeg');
+  const bigMeta = await sharp(bigPrep.small.data).metadata();
+  ok('JPEG širší než 800 px se zmenší na 800 px přes shrink', bigMeta.width === 800 && Boolean(bigPrep.fp));
 }
 
 console.log(bad ? `\n${bad} CHYB` : '\nObrazovky v pořádku');

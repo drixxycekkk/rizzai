@@ -59,7 +59,7 @@ Bez Stripu je placení vypnuté a všechno je zdarma (jen se stropy). Se Stripem
 
 Když člověk ve stejném chatu do čtvrt hodiny podrží tlačítko znovu, návrh mu nesedl a chce jiný. Server nejdřív bez AI porovná obrazovku s minulou (`lib/screen.mjs`: mřížka jasu ze středu snímku, bez stavové lišty, oznámení a pole pro psaní). Když je stejná, snímek se nečte a hned přijde druhý nápad, který model napsal už s první odpovědí: nečeká se na něj a nic nestojí. Když je obrazovka jiná, model přečte poslední zprávy a podle nich se pozná, jestli v chatu něco přibylo. Třetí a další návrh se píše jen z textu a model ví, co už nesedlo. Připravený nápad se zahodí, když si člověk mezitím změní tón nebo co o sobě napsal, a když pečlivý přepis zjistí, že rychlé čtení popletlo strany. Poslední chat, jeho rozbor a návrhy jsou jen v paměti serveru.
 
-Aby odpověď přišla co nejdřív: model nepřemýšlí předem a rozbor píše zkráceně rovnou do odpovědi, server ji odešle hned, jak je vybraný lepší nápad (nečeká na zbytek JSON), zadání si API pamatuje a u zkratky použité v posledních 12 hodinách se píše zároveň s odečtením odpovědi v databázi. Když model včas nezačne psát, dostane tentýž chat i záložní (`CODEPSAT_SLOW`).
+Aby odpověď přišla co nejdřív: model nepřemýšlí předem a rozbor píše zkráceně rovnou do odpovědi, server ji odešle hned, jak je vybraný lepší nápad (nečeká na zbytek JSON), zadání si API pamatuje a u zkratky použité v posledních 7 dnech se píše zároveň s odečtením odpovědi v databázi. Když model včas nezačne psát, dostane tentýž chat i záložní (`CODEPSAT_SLOW`).
 
 Odpověď, která se nepovede (na snímku není chat, chyba AI, strop), se z odpovědí zdarma neodečte, vrátí se. Do denních stropů se počítá, viz [Nastavení](#nastavení).
 
