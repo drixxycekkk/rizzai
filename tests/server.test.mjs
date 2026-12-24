@@ -862,6 +862,11 @@ ok('odpověď s krátkým rozmyšlením a vedle ní rychlé čtení, zadání se
   {
     const fresh = await ask(null, 'ok', { last: L('ahoj nova'), vztah: 'kamarad', tah: 'odpovez', reply: 'cau' });
     ok('úplně první odpověď poradí, že jde dostat jinou', fresh.title === 'Zkopírováno · nesedí? Podrž znovu', fresh);
+    // (z iPhonu se stejným číslem, takže už to není první odpověď)
+    const id = fresh.id;
+    const plain = await ask(id, 'ok', { last: L('kam pojedes'), vztah: 'kamarad', tah: 'odpovez', reply: 'na hory', jina: 'k mori' });
+    const yes = await ask(id, 'ok', { last: L('mas doma stan?'), vztah: 'kamarad', tah: 'ano_ne', reply: 'jo mam ho', jina: 'ne nemam ho' });
+    ok('otázka na ano, nebo ne: přijde ano a oznámení připomene, že jde podržet znovu', !/Podrž znovu/.test(plain.title) && yes.reply === 'jo mam ho' && yes.title === 'Zkopírováno · nesedí? Podrž znovu', [plain, yes]);
   }
   {
     const m = claudeSeen.length;

@@ -734,6 +734,8 @@ async function reply(req, res) {
       if (FREE >= 4 && plan.left === FREE - 1 && !before.length && !r.foreign) title = 'Zkopírováno · nesedí? Podrž znovu';
       if (r.scam) { title = 'Pozor, vypadá to na podvod · nic neposílej'; stats.hit('podvod'); } // varování má přednost před vším
       else if (old && !r.foreign && reminded.get(phone) !== today()) { reminded.set(phone, today()); title = 'Zkopírováno · nová verze v nastavení'; } // „Ať kamarád odepíše“ má přednost, připomene se příště
+      // odpověď řekla ano za něj: připomenout, že při dalším podržení přijde ne. Když zdarma skoro nic nezbývá, je důležitější počet.
+      else if (r.either && !before.length && !r.foreign && !(Number.isFinite(plan.left) && plan.left <= 1)) title = 'Zkopírováno · nesedí? Podrž znovu';
       // ptali se na něco, co ví jen on, a v nastavení o sobě nic nemá: jednou denně mu poradíme, že to jde napsat
       else if (r.personal && !r.foreign && !plan.about && billing.enabled && aboutTip.get(phone) !== today()) { aboutTip.set(phone, today()); title = 'Zkopírováno · tip: v nastavení si napiš pár věcí o sobě'; }
       const sentAt = Date.now();

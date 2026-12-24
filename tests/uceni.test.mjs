@@ -140,6 +140,8 @@ const LEARNED = { v: 3, zpravy: [...FRIEND.map((t) => ({ k: 'kamarad', t })), ..
     { reply: 'nevime nic', outcome: null, sent: null, messages: [] }, { reply: 'a co pivo?', outcome: 'again', sent: null, messages: [them('kam jdem')] }, { reply: 'hahaha', outcome: 'own', sent: '[nálepka]', messages: [them('x')] },
   ]);
   ok('do popisu stylu jdou známé osudy návrhů, neznámé a samotné nálepky ne', cases.length === 3, cases);
+  const yn = (tah, outcome) => casesOf([{ reply: 'jo mam ho', outcome, sent: outcome === 'sent' ? 'jo mam ho' : null, messages: [them('mas stan?')], info: { tah } }]).length;
+  ok('…„ano“, po kterém si řekl o „ne“, není špatný návrh, ale poslané se počítá', yn('ano_ne', 'again') === 0 && yn('ano_ne', 'sent') === 1 && yn('odpovez', 'again') === 1);
   const sr = styleRequest({ messages: LEARNED.zpravy, cases });
   ok('…zvlášť kamarádi, zvlášť práce, a co s návrhy udělal', /kamarádům, rodině a na rande:\n- „uz jedu/.test(sr) && /zákazníkům a cizím lidem:\n- „Dobrý den/.test(sr) && sr.includes('na „kdy prijdes“ AI navrhla „jo jasne, v osm?“: upravil na „v osm“') && sr.includes('AI navrhla „super“: poslal beze změny') && sr.includes('AI navrhla „a co pivo?“: chtěl jiný'), sr);
   ok('…schéma chce i to, co na návrzích mění', STYLE.schema.required.includes('navrhy'));

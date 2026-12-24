@@ -276,6 +276,24 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   await none('když by za uživatele něco sliboval', { last: L('mas ten stan?'), tah: 'uhni', reply: 'mrknu a dam vedet', jina: 'jo mam ho doma' });
   r = await hold(ai, { last: L('mas ten stan?'), tah: 'uhni', reply: 'jo mam ho doma', jina: 'mrknu a dam vedet' });
   ok('když něco slibuje vybraný nápad, pošle se rovnou ten druhý', r.out.reply === 'mrknu a dam vedet' && r.out.next === null, r.out);
+  ok('pravidlo o ano, nebo ne zná jen hlavní zadání, ostatní o něm nic zmateného neříkají', /- anone: /.test(REPLY.system) && !/anone/.test(REPLY_TEXT.system + REPLY_MINE.system));
+  // otázka na ano, nebo ne: napoprvé „ano“, po druhém podržení „ne“, a až potřetí „ještě nevím“
+  const yn = { last: L('mas ten stan?'), tah: 'ano_ne', reply: 'jo mam ho doma', jina: 'jo nemam ho doma' };
+  r = await hold(ai, yn);
+  const either = r.out;
+  ok('ano, nebo ne: přijde rovnou „ano“ a „ne“ počká, i když jsou si věty podobné', either.reply === 'jo mam ho doma' && either.next?.reply === 'jo nemam ho doma' && either.either === true, either);
+  r = await hold(ai, yn, { seen: { last: either.last, texts: [either.reply], info: either.info, next: either.next, same: true } });
+  ok('…druhé podržení dá „ne“ hned a bez AI', r.out.reply === 'jo nemam ho doma' && r.out.route === 'predem' && !r.asked.length, r.out);
+  r = await hold(ai, yn, { seen: { last: either.last, texts: [either.reply, either.next.reply], info: either.info, next: null, same: true } });
+  ok('…třetí se napíše z textu a AI ví, že se uživatel ještě nerozhodl', tasks(r) === 'text' && /uživatel to ještě neví/.test(JSON.stringify(r.asked[0].body.messages)) && !/zná jen uživatel, takže si ji nevymýšlej/.test(JSON.stringify(r.asked[0].body.messages)), tasks(r));
+  r = await hold(ai, { ...yn, lepsi: 'druha' });
+  ok('…když je z chatu vidět, že chce odmítnout, je první „ne“', r.out.reply === 'jo nemam ho doma' && r.out.next?.reply === 'jo mam ho doma' && r.out.either === true, r.out);
+  r = await hold(ai, { ...yn, jina: '' });
+  ok('…bez druhé možnosti platí pojistka jako dřív', r.out.either === false && r.out.next === null, r.out);
+  r = await hold(ai, { ...yn, podvod: 'ano' });
+  ok('…u podvodu se ano, nebo ne nenabízí', r.out.either === false && r.out.next === null, r.out);
+  r = await hold(ai, { ...yn, rozepsano: 'mam ho kde', reply: 'mam ho, kde?' });
+  ok('…a když uživatel sám něco rozepsal, taky ne', r.out.either === false && r.out.next === null && r.out.reply === 'mam ho, kde?', r.out);
   r = await hold(ai, { ...two, kind: 'profil', last: [] });
   ok('profil na seznamce: druhý nápad se schová taky', r.out.next?.reply === 'a co treba kino' && r.out.info === null, r.out);
 }
