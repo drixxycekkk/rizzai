@@ -444,11 +444,11 @@ function layoutLetters(m, edge) {
   }
   const done = G.say[3], wide = vw - 2 * edge;
   if (m) { // na mobilu je slovo nahoře na zdi, popisek pod ním
-    G.say.forEach((row, k) => { const em = fit(row, wide, Math.min(vw * 0.31, sh * 0.17)), base = 70 + row.w.up * em; hang(row, em, edge, base); caps[k].style.left = caps[k].style.right = ''; caps[k].style.setProperty('--cy', px(base + 0.2 * em)); });
+    G.say.forEach((row, k) => { const em = fit(row, wide, Math.min(vw * 0.31, sh * 0.17)), base = 70 + row.w.up * em; hang(row, em, edge, base); caps[k].style.left = caps[k].style.right = caps[k].style.maxWidth = ''; caps[k].style.setProperty('--cy', px(base + 0.2 * em)); });
   } else {
     // všechna čtyři slova jsou stejně velká, nejdelší z nich se vejde vedle telefonu; popisek začíná na hraně svého slova
     const em = fit(done, vw * 0.515, sh * 0.34);
-    G.say.forEach((row, k) => { const x = k % 2 ? vw - edge - row.wide * em : edge; hang(row, em, x); caps[k].style.left = px(x); caps[k].style.right = 'auto'; });
+    G.say.forEach((row, k) => { const x = k % 2 ? vw - edge - row.wide * em : edge; hang(row, em, x); caps[k].style.left = px(x); caps[k].style.right = 'auto'; caps[k].style.maxWidth = px(vw - edge - x); });
   }
   hang(G.where, m ? Math.min(vw * 0.268, sh * 0.2) : Math.min(vw * 0.2, sh * 0.34), 0);
   const mid = G.where.list[14]; G.whereAt = -(G.where.list[9].rest + mid.rest + mid.g.x1 * G.where.k) / 2; // na zastávce je uprostřed „ve vaně“

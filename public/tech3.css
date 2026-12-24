@@ -5,10 +5,10 @@
   --f-a: clamp(46px, 5.4 * var(--u), 102px);   /* nadpis, který je ve scéně hlavní: úvod, jazyky, tlačítko, cena, otázky */
   --f-b: clamp(38px, 4.1 * var(--u), 76px);    /* nadpis vedle fotky, telefonu nebo obřího slova */
   --f-m: clamp(26px, 2.9 * var(--u), 54px);    /* hláška u zkoušky a bubliny, které jsou ve scéně hlavní */
-  --f-l: clamp(21px, 2.25 * var(--u), 36px);   /* úvodní text, popisky kroků a hlavní podtitulky */
-  --f-t: clamp(20px, 1.9 * var(--u), 29px);    /* text */
-  --f-s: clamp(15.5px, 1.32 * var(--u), 20px); /* poznámky a menu */
-  --f-k: clamp(17.5px, 1.32 * var(--u), 21px); /* tlačítka */
+  --f-l: clamp(21px, 2.25 * var(--u), 43px);   /* úvodní text, popisky kroků a hlavní podtitulky */
+  --f-t: clamp(20px, 1.9 * var(--u), 36px);    /* text */
+  --f-s: clamp(15.5px, 1.32 * var(--u), 25px); /* poznámky a menu */
+  --f-k: clamp(17.5px, 1.32 * var(--u), 25px); /* tlačítka */
   --top: clamp(92px, 13svh, 190px);            /* v téhle výšce začíná text každé scény */
   --ink2: rgba(0, 0, 0, 0.76);
 }
@@ -85,7 +85,7 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
 @media (hover: hover) { .ask-qs .b:not([aria-pressed='true']):hover { background: var(--blue); box-shadow: none; color: #000; } }
 
 /* ---------- detail tlačítka ---------- */
-.tag span { font-size: clamp(15px, 1.15 * var(--u), 18px); }
+.tag span { font-size: clamp(15px, 1.15 * var(--u), 22px); }
 }
 
 /* ---------- mezery: nadpis, text, tlačítko, poznámka ---------- */
@@ -105,10 +105,10 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   .part { --pt: var(--top); }
   .tel .try-l { width: calc(50vw - var(--side)); padding-top: var(--top); }
   .tel .try-note { max-width: none; }
-  .tel .whos { position: static; bottom: auto; margin-top: calc(1.85 * var(--u)); gap: 0.36em 0.42em; font-size: clamp(16px, 1.48 * var(--u), 22px); }
+  .tel .whos { position: static; bottom: auto; margin-top: calc(1.85 * var(--u)); gap: 0.36em 0.42em; font-size: clamp(16px, 1.48 * var(--u), 28px); }
   .fan-head { top: var(--top); }
   #stB h2 { top: auto; bottom: var(--hb, 50svh); }
-  .cap { width: 16.5em; }
+  .cap { width: 16.5em; font-size: min(var(--f-m), 2.75vw); } /* vedle slova přes půl obrazovky by menší text zanikl */
   .fan-head h2 { max-width: 12.5em; margin-inline: auto; }
   #stA { padding-bottom: 8svh; }
   #stA h2 { font-size: var(--f-a); letter-spacing: -0.04em; line-height: 0.96; max-width: 8.5em; }
@@ -124,7 +124,7 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   .on .faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.94fr); grid-template-rows: auto 1fr; gap: calc(2.12 * var(--u)) 5vw; align-items: start; --pb: 5.4svh; }
   .on .faq h2 { grid-area: 1 / 1; max-width: 9em; }
   .on .faq .ask { display: contents; margin-top: 0; }
-  .on .faq .ask-qs { grid-area: 2 / 1; font-size: clamp(16px, 1.45 * var(--u), 22px); }
+  .on .faq .ask-qs { grid-area: 2 / 1; font-size: clamp(16px, 1.45 * var(--u), 27px); }
   .on .faq .ask-c { grid-area: 2 / 2; align-self: start; }
   .faq h2 { max-width: 9em; }
   .inv-t { width: 54vw; }
@@ -137,10 +137,19 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   .talk .foot-row { grid-template-columns: minmax(max-content, 1fr) minmax(0, 24em); align-items: end; gap: calc(1.2 * var(--u)) 4vw; bottom: 5.4svh; padding-top: calc(1.5 * var(--u)); border-top: 1px solid rgba(0, 0, 0, 0.09); }
   .talk .foot-row h2 { font-size: clamp(42px, 4.7 * var(--u), 84px); line-height: 0.96; }
   .talk .foot-row .sub { font-size: var(--f-l); line-height: 1.28; max-width: 24em; justify-self: end; color: rgba(0, 0, 0, 0.76); }
-  .work .foot-row { grid-template-columns: minmax(max-content, 1fr) minmax(0, 430px) 1fr; column-gap: 40px; } /* první sloupec nikdy není užší než nadpis */
+  .work .foot-row { grid-template-columns: minmax(max-content, 1fr) minmax(0, calc(36 * var(--u))) 1fr; column-gap: 40px; } /* první sloupec nikdy není užší než nadpis */
   .work h2 { grid-area: 1 / 1; max-width: none; }
   .work .foot-row .sub { grid-area: 2 / 1; max-width: 20em; }
   .work .drop { grid-area: 1 / 2 / 3 / 3; align-self: end; }
+  /* oznámení na fotce rostou s oknem jako všechno ostatní */
+  .drop { font-size: calc(1.28 * var(--u)); }
+  .benz .drop { width: min(28em, 100% - 24px); }
+  .drop .pn { gap: 0.8em; padding: 0.86em 1.06em 0.86em 0.94em; border-radius: 1.72em; font-size: 1em; }
+  .drop .pn > img { width: 2.66em; height: 2.66em; border-radius: 0.66em; }
+  .drop .av { width: 2.22em; height: 2.22em; font-size: 1.2em; }
+  .drop .av.mail { border-radius: 0.56em; }
+  .drop .av svg { width: 1.22em; height: 1.22em; }
+  .drop .pn em { font-size: 0.87em; }
   .benz .shade { background: linear-gradient(transparent 44%, rgba(0, 0, 0, 0.36) 64%, rgba(0, 0, 0, 0.62) 75%, rgba(0, 0, 0, 0.94) 84%, #000); } /* nadpis leží přes značku auta, tak je pod ním tma */
   .work .shade { background: linear-gradient(transparent 38%, rgba(0, 0, 0, 0.38) 60%, rgba(0, 0, 0, 0.82) 82%, rgba(0, 0, 0, 0.96) 100%); }
   .end-row { display: block; }
