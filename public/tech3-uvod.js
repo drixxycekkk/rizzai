@@ -443,8 +443,8 @@ for (const [q, a] of LANGS) {
   $('lqS').append(sq); $('laS').append(sa);
 }
 let lang = 0, lTok = 0;
-// Tři pozdravy stojí potmě ve studiu a reflektor svítí na ten, na který se zrovna odpovídá. Plátno mají scény jen jedno, tahle si z něj bere hotový obraz.
-const jaz = $('jazyky'), jCv = $('jCv'), lname = $('lname');
+// Tři pozdravy stojí ve stejném modrém studiu jako zbytek stránky. Bílý je ten, na který se zrovna odpovídá, ostatní jsou natřené do modra. Plátno mají scény jen jedno, tahle si z něj bere hotový obraz.
+const jaz = $('jazyky'), jCv = $('jCv');
 const J = { t: 0, T: 0, v: 0, on: false, raf: 0, last: 0, rest: false, press: 0, vp: 0, to: 0, kick: 0, vk: 0, rows: [], at: [], em: 0, z: 1, base: 0, busy: false, still: false, stale: false };
 const along = (f) => { const i = clamp(Math.floor(J.t), 0, J.at.length - 2), a = f(J.at[i]); return a + (f(J.at[i + 1]) - a) * (J.t - i); };
 const langPan = () => (L.m ? L.edge - along((a) => a.left) : 0); // na mobilu je vidět jedno slovo, kamera popojede
@@ -454,14 +454,15 @@ function langLayout() {
   if (!J.rows.length) J.rows = langs.map((b) => film.letters(b.lastElementChild.textContent));
   const sizes = J.rows.map((r) => r.wide), fl = sh * (m ? 0.075 : 0.09), em = J.em = m ? Math.min(wide / Math.max(...sizes), sh * 0.135) : Math.min(wide / (sizes.reduce((a, b) => a + b) + gap * 2), sh * 0.22);
   for (const [n, v] of [['--pb', fl + em * 1.22], ['--fl', fl], ['--em', em]]) jaz.style.setProperty(n, px(v));
-  // slova stojí kousek od spodní hrany, aby se pod ně vešel celý kužel; o to se studio oddálí
+  // slova stojí kousek od spodní hrany, aby měly stíny kam dopadnout; o to se studio oddálí
   film.hang(J.rows[0], em, edge);
   const half = L.vh / 2, z = J.z = (sh * (1 - fl / sh) - half) / (J.rows[0].y1 - half), mid = vw / 2;
   J.base = half + (J.rows[0].y1 - half) * z;
   let left = edge;
   J.at = J.rows.map((row, k) => {
     film.hang(row, em / z, mid + (left - mid) / z);
-    const w = row.wide * em, a = { left, x: left + w / 2, r: w / 2 + 0.5 * em, lean: m ? -0.12 : [-0.74, -0.42, -0.08][k] }; // lampa visí uprostřed, stíny utíkají od ní
+    const w = row.wide * em, a = { left };
+    row.g ??= k === J.T ? 1 : 0; // 1 = bílé, 0 = natřené do modra
     langs[k].style.setProperty('--x', px(left)); langs[k].style.setProperty('--w', px(w));
     left += w + gap * em;
     return a;
@@ -470,8 +471,9 @@ function langLayout() {
   J.stale = true;
 }
 function langDraw() {
-  const { vw, vh, m } = L, em = J.em, pan = langPan(), x = along((a) => a.x) + pan, y = J.base - 0.36 * em, r = along((a) => a.r);
-  film.shoot({ zoom: J.z, wave: [x, y, r, 0.15 * em], oval: r / (0.78 * em) - 1, lit: 0, deep: film.DEEP, lean: along((a) => a.lean), aim: [x - vw / 2, y - vh / 2 - 0.3 * em] }, J.rows, null);
+  const { vw, sh, m } = L, pan = langPan();
+  for (const row of J.rows) row.ink = [row.g, 0.6 + 0.4 * row.g, 0.79 + 0.21 * row.g, 0];
+  film.shoot({ zoom: J.z, lit: 1, aim: [-0.14 * vw, -0.16 * sh] }, J.rows, null);
   const g = $('gl');
   if (jCv.width !== g.width || jCv.height !== g.height) { jCv.width = g.width; jCv.height = g.height; }
   jCv.getContext('2d').drawImage(g, 0, 0);
@@ -481,11 +483,10 @@ function langDraw() {
 function langStill() {
   if (!J.stale || !J.rows.length) return;
   J.stale = false;
-  J.rows.forEach((row) => { row.cold = true; film.follow(row, langPan() / row.p / J.z, 0.001, 0); });
+  J.rows.forEach((row, k) => { row.cold = true; row.g = k === J.T ? 1 : 0; film.follow(row, langPan() / row.p / J.z, 0.001, 0); });
   langDraw();
 }
 function langTo(k) {
-  lname.textContent = langs[k].firstElementChild.textContent;
   J.T = k; J.still = false;
   if (J.on) J.wake(); else { J.t = k; J.v = 0; J.stale = true; }
 }
@@ -493,7 +494,11 @@ actor(J, (dt) => {
   if (!J.at.length) return;
   spring(J, dt, 6.5); film.swing();
   J.busy = J.t !== J.T || film.sun.busy;
-  for (const row of J.rows) { film.follow(row, langPan() / row.p / J.z, dt, J.last); J.busy ||= row.busy; }
+  J.rows.forEach((row, k) => {
+    const to = k === J.T ? 1 : 0;
+    row.g = Math.abs(to - row.g) < 0.004 ? to : row.g + (to - row.g) * (1 - Math.exp(-dt * 11));
+    film.follow(row, langPan() / row.p / J.z, dt, J.last); J.busy ||= row.busy || row.g !== to;
+  });
 }, () => { if (J.at.length && (J.busy || J.stale || !J.still)) { J.still = !J.busy; J.stale = false; langDraw(); } }, () => !J.busy);
 async function speak(k, fast) {
   const my = ++lTok, ok = () => my === lTok;
@@ -697,7 +702,7 @@ stages({});
 
 // ---------- scroll: která část je na řadě ----------
 const parts = [
-  { el: trySec, name: 'Zkus to', bg: '#F3F9FC' }, { el: $('jazyky'), name: 'Jazyky', bg: '#000E20' }, { el: pinned, name: 'Akční tlačítko', bg: '#00C2F5' },
+  { el: trySec, name: 'Zkus to', bg: '#F3F9FC' }, { el: $('jazyky'), name: 'Jazyky', bg: '#00C2F5' }, { el: pinned, name: 'Akční tlačítko', bg: '#00C2F5' },
   { el: $('otazky'), name: 'Otázky', bg: '#ffffff' },
 ];
 const last = $('endbox');
@@ -747,7 +752,7 @@ function scrolled() {
   }
   film.over = !!now;
   html.classList.toggle('under', y > top + 2);
-  html.classList.toggle('dim', now?.bg === '#000000' || now?.bg === '#000E20');
+  html.classList.toggle('dim', now?.bg === '#000000');
   if (now?.name !== part?.name) { part = now; const a = now || film.scene(); if (a) { film.label(a.name || 'blynkr'); film.tint(a); } }
 }
 const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(scrolled); } };

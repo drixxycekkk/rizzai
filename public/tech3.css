@@ -312,12 +312,16 @@ html:not(.on) .foot-row { margin-top: 28px; }
 /* na konci auta mrknou a zůstanou svítit */
 .lit .lights { opacity: 1; transition: opacity 0.12s; }
 
-/* ---------- jazyky: pozdravy stojí potmě ve studiu, reflektor svítí na ten, na který se zrovna odpovídá ---------- */
-.lang { background: #000E20; }
+/* ---------- jazyky: pozdravy stojí v modrém studiu, bílý je ten, na který se zrovna odpovídá ---------- */
+.lang { background: var(--blue); color: #000; }
+.lang .sub { color: rgba(0, 0, 0, 0.72); }
+.lang-res, .lang-c .them, .lang-in { color: #fff; box-shadow: 0 1.1em 1.9em -0.9em rgba(0, 40, 64, 0.6); } /* stejný stín jako upozornění u ceny, lampa je jedna */
+.lang-res { background: #15181C; }
+.lang-in { background: #000; }
 .lang > :not(.lang-bg, .says) { position: relative; z-index: 1; }
 .lang-bg { position: absolute; inset: 0; overflow: hidden; }
 .says { display: flex; flex-wrap: wrap; gap: 0.6em 1.4em; }
-.says button { color: rgba(255, 255, 255, 0.7); font-size: var(--f-t); font-weight: 500; line-height: 1.25; text-align: left; transition: color 0.2s; }
+.says button { color: rgba(0, 0, 0, 0.5); font-size: var(--f-t); font-weight: 500; line-height: 1.25; text-align: left; transition: color 0.2s; }
 .says b { display: block; font-family: inherit; font-size: 3em; font-weight: 800; letter-spacing: -0.04em; line-height: 1.05; }
 .says button[aria-pressed='true'], .says button:hover { color: #fff; }
 .on:not(.no3d) .lang { padding-bottom: var(--pb); align-content: start; }

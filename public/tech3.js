@@ -566,9 +566,9 @@ function swing() {
   if (calm || dt < 0.002) return;
   const speed = (scrollY - sun.at) / L.sh / gone;
   sun.t = now; sun.at = scrollY;
-  sun.p += (clamp(speed * 0.3, -0.44, 0.44) - sun.p) * (1 - Math.exp(-dt * 9));
-  const to = sun.p + (L.m ? 0 : ptr.x * 0.27);
-  for (let k = 0; k < 5; k++) { sun.v += ((to - sun.x) * 12 - sun.v * 3.8) * dt / 5; sun.x += sun.v * dt / 5; }
+  sun.p += (clamp(speed * 0.13, -0.2, 0.2) - sun.p) * (1 - Math.exp(-dt * 6));
+  const to = sun.p + (L.m ? 0 : ptr.x * 0.2);
+  for (let k = 0; k < 5; k++) { sun.v += ((to - sun.x) * 14 - sun.v * 7.6) * dt / 5; sun.x += sun.v * dt / 5; }
   sun.y += (ptr.y * 0.14 - sun.y) * (1 - Math.exp(-dt * 4));
   sun.busy = Math.abs(to - sun.x) + Math.abs(sun.v) > 0.006;
 }
