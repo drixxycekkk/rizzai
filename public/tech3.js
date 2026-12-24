@@ -2,8 +2,8 @@
 // 0 úvod · 1 podrž · 2 čte · 3 píše · 4 hotovo · 5 benzínka · 6 kdekoliv · 7 práce · 8 zní jako ty · 9–10,6 komukoliv · 11,6 závěr
 // Mezi zastávkami vede pohyb scroll (kamera, okna), na zastávce se přehraje, co by udělal skutečný iPhone.
 // Na úvodní stránce pod záběrem pokračuje běžný obsah (#more, obsluhuje ho uvod.js); přijede přes stojící plátno jako list v iOS a závěr leží pod ním.
-// Pozadí, písmena, válec a telefon kreslí studio (tech2-studio.js) do jednoho plátna; tady se jen říká, kde co stojí a jak se svítí.
-import { createStudio, screenMatrix, project, rotation, SCREEN, ACTION } from './tech2-studio.js';
+// Pozadí, písmena, válec a telefon kreslí studio (tech3-studio.js) do jednoho plátna; tady se jen říká, kde co stojí a jak se svítí.
+import { createStudio, screenMatrix, project, rotation, SCREEN, ACTION } from './tech3-studio.js';
 
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement, body = document.body;
@@ -218,8 +218,51 @@ function dotBox() { // kde je na obrazovce tečka; z ní vyroste modrá scéna
 }
 
 // světla: při čtení studio zhasne a rozsvítí se, až je odpověď hotová
-const lamp = { x: 1, v: 0, to: 1, glow: 0 }; // glow: displej se rozzáří s každou zprávou, kterou blynkr přečte
-function lights(on) { lamp.to = on ? 1 : 0; body.classList.toggle('night', !on); meta.content = html.style.backgroundColor = on ? '' : '#032C49'; if (on && !film.over) tint(scenes[cur]); wake(); }
+const lamp = { x: 1, v: 0, to: 1, glow: 0, deep: 0.1 }; // glow: displej se rozzáří s každou zprávou, kterou blynkr přečte; deep: kolik ze studia zbude v noci
+const DEEP = 0.012; // v úvodu a při podržení je skoro tma
+/**
+ * Světlo z akčního tlačítka: kruh, za kterým je den. Texty a tlačítka se přebarví přesně tam, kudy zrovna prošel.
+ * `done` se zavolá, až je rozsvícená celá obrazovka.
+ */
+function makeBeam(ms = 1150) {
+  const b = { on: false, k: 0, els: [] };
+  b.stop = () => {
+    if (!b.on) return;
+    b.on = false;
+    b.els.forEach(({ el }) => { el.classList.remove('wv', 'wb', 'lit'); ['--wx', '--wy', '--wr', '--ws'].forEach((v) => el.style.removeProperty(v)); });
+  };
+  b.start = (x, y, els, done) => {
+    b.stop();
+    const { vw, vh } = L, soft = 0.16 * Math.max(vw, vh);
+    Object.assign(b, { on: true, k: 0, x, y, soft, done, t: performance.now(), far: soft + Math.max(...[[0, 0], [vw, 0], [0, vh], [vw, vh]].map(([a, c]) => Math.hypot(a - x, c - y))) });
+    b.els = els.filter((el) => el.getClientRects().length).map((el) => {
+      const r = el.getBoundingClientRect(), btn = el.classList.contains('btn');
+      for (const [n, v] of [['--wx', x - r.left], ['--wy', y - r.top], ['--wr', 0], ['--ws', soft]]) el.style.setProperty(n, px(v));
+      return { el, btn, d: Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y) };
+    });
+    b.els.forEach(({ el, btn }) => el.classList.add(btn ? 'wb' : 'wv'));
+  };
+  b.frame = (now) => { // kde je světlo teď, pro studio
+    if (!b.on) return null;
+    const t = clamp((now - b.t) / ms), r = Math.max(1, b.far * (b.k = 1 - (1 - t) ** 1.8));
+    for (const e of b.els) { e.el.style.setProperty('--wr', px(r)); if (e.btn && r - b.soft / 2 > e.d) e.el.classList.add('lit'); }
+    if (t < 1) return [b.x, b.y, r, b.soft];
+    b.stop(); b.done?.(); return null;
+  };
+  return b;
+}
+const beam = makeBeam(), button = { x: 0, y: 0 }; // button: kde je na obrazovce akční tlačítko
+const inHero = [...document.querySelectorAll('.nav :is(.brand, .links a, .nav-set, .btn), .hero :is(h1, .lead, .tlink, .btn, .free-n)')];
+function flood() { // od tlačítka se rozsvítí celé studio
+  if (calm || !studio) { lights(true); return; }
+  beam.start(button.x, button.y, inHero, () => { lamp.x = lamp.to = 1; lamp.v = 0; });
+  body.classList.remove('night'); if (!film.over) tint(scenes[0]); wake();
+}
+function lights(on, deep) {
+  if (beam.on) { lamp.x = Math.max(lamp.x, beam.k); beam.stop(); }
+  if (!on) lamp.deep = deep ? DEEP : 0.1;
+  lamp.to = on ? 1 : 0; body.classList.toggle('night', !on); meta.content = html.style.backgroundColor = on ? '' : deep ? '#000E20' : '#032C49'; if (on && !film.over) tint(scenes[cur]); wake();
+}
 
 // ---------- chaty v telefonu ----------
 // t = zprávy, r = odpověď od blynkr, n = čeho si při čtení všimne (0 je profilovka, pak zprávy v pořadí)
@@ -346,11 +389,11 @@ function layout() {
     P[4] = pose(0, 0, k4, 0, 0, 0);
     P[4].y = top4 + (sh - top4) / 2 - vh / 2 - 4;
   } else {
-    P[0] = pose(vw * 0.225, sh * 0.055, 0.97 * U, -7, 28, 6);
-    P[1] = aim(pose(0, 0, 1.42 * U, -8, 50, 7), ACTION, vw * 0.675, sh * 0.35);
-    P[2] = pose(-vw * 0.225, sh * 0.03, 0.88 * U, 13, 27, 4);
-    P[3] = pose(vw * 0.215, sh * 0.06, 0.98 * U, -4, -19, -2.5);
-    P[4] = pose(-vw * 0.225, sh * 0.04, 0.9 * U, 0, 0, 0);
+    P[0] = pose(vw * 0.235, sh * 0.108, 1.04 * U, -7, 28, 6);
+    P[1] = aim(pose(0, 0, 1.48 * U, -8, 50, 7), ACTION, vw * 0.665, sh * 0.43);
+    P[2] = pose(-vw * 0.235, sh * 0.03, 0.94 * U, 13, 27, 4);
+    P[3] = pose(vw * 0.225, sh * 0.115, 1.04 * U, -4, -19, -2.5);
+    P[4] = pose(-vw * 0.235, sh * 0.04, 0.96 * U, 0, 0, 0);
   }
   const persp = L.f / (L.f - 25 * P[4].k);
   P[5] = { ...P[4], x: 0, y: 0, k: (Math.max(vw / SCREEN.w, vh / SCREEN.h) * 1.16) / persp };
@@ -445,6 +488,7 @@ let s = 0, S = 0, v = 0, DT = 0.016, booted = false;
 const spr = { press: 0, vp: 0, to: 0, kick: 0, vk: 0 }; // zmáčknuté tlačítko a odskok telefonu
 const ptr = { x: 0, y: 0, tx: 0, ty: 0, cx: 0, cy: 0, t: 0 };
 let spin = 0; // úvodní otočka
+let yaw = 0;  // jak je telefon natočený, podle toho odpověď vystoupí rovně před něj
 
 const mix = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: 0, k: a.k * (b.k / a.k) ** t, rx: lerp(a.rx, b.rx, t), ry: lerp(a.ry, b.ry, t), rz: lerp(a.rz, b.rz, t), f: L.f });
 const inset = (el, l, t, r, b, rd) => { el.style.clipPath = `inset(${px(t)} ${px(r)} ${px(b)} ${px(l)} round ${px(Math.max(0, rd))})`; };
@@ -463,7 +507,7 @@ function drawPhone(now) {
   p.ry += (Math.sin(now * 0.00068) * 1.9 + ptr.x * 5) * rad * A + (spin + spr.kick) * rad;
   p.rx += (Math.cos(now * 0.00052) * 1.1 - ptr.y * 3.4) * rad * A;
   p.y += Math.sin(now * 0.0009) * 3 * A;
-  p.press = spr.press * 2.7;
+  p.press = spr.press * 2.7; yaw = p.ry;
   p.shadow = 1 - seg(dive, 0, 0.4);
   p.night = seg(dive, 0.1, 0.6);
   p.sheen = 1 - seg(dive, 0, 0.3);
@@ -529,7 +573,7 @@ function stage(now, ph) {
   if (at === 'phone' && ph) {
     const { p, dive } = ph, zoom = 1 + ease(seg(s, 4, 4.8)) * 1.6, n = rotation(p.rx, p.ry, p.rz);
     G.say.forEach((row, k) => { if (Math.abs(Math.min(s, 4) - k - 1) < 1.1) put(row); });
-    studio.render(room({ zoom, lit: lamp.x, aim: [p.x * 0.7 - 0.08 * vw, -0.2 * sh], lamp: [p.x, p.y, 60 * L.U, (0.75 + 0.75 * lamp.glow) * (1 - lamp.x) * (1 - dive), n[2], n[5], n[8]] }), out, p);
+    studio.render(room({ wave: beam.frame(now), deep: lamp.deep, zoom, lit: lamp.x, aim: [p.x * 0.7 - 0.08 * vw + ptr.x * vw * 0.14, -0.2 * sh + ptr.y * sh * 0.10], lamp: [p.x, p.y, 60 * L.U, (0.75 + 0.75 * lamp.glow) * (lamp.deep < 0.05 ? 1.7 : 1) * (1 - lamp.x) * (1 - dive), n[2], n[5], n[8]] }), out, p);
   } else if (at === 'where') { put(G.where); studio.render(room(), out, null); }
   else if (at === 'talk') talkStage();
   else if (at === 'who') {
@@ -604,6 +648,7 @@ function draw(now) {
   $('sHero').style.opacity = hero;
   if (hero > 0 && ph) {
     const [x, y] = project(ph.p, { x: ACTION.x - 5, y: ACTION.y, z: 0 }, vw, vh);
+    button.x = x; button.y = y;
     hold.style.transform = `translate(${px(x - F.holdW)}, ${px(y)})`;
     hold.style.opacity = clamp(1 - Math.abs(spin) / 12);
   }
@@ -798,8 +843,11 @@ function snap(from = app, light = flash, before = st) { // záblesk a snímek, k
   before.before(t);
   setTimeout(() => t.remove(), 2000);
 }
+let pulseT = 0;
+function pulse() { if (calm) return; hold.classList.remove('pulse'); void hold.offsetWidth; hold.classList.add('pulse'); clearTimeout(pulseT); pulseT = setTimeout(() => hold.classList.remove('pulse'), 900); }
 async function beatPress(ok) {
   spr.to = 1; wake();
+  if (s < 0.5) pulse();
   await sleep(230); if (!ok()) return false;
   snap();
   island.classList.add('busy');
@@ -823,6 +871,7 @@ async function beatReply(ok) {
   island.classList.add('done');
   await sleep(520); if (!ok()) return false;
   $('ntfB').textContent = chat.r;
+  ntf.style.setProperty('--nx', px(-Math.tan(yaw) * (L.m ? 62 : 150)));
   island.classList.remove('busy', 'done');
   ntf.classList.add('show'); wake();
   return true;
@@ -856,7 +905,36 @@ function sendMessage(text) {
   dl.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], { duration: 900 });
 }
 
-let turn = 0;
+let turn = 0, fresh = false, dawning = false;
+function arrive(el) { // zpráva přijde až teď a ostatní jí uhnou
+  const y0 = [...thr.children].filter((e) => e !== el).map((e) => [e, e.offsetTop]);
+  el.style.display = '';
+  y0.forEach(([e, y]) => { const d = y - e.offsetTop; if (Math.abs(d) > 0.5) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 572, easing: curve('--spring') }); });
+  el.animate([{ transform: 'scale(0.4)', opacity: 0, transformOrigin: '0 100%' }, { opacity: 1, offset: 0.2 }, { transform: 'none', opacity: 1, transformOrigin: '0 100%' }], { duration: 614, easing: curve('--pop') });
+}
+async function answer(ok) { // tlačítko je dole: světlo, snímek a za chvilku odpověď
+  flood(); snap(); island.classList.add('busy');
+  await sleep(300); if (!ok()) return;
+  spr.to = 0; wake();
+  await sleep(120); if (!ok()) return;
+  if (!(await beatReply(ok))) return;
+  await sleep(2700); if (!ok()) return;
+  if (!(await beatPaste(ok))) return;
+  await sleep(2400); if (!ok()) return;
+  turn = (turn + 1) % chats.length;
+  heroLoop(700);
+}
+/** Úvod: potmě svítí jen displej. Přijde zpráva, telefon zmáčkne tlačítko, od něj se rozsvítí celé studio a odpověď vyskočí ven. */
+async function dawn() {
+  const ok = alive();
+  dawning = true; clean(); load(chats[turn]); lights(false, true);
+  const msg = [...thr.querySelectorAll('.m')].at(-1); msg.style.display = 'none';
+  while (ok() && (lidBusy || Math.abs(spin) > 20)) await sleep(40);
+  if (ok()) { arrive(msg); lamp.glow = 1; wake(); await sleep(700); }
+  if (ok()) { spr.to = 1; wake(); await sleep(110); }
+  if (ok()) await answer(ok);
+  dawning = false;
+}
 async function heroLoop(first = 1100) { // v úvodu běží ukázka dokola
   const ok = alive();
   clean(); load(chats[turn]);
@@ -890,7 +968,7 @@ const acts = {
   4: async (ok) => { await sleep(160); if (ok() && await beatPaste(ok)) wave(G.say[3], L.vw / 2, 2.1); },
 };
 function play(n) {
-  if (n === 0) { turn = 0; lights(true); heroLoop(700); return; }
+  if (n === 0) { turn = 0; if (fresh) { fresh = false; dawn(); return; } lights(true); heroLoop(700); return; }
   const ok = alive();
   clean(); load(chat); buildLift(); // pokračuje chat, který zrovna běžel v úvodu
   lights(n !== 2 && n !== 3);
@@ -965,8 +1043,8 @@ const links = [...linksBox.children], meta = document.querySelector('meta[name=t
 function measureIsland() { // šířka ostrůvku podle textu
   const w = islT.firstElementChild;
   w.style.display = 'inline-block';
-  const tw = w.offsetWidth; w.style.display = '';
-  isl.style.setProperty('--iw', px(44 + tw + 18 + isl.querySelector('.isl-go').offsetWidth + 12));
+  const tw = w.offsetWidth + 1; w.style.display = ''; // ne getBoundingClientRect: ostrůvek může být zrovna zmenšený
+  isl.style.setProperty('--iw', px(44 + tw + 20 + isl.querySelector('.isl-go').offsetWidth + 16));
 }
 const label = (t) => { if (islT.firstElementChild.textContent !== t) { islT.firstElementChild.textContent = t; measureIsland(); } };
 const tint = (a) => { html.style.backgroundColor = a?.bg || ''; meta.content = a?.bg || '#00C2F5'; };
@@ -1022,7 +1100,7 @@ function loop(now) {
   const n = Math.ceil(dt / 0.009);
   for (let k = 0; k < n; k++) step(dt / n);
   // v klidu se telefon jen zlehka vznáší, na to stačí každý druhý snímek
-  const still = !busy && s === S && !v && !spin && !spr.to && Math.abs(spr.vp) < 0.01 && Math.abs(spr.kick) < 0.02 && now >= ntfT && Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) < 0.004;
+  const still = !busy && !beam.on && s === S && !v && !spin && !spr.to && Math.abs(spr.vp) < 0.01 && Math.abs(spr.kick) < 0.02 && now >= ntfT && Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) < 0.004;
   rest = !calm && still && !rest; // s omezeným pohybem je snímek často jediný, ten se musí nakreslit
   if (!rest) draw(now);
   // která scéna je na řadě
@@ -1122,8 +1200,8 @@ function startHold(e) {
   if (e.button) return;
   e.preventDefault();
   held = false;
-  alive(); clean(); load(chats[turn]);
-  hold.classList.add('down');
+  alive(); clean(); load(chats[turn]); if (studio && !calm) lights(false, true); // pod prstem světla zhasnou, po podržení se od tlačítka rozsvítí
+  hold.classList.add('down'); pulse();
   spr.to = 1; wake();
   h0 = performance.now(); hr = requestAnimationFrame(holdFrame);
 }
@@ -1132,20 +1210,9 @@ function endHold() {
   cancelAnimationFrame(hr);
   hold.classList.remove('down'); hold.style.setProperty('--k', '0');
   spr.to = 0; wake();
-  if (!held) heroLoop(2600);
+  if (!held) { lights(true); heroLoop(2600); }
 }
-async function runDemo() { // stejné jako smyčka, jen tlačítko už je zmáčknuté
-  const ok = alive();
-  snap(); island.classList.add('busy');
-  await sleep(500); if (!ok()) return;
-  if (!(await beatRead(ok, thr, thr.querySelectorAll('.m')))) return;
-  if (!(await beatReply(ok))) return;
-  await sleep(2300); if (!ok()) return;
-  if (!(await beatPaste(ok))) return;
-  await sleep(2400); if (!ok()) return;
-  turn = (turn + 1) % chats.length;
-  heroLoop(700);
-}
+const runDemo = () => answer(alive());
 let hintT = 0;
 function pill(text) { hold.classList.toggle('longer', text !== 'Drž'); hold.firstElementChild.textContent = text; F.holdW = hold.offsetWidth; wake(); }
 function hint(e) { // krátké ťuknutí nestačí, tlačítko to řekne
@@ -1155,7 +1222,7 @@ function hint(e) { // krátké ťuknutí nestačí, tlačítko to řekne
 hold.addEventListener('pointerdown', startHold);
 hold.addEventListener('pointerup', hint);
 ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => hold.addEventListener(ev, endHold));
-hold.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) { clean(); load(chats[turn]); spr.to = 1; wake(); setTimeout(() => { spr.to = 0; }, 260); runDemo(); } } });
+hold.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) { alive(); clean(); load(chats[turn]); if (studio && !calm) lights(false, true); spr.to = 1; wake(); setTimeout(runDemo, 380); } } });
 hold.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- start ----------
@@ -1180,6 +1247,7 @@ function start() {
   load(chat); layout(); buildLift(); setLids(1); measureIsland();
   const back = more ? kept() : null, id = back === null ? location.hash.slice(1) : '', at = id && stops.find((p) => p.el.id === id), el = id && !at && more?.querySelector(`#${CSS.escape(id)}`);
   place(el || (at ? at.at : more ? (back || 0) / L.sh : read())); // kdo sjel dolů, ještě než se scéna rozběhla, začne nahoře
+  fresh = Boolean(studio) && !calm && s < 0.2; if (fresh) { lights(false, true); lamp.x = 0; } // úvod začíná potmě
   pick(0, true);
   draw(performance.now());
   // úvodní mrknutí jednou za návštěvu; telefon se při něm přitočí
@@ -1187,7 +1255,7 @@ function start() {
   try { seen = !!sessionStorage.getItem('blynkr_intro'); sessionStorage.setItem('blynkr_intro', '1'); } catch { /* soukromé okno */ }
   if (!calm && s < 0.2) { spin = seen ? -34 : -170; }
   if (!seen && !calm && s < 0.2) {
-    lidBusy = true; setLids(0); lids.classList.add('show'); html.classList.add('cut'); lamp.x = 0;
+    lidBusy = true; setLids(0); lids.classList.add('show'); html.classList.add('cut');
     const hold0 = spin; spin = 0;
     const logoFor = performance.now() - (performance.getEntriesByType('paint')[0]?.startTime ?? performance.now()); // logo už je vidět od prvního vykreslení
     setTimeout(async () => { lids.classList.remove('show'); spin = hold0; await lidTo(1, 620); lidBusy = false; html.classList.remove('cut'); wake(); }, clamp(620 - logoFor, 140, 620));
@@ -1200,9 +1268,9 @@ const begun = Promise.all([studio && studio.alphabet(ALPHABET, innerWidth <= 900
 // fotky se rozbalí předem a po jedné, ať na ně nečeká první příjezd scény
 addEventListener('load', () => setTimeout(async () => { for (const i of set.querySelectorAll('.cam img, .card > img')) { try { await i.decode(); } catch { /* nenačetla se, scéna se obejde bez ní */ } } }, 500));
 // písmo a obrázky dorazí později: přeměřit, co závisí na textu
-Promise.all([begun, document.fonts?.ready]).then(() => { layout(); liftOf = null; buildLift(); if (cur >= 0 && cur <= 4) play(scenes[cur].at); measureIsland(); wake(); });
+Promise.all([begun, document.fonts?.ready]).then(() => { layout(); liftOf = null; buildLift(); if (cur >= 0 && cur <= 4 && !dawning) play(scenes[cur].at); measureIsland(); wake(); });
 // pro obsah pod záběrem na úvodní stránce
 export const film = {
-  L, R, END, isl, styled, begun, calm, curve, studio, lend, shoot, letters, hang, follow, pose, aim, mix, project, matrix: screenMatrix, pace, ptr, go, wave, squeeze, snap, BLACK, dy: 0,
+  L, R, END, DEEP, makeBeam, isl, styled, begun, calm, curve, studio, lend, shoot, letters, hang, follow, pose, aim, mix, project, matrix: screenMatrix, pace, ptr, go, wave, squeeze, snap, BLACK, dy: 0,
   label, measureIsland, tint, wake, show, drawEnd, islandWork, idleIsland, fit: relayout, flash: (el) => blink(el), scene: () => scenes[cur], after: null, over: false,
 };

@@ -400,8 +400,8 @@ function tryLayout() {
     trySec.style.setProperty('--ty', px(base + 0.2 * em));
     return;
   }
-  Z.a = film.pose(vw * 0.245, sh * 0.012, 0.915 * U, 1.5, 17, 2.2);
-  Z.b = film.pose(vw * 0.36, sh * 0.1, 0.915 * U, -8, 74, 12);
+  Z.a = film.pose(vw * 0.255, sh * 0.012, 0.97 * U, 1.5, 17, 2.2);
+  Z.b = film.pose(vw * 0.365, sh * 0.1, 0.97 * U, -8, 74, 12);
   const em = Math.min((vw * 0.555 - side) / Z.row.wide, sh * 0.3);
   film.hang(Z.row, em, side);
   trySec.style.setProperty('--wy', px(vh - Z.row.y1 + 0.76 * em + sh * 0.035));
@@ -421,7 +421,7 @@ actor(Z, (dt) => {
   film.shoot(look, [Z.row], p);
   $('scene').style.transform = $('try-lift').style.transform = film.matrix(p, vw, vh);
   if (!hold.hidden) {
-    const [x, y] = film.project(p, { x: -222, y: -261, z: 0 }, vw, vh);
+    const [x, y] = film.project(p, { x: -218, y: -256, z: 0 }, vw, vh);
     Z.holdW ||= hold.offsetWidth;
     hold.style.transform = `translate(${px(x - Z.holdW)}, ${px(y)})`;
   }
@@ -487,7 +487,7 @@ new IntersectionObserver(([e]) => {
 // ---------- studio podruhé: detail tlačítka, cena, pozvánka ----------
 const pinned = $('studio'), pin = $('pin'), tag = $('tag'), stA = $('stA'), stB = $('stB'), stC = $('stC'), qrS = $('qrS');
 // price a inv říkají, kolikátý obraz to je (0 = není)
-const K = { t: -2, T: -2, v: 0, on: false, raf: 0, last: 0, rest: false, press: 0, vp: 0, to: 0, kick: 0, vk: 0, lit: 0.12, vl: 0, next: 0, a: null, b: null, c: null, d: null, rows: [], gain: [], plus: [10, 5], price: 0, inv: 0, end: 1 };
+const K = { t: -2, T: -2, v: 0, on: false, raf: 0, last: 0, rest: false, press: 0, vp: 0, to: 0, kick: 0, vk: 0, day: true, hit: false, beam: film.makeBeam(), bx: 0, by: 0, next: 0, a: null, b: null, c: null, d: null, rows: [], gain: [], plus: [10, 5], price: 0, inv: 0, end: 1 };
 /** Čísla vedle sebe na zemi; popisek je vždy nad svým číslem. Vrací velikost písma. */
 function onFloor(rows, notes, wide, max) {
   const gap = 0.55, side = L.edge, em = Math.min(rows[1] ? wide / (rows[0].wide + rows[1].wide + gap) : wide * 0.6, max);
@@ -572,18 +572,29 @@ function studioLayout() {
     K.d = { ...K.c, x: K.c.x + vw * (m ? 0.1 : 0.16), y: K.c.y + sh * 1.15, ry: -64 * rad, rz: -16 * rad }; // odkud telefon přijede
   }
 }
+// Do scény se vjede potmě a detail telefonu kreslí jen světlo po hraně. Když nadpis dosedne, tlačítko se zmáčkne a od něj se rozsvítí studio.
+function dusk(on) { K.day = !on; pinned.classList.toggle('night', on); if (K.on && film.over) film.tint({ bg: on ? '#000E20' : '#00C2F5' }); }
+if (film.studio && !calm) dusk(true);
+const lines = [...stA.querySelectorAll('h2, .sub, .btn, .tlink, .tiny')];
+function pinLight() {
+  if (K.day) { if (K.T < -0.9 && !calm) dusk(true); return; }
+  if (K.hit || K.beam.on) return;
+  if (K.T > 0.4) { dusk(false); return; } // přišel odkazem rovnou na cenu nebo zdola
+  if (K.t < -0.04) return;
+  K.hit = true; K.to = 1; K.next = K.last + 4600;
+  setTimeout(() => { K.hit = false; if (K.day) return; pinned.classList.remove('night'); K.beam.start(K.bx, K.by, lines, () => dusk(false)); K.wake(); }, 110);
+  setTimeout(() => { K.to = 0; K.wake(); }, 420);
+}
 function pinStep(dt) {
-  spring(K, dt);
-  const lit = K.T > -0.5 || K.bright ? 1 : 0.12; K.bright ||= lit === 1; // světla se rozsvítí, když scéna dojede, a zůstanou
-  if (calm) K.lit = lit; else { K.vl += ((lit - K.lit) * 90 - K.vl * 15) * dt; K.lit += K.vl * dt; }
-  K.busy = false;
+  spring(K, dt); pinLight();
+  K.busy = K.hit || K.beam.on;
   // čísla: každé přijede zprava, a když se jde dál, odjede doleva
   for (const [rows, at] of [[K.rows, K.price], [K.gain, K.inv]]) rows.forEach((row, k) => {
     const o = K.t - at, go = o < 0 ? 1.15 + 0.5 * k : 1.65 - 0.5 * k;
     if (at && Math.abs(o) < 1.2) { film.follow(row, -(o < 0 ? Math.max(o, -1.2) : clamp(o - 0.08, 0, 1.2)) * row.go * go, dt, K.last); K.busy ||= row.busy; } else row.cold = true;
   });
   // tlačítko se samo zmáčkne, ať je vidět, že je skutečné
-  if (!calm && K.t > -0.12 && K.t < 0.3 && K.last > K.next) { K.next = K.last + 3600; K.to = 1; setTimeout(() => { K.to = 0; }, 420); }
+  if (!calm && K.day && K.t > -0.12 && K.t < 0.3 && K.last > K.next) { K.next = K.last + 3600; K.to = 1; setTimeout(() => { K.to = 0; }, 420); }
 }
 function pinDraw(now) {
   const { vw, vh } = L, t = K.t, next = K.price || K.inv, idle = calm ? 0 : 1;
@@ -597,10 +608,10 @@ function pinDraw(now) {
   const rows = [];
   if (K.price && t > K.price - 1.1 && t < K.price + 1.1) rows.push(...K.rows);
   if (K.inv && t > K.inv - 1.1) rows.push(...K.gain);
-  film.shoot({ lit: clamp(K.lit, 0, 1.1), aim: [-0.14 * vw, -0.16 * L.sh] }, rows, off < 0.999 || on > 0 ? p : null);
+  film.shoot({ wave: K.beam.frame(now), lit: K.day ? 1 : 0, deep: film.DEEP, aim: [-0.14 * vw, -0.16 * L.sh] }, rows, off < 0.999 || on > 0 ? p : null);
   film.show(qrS, on > 0);
   if (on > 0) qrS.style.transform = film.matrix(p, vw, vh);
-  const text = (e, a) => { film.show(e, a > 0); e.style.opacity = a; }, a = clamp((K.lit - 0.3) * 2.2) * (next ? 1 - seg(t, 0.2, 0.42) : 1);
+  const text = (e, a) => { film.show(e, a > 0); e.style.opacity = a; }, a = next ? 1 - seg(t, 0.2, 0.42) : 1;
   text(stA, a);
   text(stB, K.price ? seg(t, 0.62, 0.86) * (K.inv ? 1 - seg(t, 1.14, 1.34) : 1) : 0);
   text(stC, K.inv ? seg(t, K.inv - 0.36, K.inv - 0.12) : 0);
@@ -609,10 +620,11 @@ function pinDraw(now) {
   film.show(tag, a > 0.02);
   if (a > 0.02) {
     const [x, y] = film.project(p, { x: -219, y: -273, z: 0 }, vw, vh);
+    K.bx = x; K.by = y;
     tag.style.opacity = a; tag.style.transform = `translate(${px(x - K.tagW)}, ${px(y)})`;
   }
 }
-actor(K, pinStep, pinDraw, () => K.t === K.T && !K.busy && !pressed(K) && Math.abs(K.vl) < 0.002);
+actor(K, pinStep, pinDraw, () => K.t === K.T && !K.busy && !pressed(K));
 if (!film.studio) { stC.append(qrS); stB.prepend($('cena')); stC.prepend($('pozvi')); } // bez 3D jsou části pod sebou a kód je vedle textu
 // Ostrý web prodává, proto má cena i pozvánka svoje místo hned. Když server odpoví jinak, zase zmizí.
 const plan = { price: true, inv: true };
@@ -800,7 +812,7 @@ async function invite(terms) {
     if (!all) $('endFree').textContent = 'Přidání zabere minutu a\u00a0registrovat se nemusíš.';
     else if (!add) $('endFree').textContent = `${first} máš zadarmo, bez karty a\u00a0registrace.`;
     if (copy.offsetHeight !== was) film.begun.then(film.fit);
-    freeName = all ? `${all} ${odpovedi(all)} zadarmo` : 'Přidat do iPhonu';
+    freeName = all ? `${all} ${odpovedi(all)} zadarmo` : 'Hotovo';
     if (gift) { film.begun.then(() => setTimeout(() => toast('Kamarád ti něco naznačuje', `Dává ti ${gift}\u00a0${odpovedi(gift)} navíc, dohromady ${all}\u00a0zadarmo.`, 6500), 1600)); }
     if (free) { // počet odpovědí zadarmo určuje server
       [...lide.children].forEach((e, k) => { e.hidden = k >= free; });
