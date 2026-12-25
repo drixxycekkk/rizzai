@@ -191,18 +191,6 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   /* plynulý scroll na iOS Safari: bez těžkého backdrop-filter blur přes WebGL a fotky */
   .pn { background: rgba(24, 26, 30, 0.88); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .win, .whom { will-change: auto; }
-  /* mobil běží v nativním 60/120 FPS režimu bez těžkého WebGL (.no3d) */
-  .no3d .giant { display: block; }
-  .no3d .giant b, .no3d .giant b:nth-child(n) { top: calc(70px + env(safe-area-inset-top)); bottom: auto; font-size: min(17vw, 9.6svh); line-height: 0.94; }
-  .no3d .cap, .no3d .cap:nth-child(n) { top: calc(70px + env(safe-area-inset-top) + min(17vw, 9.6svh) + 14px); }
-  .no3d .gw { font-size: 14vw; bottom: 2.5svh; opacity: 0.42; }
-  .no3d .typed { top: calc(78px + env(safe-area-inset-top)); font-size: min(17vw, 9.5svh); line-height: 0.96; }
-  .no3d .wheel { top: 50svh; font-size: min(14.5vw, 7.6svh); }
-  .no3d .try { padding-top: calc(76px + env(safe-area-inset-top)); }
-  .no3d .try .sign { font-size: var(--f-a); margin-bottom: 0.18em; }
-  .no3d.free { scroll-snap-type: none; }
-  .no3d #stB, .no3d #stC, .no3d #stA { background: var(--blue); }
-  .no3d #stA .sub, .no3d #stA .tiny, .no3d .cost .sub, .no3d .inv-t .sub, .no3d .inv-t .tiny { color: rgba(0, 0, 0, 0.78); }
   .whom-head h2 { font-size: min(9.4vw, 5.2svh); line-height: 0.98; }
   .fan-head { top: calc(74px + env(safe-area-inset-top)); }
   .fan-head h2 { margin-inline: var(--side); font-size: min(9.6vw, 5.4svh); line-height: 0.98; }
@@ -378,7 +366,7 @@ html:not(.on) .foot-row { margin-top: 28px; }
 }
 
 /* plynulé přitahování po sekcích přes celou stránku (i pod záběrem) */
-.on.free { scroll-snap-type: y mandatory; }
+.on.free { scroll-snap-type: y proximity; }
 .on .at { width: 1px; height: 1px; pointer-events: none; }
 .on .dock, .on .at, .on .faq { scroll-snap-align: start; scroll-snap-stop: always; }
 .on .endbox { scroll-snap-align: end; scroll-snap-stop: always; }

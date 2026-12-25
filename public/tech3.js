@@ -46,7 +46,7 @@ const winP = { el: $('wPrace'), cam: $('wPrace').firstElementChild, word: $('loc
 const winE = { el: $('sEnd'), cam: $('sEnd').querySelector('.cam'), word: $('endW'), W: 1500, H: 2667 };
 
 let studio = null;
-if (innerWidth > 900) try { studio = createStudio(canvas); } catch { studio = null; }
+try { studio = createStudio(canvas); } catch { studio = null; }
 if (!studio) html.classList.add('no3d');
 
 // ---------- slova ve studiu ----------
@@ -345,7 +345,7 @@ set.append(probe);
 
 // ostrost plátna: plná, jen když telefon nebo počítač stíhá; jinak o stupeň méně (texty jsou HTML, ty zůstanou ostré vždy)
 const gear = { k: 1, t: [], was: 0, skip: 8, held: false };
-function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m ? 1.5 : 1.6) * gear.k); }
+function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m ? 1.4 : 1.6) * gear.k); }
 function pace(ms) {
   if (gear.held || !studio || ms > 100) return;
   if (gear.skip) { gear.skip--; return; }
@@ -1130,17 +1130,7 @@ function loop(now) {
   let best = 0;
   scenes.forEach((a, k) => { const d = s < a.at ? a.at - s : Math.max(0, s - (a.to || a.at)); const db = s < scenes[best].at ? scenes[best].at - s : Math.max(0, s - (scenes[best].to || scenes[best].at)); if (d < db) best = k; });
   const near = s < scenes[best].at ? scenes[best].at - s : Math.max(0, s - (scenes[best].to || scenes[best].at));
-  if (cur >= 0) {
-    const ac = scenes[cur], dc = s < ac.at ? ac.at - s : Math.max(0, s - (ac.to || ac.at));
-    if (dc > 0.42) {
-      tok++; isTok++; sceneTok++;
-      ac.off?.(); clean();
-      if (!lamp.to) lights(true);
-      caps.forEach((c) => c.classList.remove('now'));
-      cur = -1;
-    }
-  }
-  if (best !== cur && (near < 0.24 || cur < 0)) enter(best);
+  if (best !== cur && (near < 0.28 || cur < 0)) enter(best);
   if (!still || (!L.m && s < 4.96)) wake();
 }
 function wake() { rest = false; if (booted && !raf && !document.hidden) { if (performance.now() - last > 120) last = performance.now() - 16; raf = requestAnimationFrame(loop); } }

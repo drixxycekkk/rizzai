@@ -176,7 +176,7 @@ void main(){
 
 // písmo: ploché a ostré, bez hloubky. Buď stojí na podlaze jako vyříznuté z tenkého plechu (0), nebo visí na stěně (1), nebo je natřené na válci (2).
 // Kreslí se jako pás, aby kopírovalo plochu pod sebou; světlo má stejné jako studio.
-const ROWS = 28;
+const ROWS = 12;
 // znaménka, která z písmen spadnou, se točí kolem svého těžiště: uTurn = cos, sin, těžiště
 const TURN = `uniform vec4 uTurn; vec2 turn(vec2 e){ vec2 d = e - uTurn.zw; return uTurn.zw + vec2(d.x * uTurn.x - d.y * uTurn.y, d.x * uTurn.y + d.y * uTurn.x); }`;
 const LVS = `${HEAD}uniform vec2 uHalf; uniform float uF, uY, uZw, uRc, uZs, uZoom, uKind; uniform vec3 uDrum;
@@ -226,7 +226,7 @@ void main(){
 const CFS = `${HEAD}in vec2 vT; in float vD; out vec4 o; uniform sampler2D uTex; uniform vec4 uUV, uCell; uniform float uE, uFoot; uniform vec2 uSun;
 float ink(vec2 p, float r){ vec2 c = clamp(p, uCell.xy, uCell.zw); return textureLod(uTex, uUV.xy + c * uUV.zw, log2(max(r * uE * 0.9, 1.0))).r * step(distance(p, c), 1e-4); }
 void main(){
-  float d = max(vD, 0.0), r = 0.012 + 0.15 * d, a = 0.0; int n = d > 1.0 ? 8 : 6; // na zdi je stín nejširší, méně vzorků kvůli plynulosti na mobilu
+  float d = max(vD, 0.0), r = 0.012 + 0.15 * d, a = 0.0; int n = d > 1.0 ? 6 : 4; // na zdi je stín nejširší, méně vzorků kvůli plynulosti na mobilu
   for (int i = 0; i < n; i++) { float k = float(i) + 0.5, g = k * 2.39996; a += ink(vT + vec2(cos(g), sin(g)) * r * sqrt(k / float(n)), r * 0.5); }
   a *= mix(1.0, 0.55, clamp(d, 0.0, 1.0)) / float(n);
   // těsně u paty je stín nejhlubší
@@ -245,7 +245,7 @@ void main(){
   vW = w; vN = uR * aN; vP = q; vM = int(aM + 0.5);
 }`;
 const FS = `${HEAD}in vec3 vW, vN, vP; flat in int vM; flat in vec3 vF; out vec4 o;
-uniform float uF, uNight, uSheen, uWhite;
+uniform float uF, uNight, uSheen, uWhite, uFine;
 ${PAINT}
 float rect(vec2 p, vec2 h, float s){ vec2 q = smoothstep(h + s, h - s, abs(p)); return q.x * q.y; }
 // studiové světlo: obdélník ve směru n, polovina šířky a výšky h, neostrost s
@@ -280,7 +280,7 @@ void main(){
   float nv = clamp(dot(n, v), 0.0, 1.0), fr = pow(1.0 - nv, 5.0);
   // kde se normála mezi body láme, odraz se rozmaže (hrany a tlačítka pak nejiskří)
   float bend = clamp(length(fwidth(n)) * 0.9, 0.0, 0.5);
-  float px = length(fwidth(vP)) * 3.6; if (vM != 1 && vM != 3 && vM != 4 && vM != 6 && px < 1.4) n = normalize(n + bead(vP * 3.6) * 0.10 * smoothstep(1.4, 0.45, px));
+  float px = length(fwidth(vP)) * 3.6; if (uFine > 0.5 && vM != 1 && vM != 3 && vM != 4 && vM != 6 && px < 1.4) n = normalize(n + bead(vP * 3.6) * 0.10 * smoothstep(1.4, 0.45, px));
   if (vM == 1) { // sklo: kolem displeje černé, nad displejem jen čistý odraz softboxu s ostrou hranou
     vec3 r = reflect(-v, n);
     float d = box(vP.xy, vec2(${SCREEN.w / 2}.0, ${SCREEN.h / 2}.0), ${SCREEN.r}.0), aa = fwidth(d);
@@ -582,7 +582,7 @@ export function createStudio(canvas) {
       };
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(empty); gl.activeTexture(gl.TEXTURE0);
       // stíny slov: všechny do jedné masky, kde se překrývají, platí ten tmavší
-      const casting = D ? [] : letters, div = vw <= 900 ? 5 : 3, mw = Math.ceil(canvas.width / div), mh = Math.ceil(canvas.height / div);
+      const casting = D ? [] : letters, div = vw <= 900 ? 6 : 3, mw = Math.ceil(canvas.width / div), mh = Math.ceil(canvas.height / div);
       sized(mask, mw, mh, gl.R8);
       gl.bindFramebuffer(gl.FRAMEBUFFER, mask.f); gl.viewport(0, 0, mw, mh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       if (casting.length) {
@@ -590,8 +590,9 @@ export function createStudio(canvas) {
         for (const l of casting) { gl.uniform1f(cast.u.uKind, l.on || 0); gl.uniform1f(cast.u.uFoot, l.part ? 0 : 1); strip(cast, l, l.on ? 0.3 : 0.26); }
         gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
       }
-      if (lens) sized(under, canvas.width, canvas.height, gl.RGBA8);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, lens ? under.f : null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT | (lens ? 0 : gl.DEPTH_BUFFER_BIT));
+      const uw = lens && vw <= 900 ? Math.round(canvas.width * 0.7) : canvas.width, uh = lens && vw <= 900 ? Math.round(canvas.height * 0.7) : canvas.height;
+      if (lens) sized(under, uw, uh, gl.RGBA8);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, lens ? under.f : null); gl.viewport(0, 0, lens ? uw : canvas.width, lens ? uh : canvas.height); gl.clear(gl.COLOR_BUFFER_BIT | (lens ? 0 : gl.DEPTH_BUFFER_BIT));
       const back = D ? drum : room;
       gl.useProgram(back.p); scene(back); gl.uniform1f(back.u.uSolid, lens ? 0 : 1); gl.bindTexture(gl.TEXTURE_2D, mask.t); gl.uniform2f(back.u.uPx, 1 / canvas.width, 1 / canvas.height);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -605,7 +606,7 @@ export function createStudio(canvas) {
       }
       if (lens) {
         const { u } = glass, w = canvas.width / vw, { x, y, w: gw, h: gh, r: gr, k, tilt } = lens;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.BLEND);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.BLEND);
         gl.useProgram(glass.p); gl.bindTexture(gl.TEXTURE_2D, under.t); gl.uniform2f(u.uPx, 1 / canvas.width, 1 / canvas.height);
         gl.uniform4f(u.uG, x * w, canvas.height - y * w, (gw / 2) * w, (gh / 2) * w); gl.uniform4f(u.uGl, Math.min(gr, gh / 2) * w, k, w, tilt || 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -629,7 +630,7 @@ export function createStudio(canvas) {
       gl.uniformMatrix3fv(main.u.uR, true, rotation(s.rx, s.ry, s.rz));
       gl.uniform3f(main.u.uT, s.x, s.y, s.z || 0); gl.uniform1f(main.u.uK, s.k); gl.uniform1f(main.u.uF, s.f);
       gl.uniform2f(main.u.uHalf, ...half); gl.uniform1f(main.u.uPress, s.press || 0); gl.uniform1f(main.u.uLit, r.lit); gl.uniform2f(main.u.uSun, ...sun); gl.uniform1f(main.u.uDeep, deep); gl.uniform4f(main.u.uWave, ...wv); gl.uniform1f(main.u.uWhite, r.white || 0);
-      gl.uniform1f(main.u.uNight, s.night || 0); gl.uniform1f(main.u.uSheen, s.sheen ?? 1);
+      gl.uniform1f(main.u.uNight, s.night || 0); gl.uniform1f(main.u.uSheen, s.sheen ?? 1); gl.uniform1f(main.u.uFine, vw > 900 ? 1 : 0);
       gl.drawElements(gl.TRIANGLES, mesh.i.length, gl.UNSIGNED_SHORT, 0);
       gl.bindVertexArray(null);
     },
