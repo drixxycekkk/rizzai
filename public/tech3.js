@@ -345,7 +345,7 @@ set.append(probe);
 
 // ostrost plátna: plná, jen když telefon nebo počítač stíhá; jinak o stupeň méně (texty jsou HTML, ty zůstanou ostré vždy)
 const gear = { k: 1, t: [], was: 0, skip: 8, held: false };
-function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m ? 1.0 : 1.5) * gear.k); }
+function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m ? 1.8 : 1.6) * gear.k); }
 function pace(ms) {
   if (gear.held || !studio || ms > 100) return;
   if (gear.skip) { gear.skip--; return; }
@@ -1088,13 +1088,10 @@ function enter(n) {
 let raf = 0, last = 0, touch = false;
 const read = () => clamp(scrollY / L.sh, 0, END);
 function step(dt) {
-  // kamera má hmotnost: na mobilu a dotyku 1:1 bez zpoždění, na desktopu tlumená pružina
-  if (calm || touch || L.m) { s = S; v = 0; }
-  else {
-    const w = 13, d = s - S, e = Math.exp(-w * dt), c = v + w * d;
-    s = S + (d + c * dt) * e; v = (v - w * c * dt) * e;
-    if (Math.abs(s - S) < 0.0004 && Math.abs(v) < 0.002) { s = S; v = 0; }
-  }
+  // kamera má hmotnost: kriticky tlumená pružina, na mobilu a dotyku svižnější bez zpoždění
+  const w = touch || L.m ? 22 : 13, d = s - S, e = Math.exp(-w * dt), c = v + w * d;
+  s = S + (d + c * dt) * e; v = (v - w * c * dt) * e;
+  if (calm || (Math.abs(s - S) < 0.0004 && Math.abs(v) < 0.002)) { s = S; v = 0; }
   // tlačítko a odskok telefonu
   const pr = spr.to ? 900 : 620, dr = spr.to ? 44 : 30;
   spr.vp += ((spr.to - spr.press) * pr - spr.vp * dr) * dt; spr.press += spr.vp * dt;
@@ -1127,7 +1124,7 @@ function loop(now) {
   for (let k = 0; k < n; k++) step(dt / n);
   // v klidu se telefon jen zlehka vznáší, na to stačí každý druhý snímek
   const still = !busy && !beam.on && !sun.busy && Math.abs(cam.to - cam.x) < 0.0006 && s === S && !v && !spin && !spr.to && Math.abs(spr.vp) < 0.01 && Math.abs(spr.kick) < 0.02 && now >= ntfT && Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) < 0.004;
-  rest = !calm && still && !rest; // s omezeným pohybem je snímek často jediný, ten se musí nakreslit
+  rest = !calm && !L.m && still && !rest; // s omezeným pohybem je snímek často jediný, ten se musí nakreslit
   if (!rest) draw(now);
   // která scéna je na řadě: nic neběží v pozadí při scrollování, scéna se spustí až po usazení
   let best = 0;
@@ -1135,12 +1132,18 @@ function loop(now) {
   const near = s < scenes[best].at ? scenes[best].at - s : Math.max(0, s - (scenes[best].to || scenes[best].at));
   if (cur >= 0) {
     const ac = scenes[cur], dc = s < ac.at ? ac.at - s : Math.max(0, s - (ac.to || ac.at));
-    if (dc > 0.25) { tok++; isTok++; sceneTok++; ac.off?.(); clean(); cur = -1; }
+    if (dc > 0.35) {
+      tok++; isTok++; sceneTok++;
+      ac.off?.(); clean();
+      if (!lamp.to) lights(true);
+      caps.forEach((c) => c.classList.remove('now'));
+      cur = -1;
+    }
   }
-  if (best !== cur && ((!scrollBusy && near < 0.06 && Math.abs(v) < 1.2) || (cur < 0 && !settled))) enter(best);
-  if (busy || sun.busy || s !== S || v || spin || (!L.m && s < 4.96) || spr.to || Math.abs(spr.vp) > 0.01 || now < ntfT || Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) > 0.004) wake();
+  if (best !== cur && ((!scrollBusy && near < 0.18 && Math.abs(v) < 1.8) || (cur < 0 && !settled))) enter(best);
+  if (!still || (!L.m && s < 4.96)) wake();
 }
-function wake() { if (booted && !raf && !document.hidden) { if (performance.now() - last > 120) last = performance.now() - 16; raf = requestAnimationFrame(loop); } }
+function wake() { rest = false; if (booted && !raf && !document.hidden) { if (performance.now() - last > 120) last = performance.now() - 16; raf = requestAnimationFrame(loop); } }
 // než návštěvník sám pohne stránkou, vrací prohlížeč jen uloženou polohu: tam se skočí, film se nepřehrává
 let settled = false, scrollBusy = false, scrollIdleT = 0;
 const settle = () => { settled = true; };
@@ -1148,7 +1151,7 @@ addEventListener('load', () => setTimeout(settle, 700));
 ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach((ev) => addEventListener(ev, settle, { passive: true, once: true }));
 addEventListener('scroll', () => {
   S = read();
-  if (!settled || touch || L.m) { s = S; v = 0; }
+  if (!settled) { s = S; v = 0; }
   scrollBusy = true;
   clearTimeout(scrollIdleT);
   scrollIdleT = setTimeout(() => { scrollBusy = false; wake(); }, 85);

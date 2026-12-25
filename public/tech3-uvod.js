@@ -104,21 +104,18 @@ function actor(X, step, draw, quiet) {
     film.pace(gap);
     for (let k = 0; k < n; k++) step(dt / n);
     const still = quiet();
-    X.rest = !calm && still && !X.rest;
+    X.rest = !calm && !L.m && still && !X.rest;
     if (!X.rest) draw(now);
-    if ((!calm && !L.m) || !still) X.raf = requestAnimationFrame(frame);
+    if (X.on && ((!calm && !L.m) || !still)) X.raf = requestAnimationFrame(frame);
   };
-  X.wake = () => { if (X.on && !X.raf && !document.hidden) { if (performance.now() - X.last > 120) X.last = performance.now() - 16; X.raf = requestAnimationFrame(frame); } };
+  X.wake = () => { X.rest = false; if (X.on && !X.raf && !document.hidden) { if (performance.now() - X.last > 120) X.last = performance.now() - 16; X.raf = requestAnimationFrame(frame); } };
   document.addEventListener('visibilitychange', X.wake);
 }
 /** Kriticky tlumená pružina (čas scény) a tlačítko, které telefonem trochu cukne. */
 function spring(X, dt, w = 12) {
-  if (calm || L.m) { X.t = X.T; X.v = 0; }
-  else {
-    const d = X.t - X.T, e = Math.exp(-w * dt), c = X.v + w * d;
-    X.t = X.T + (d + c * dt) * e; X.v = (X.v - w * c * dt) * e;
-    if (Math.abs(X.t - X.T) < 0.0004 && Math.abs(X.v) < 0.002) { X.t = X.T; X.v = 0; }
-  }
+  const k = L.m ? 18 : w, d = X.t - X.T, e = Math.exp(-k * dt), c = X.v + k * d;
+  X.t = X.T + (d + c * dt) * e; X.v = (X.v - k * c * dt) * e;
+  if (calm || (Math.abs(X.t - X.T) < 0.0004 && Math.abs(X.v) < 0.002)) { X.t = X.T; X.v = 0; }
   const pr = X.to ? 900 : 620, dr = X.to ? 44 : 30;
   X.vp += ((X.to - X.press) * pr - X.vp * dr) * dt; X.press += X.vp * dt;
   X.vk += (-X.kick * 190 - X.vk * 13 + (X.to - X.press) * 260) * dt; X.kick += X.vk * dt;
@@ -532,7 +529,7 @@ function pinLight() {
   if (K.day) { if (K.T < -0.45 && !calm) dusk(true); return; }
   if (K.hit || K.beam.on) return;
   if (K.T > 0.4) { dusk(false); return; } // přišel odkazem rovnou na cenu nebo zdola
-  if (K.T < -0.08 || K.T > 0.25) return;
+  if (K.T < -0.15 || K.T > 0.35) return;
   K.hit = true; K.to = 1; K.next = K.last + 4600;
   setTimeout(() => { K.hit = false; if (K.day) return; pinned.classList.remove('night'); K.beam.start(K.bx, K.by, lines, () => dusk(false)); K.wake(); }, 110);
   setTimeout(() => { K.to = 0; K.wake(); }, 420);
@@ -568,7 +565,7 @@ function pinDraw(now) {
   text(stB, K.price ? seg(t, 0.62, 0.86) * (K.inv ? 1 - seg(t, 1.14, 1.34) : 1) : 0);
   text(stC, K.inv ? seg(t, K.inv - 0.36, K.inv - 0.12) : 0);
   const shown = K.price && !lide.hidden; // bez pozvánky je cena poslední obraz a karty na ní zůstanou
-  if (shown && Math.abs(t - K.price) < 0.14) crowd(true); else if (!shown || Math.abs(t - K.price) > 0.35) crowd(false);
+  if (shown && Math.abs(t - K.price) < 0.22) crowd(true); else if (!shown || Math.abs(t - K.price) > 0.42) crowd(false);
   film.show(tag, a > 0.02);
   if (a > 0.02) {
     const [x, y] = film.project(p, { x: -219, y: -273, z: 0 }, vw, vh);
