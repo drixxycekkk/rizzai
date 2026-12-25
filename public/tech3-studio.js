@@ -293,8 +293,8 @@ void main(){
     float ring = smoothstep(-aa, aa, d);
     float g = soft(r, vec3(0.86 + 0.6 * uSun.x, 0.30, 0.52), vec2(0.42, 0.75), 0.02) * 0.085 + soft(r, vec3(-0.86 + 0.6 * uSun.x, 0.34, 0.52), vec2(0.40, 0.8), 0.02) * 0.075;
     g *= smoothstep(-0.55, 0.65, r.y + 0.25 * r.x);
-    vec3 sheen = vec3(0.90, 0.97, 1.0) * g * uSheen + vec3(0.5, 0.8, 1.0) * fr * 0.35 * uSheen;
-    o = vec4(mix(sheen, vec3(0.010, 0.012, 0.015) + sheen * 1.1, ring), ring);
+    vec3 sheen = vec3(0.90, 0.97, 1.0) * g * uSheen + vec3(0.55, 0.84, 1.0) * pow(1.0 - nv, 4.0) * 0.24 * uSheen;
+    o = vec4(mix(sheen, vec3(0.010, 0.012, 0.015) + sheen * 1.15 + vec3(0.06, 0.62, 0.92) * fr * 0.22 * uSheen, ring), ring);
     return;
   }
   if (vM == 3) { o = vec4(vec3(0.02, 0.024, 0.03), 1.0); return; }
@@ -314,6 +314,8 @@ void main(){
       acc /= 3.0;
     }
     c = acc * mix(f0, vec3(0.76), fr) + vec3(0.004, 0.0045, 0.006);
+    vec3 rimCol = mix(vec3(0.08, 0.72, 0.96), vec3(0.85, 0.92, 0.98), uWhite) * mix(uDeep, 1.0, Q) * (1.0 - uNight);
+    c += rimCol * pow(1.0 - nv, 4.2) * (0.28 + 0.22 * (1.0 - abs(n.z)));
     // proužky antén
     float ax = abs(vP.x) > ${(W / 2 - 9).toFixed(1)} ? abs(abs(vP.y) - ${(H / 2 - 104).toFixed(1)}) : (abs(vP.y) > ${(H / 2 - 9).toFixed(1)} ? abs(abs(vP.x) - ${(W / 2 - 104).toFixed(1)}) : 99.0);
     if (vM == 0) c = mix(c * 0.48 + vec3(0.003), c, smoothstep(1.4, 1.4 + max(fwidth(ax), 0.5), ax));
@@ -355,6 +357,8 @@ void main(){
       g *= 1.0 - 0.10 * rim * (1.0 - abs(f));
       float line = smoothstep(1.5 * one, 0.35 * one, abs(d + 1.05 * one));                           // čistá tenká skleněná hrana
       g += line * (0.14 + 0.72 * pow(abs(f), 2.2)) * mix(0.55, 0.88, step(0.0, f));
+      float topCaustic = pow(max(dot(n, normalize(vec2(-0.42 + uGl.w * 0.6, 0.91))), 0.0), 5.0) * rim * 0.34;
+      g += topCaustic * vec3(0.88, 0.97, 1.0);
       c = mix(c, min(g, 1.0), smoothstep(0.75 * one, -0.75 * one, d) * uGl.y);
     }
   }

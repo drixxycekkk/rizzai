@@ -3,7 +3,7 @@
 import { film } from './tech3.js';
 import { SCENES } from './ukazky.js';
 
-const { L, R, END, calm, curve, isl } = film;
+const { L, R, END, calm, curve, isl, sfx } = film;
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -86,7 +86,7 @@ if (iphone && inApp) {
     isl.classList.toggle('open', on);
     b.setAttribute('aria-expanded', String(on));
   };
-  b.addEventListener('click', () => { if (!isl.classList.contains('busy')) menu(!isl.classList.contains('open')); });
+  b.addEventListener('click', () => { if (!isl.classList.contains('busy')) { sfx.tick(); menu(!isl.classList.contains('open')); } });
   document.addEventListener('pointerdown', (e) => { if (!isl.contains(e.target)) menu(false); });
   $('islM').addEventListener('click', () => menu(false));
   addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
@@ -258,6 +258,7 @@ async function answer(tone) {
   await wait(420);
   if (!ok()) return;
   work(false);
+  sfx.chime();
   banner(d.reply);
   if (Z.row) film.wave(Z.row, L.vw, 1.9);
   if (redo) {
@@ -326,6 +327,7 @@ $('scenes').replaceChildren(...Object.entries(SCENES).map(([id, s]) => { const b
 $('scenes').addEventListener('click', (e) => {
   const p = e.target.closest('button');
   if (!p || p.dataset.scene === scene) return;
+  sfx.tick();
   scene = p.dataset.scene;
   for (const b of $('scenes').children) b.setAttribute('aria-pressed', String(b === p));
   again();
@@ -353,6 +355,7 @@ const kb = $('kb'), field = $('try-text');
     e.preventDefault();
     const i = e.target.closest('i');
     if (!i || below !== 'write') return;
+    sfx.key();
     flash(i);
     let t = field.value; const up = kb.classList.contains('up'), last = t.slice(-1);
     if (i.dataset.k) { t += up ? i.dataset.k.toUpperCase() : i.dataset.k; kb.classList.remove('up'); }
@@ -381,8 +384,8 @@ document.body.append(edge);
     Z.to = on ? 1 : 0; Z.wake();
   };
   const go = () => { clearTimeout(timer); timer = 0; push(false); navigator.vibrate?.(12); answer('auto'); };
-  hold.addEventListener('pointerdown', (e) => { if (e.button) return; push(true); timer = setTimeout(go, 450); });
-  for (const t of ['pointerup', 'pointerleave', 'pointercancel']) hold.addEventListener(t, () => { if (timer) { clearTimeout(timer); timer = 0; push(false); } });
+  hold.addEventListener('pointerdown', (e) => { if (e.button) return; sfx.click(true); push(true); timer = setTimeout(go, 450); });
+  for (const t of ['pointerup', 'pointerleave', 'pointercancel']) hold.addEventListener(t, () => { if (timer) { clearTimeout(timer); timer = 0; sfx.click(false); push(false); } });
   hold.addEventListener('click', () => { if (!hold.hidden) go(); }); // stačí i klepnout, nebo Enter
   hold.addEventListener('contextmenu', (e) => e.preventDefault());
 }
@@ -635,7 +638,7 @@ function buildRail() {
     b.type = 'button';
     b.setAttribute('aria-label', c.label);
     b.append(el('i'), el('span', '', c.label));
-    b.addEventListener('click', () => film.go(c.el || c.at));
+    b.addEventListener('click', () => { sfx.tick(); film.go(c.el || c.at); });
     return b;
   });
   rail.replaceChildren(...railBtns);
@@ -773,7 +776,7 @@ film.begun.then(() => { tryLayout(); studioLayout(); buildRail(); scrolled(); })
     d.append(el('p', 'b me', x.q), a, Object.assign(new Image(), { src: 'img/logo.webp', alt: '', className: 'ask-av' }));
     return d;
   };
-  list.forEach((x, k) => { x.b = el('button', 'b me', x.q); x.b.type = 'button'; x.b.addEventListener('click', () => ask(k)); });
+  list.forEach((x, k) => { x.b = el('button', 'b me', x.q); x.b.type = 'button'; x.b.addEventListener('click', () => { sfx.tick(); ask(k); }); });
   pills.append(...list.map((x) => x.b)); // otázky drží přesné pořadí na počítači i na mobilu
   /** Co se do chatu nevejde, nahoře zmizí, jako když se odroluje. Bubliny, které v něm zrovna jsou, zešednou. */
   function trim() {
@@ -868,6 +871,27 @@ async function invite(terms) {
     qrScreen.addEventListener('click', () => {
       if (!calm) qrScreen.querySelector('.code')?.animate([{ transform: 'scale(0.955)' }, { transform: 'scale(1)' }], { duration: 380, easing: curve('--spring') });
       b.click();
+    });
+  }
+}
+
+// ---------- magnetická tlačítka & zrcadlový odlesk po kurzoru (jen PC) ----------
+if (matchMedia('(hover: hover)').matches) {
+  for (const el of document.querySelectorAll('.btn, .btn-b')) {
+    el.addEventListener('pointermove', (e) => {
+      const r = el.getBoundingClientRect();
+      const px_ = ((e.clientX - r.left) / r.width) * 100;
+      const py_ = ((e.clientY - r.top) / r.height) * 100;
+      const tx = ((e.clientX - (r.left + r.width / 2)) / (r.width / 2)) * 4.5;
+      const ty = ((e.clientY - (r.top + r.height / 2)) / (r.height / 2)) * 4.5;
+      el.style.setProperty('--mx', `${px_.toFixed(1)}%`);
+      el.style.setProperty('--my', `${py_.toFixed(1)}%`);
+      el.style.setProperty('--tx', `${tx.toFixed(2)}px`);
+      el.style.setProperty('--ty', `${ty.toFixed(2)}px`);
+    });
+    el.addEventListener('pointerleave', () => {
+      el.style.setProperty('--tx', '0px');
+      el.style.setProperty('--ty', '0px');
     });
   }
 }

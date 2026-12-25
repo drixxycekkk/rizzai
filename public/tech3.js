@@ -4,6 +4,7 @@
 // Na úvodní stránce pod záběrem pokračuje běžný obsah (#more, obsluhuje ho uvod.js); přijede přes stojící plátno jako list v iOS a závěr leží pod ním.
 // Pozadí, písmena, válec a telefon kreslí studio (tech3-studio.js) do jednoho plátna; tady se jen říká, kde co stojí a jak se svítí.
 import { createStudio, screenMatrix, project, rotation, SCREEN, ACTION } from './tech3-studio.js';
+import { sfx } from './tech3-audio.js';
 
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement, body = document.body;
@@ -31,7 +32,12 @@ const px = (n) => `${n.toFixed(2)}px`;
 // ---------- prvky ----------
 const set = $('set'), canvas = $('gl'), screen = $('screen'), app = $('app'), lift = $('lift'), frame = $('frame');
 const thr = $('thr'), field = $('field'), send = $('send'), paste = $('paste'), island = $('island'), ntf = $('ntf'), flash = $('flash'), squish = $('squish');
-const hold = $('hold'), cue = $('cue'), isl = $('isl'), islT = $('islT'), linksBox = document.querySelector('.links');
+const hold = $('hold'), cue = $('cue'), isl = $('isl'), islT = $('islT'), linksBox = document.querySelector('.links'), sndBtn = $('snd'), kickHint = $('kickHint');
+if (sndBtn) {
+  const syncSnd = () => { const m = sfx.muted(); sndBtn.classList.toggle('muted', m); sndBtn.setAttribute('aria-pressed', String(!m)); };
+  syncSnd();
+  sndBtn.addEventListener('click', () => { sfx.toggle(); syncSnd(); });
+}
 const words = [...$('giant').children], caps = [...document.querySelectorAll('.cap')], paper = $('paper');
 const wheel = $('wheel'), people = [...wheel.children], duo = $('duo'), duoR = $('duoR'), dotGrow = $('dotGrow');
 const st = screen.querySelector('.st'), homebar = screen.querySelector('.homebar');
@@ -194,14 +200,17 @@ function fall(dt, now) {
   });
 }
 function kick(x, y, vx, vy) { // kurzor nebo prst: vx a vy je jeho rychlost v bodech za vteřinu
-  if (calm || s < 7.9 || s > 8.03) return;
+  if (calm || s < 7.9 || s > 8.12) return;
   const now = performance.now();
   T.marks.forEach((b) => {
     if (!b.free || now < b.next) return;
     const p = L.f / (L.f - b.Z), k = b.row.k, X = (x - L.vw / 2) / p - b.X, Y = T.floor - (y - L.vh / 2) / p - b.Y;
-    if (Math.hypot(X, Y) > Math.hypot(b.M.rx, b.M.ry) * k + 6) return;
+    if (Math.hypot(X, Y) > Math.hypot(b.M.rx, b.M.ry) * k + 14) return;
     const push = clamp(vx / p / k, -5, 5) * 0.6 - clamp(X / (b.M.rx * k), -1, 1) * 0.5;
     Object.assign(b, { next: now + 180, rest: false, calm: 0, vx: b.vx + push * k, vy: Math.max(b.vy, 0) + (2.1 + clamp(-vy / p / k, 0, 5) * 0.35) * k, w: b.w - push * 2.6 });
+    sfx.clink(clamp(Math.hypot(vx, vy) / 800, 0.4, 1.2));
+    kickHint?.classList.add('done');
+    kickHint?.classList.remove('on');
     T.busy = true; wake();
   });
 }
@@ -765,14 +774,18 @@ function draw(now) {
   }
   const benz = seg(s, 4.74, 4.96) * (1 - seg(s, 5.04, 5.2));
   show($('sBenz'), benz > 0); $('sBenz').style.opacity = benz;
+  if (benz > 0) $('sBenz').style.setProperty('--sp', ease(seg(s, 4.76, 5.0)).toFixed(3));
   const work = seg(s, 6.74, 6.96);
   show($('sWork'), work > 0 && s < 8); $('sWork').style.opacity = work;
+  if (work > 0) $('sWork').style.setProperty('--sp', ease(seg(s, 6.76, 7.0)).toFixed(3));
+  if (inF) $('sFan').style.setProperty('--sp', ease(seg(s, 5.35, 5.88)).toFixed(3));
 
   // zní jako ty
   const inT = s > 7.02 && s < (L.m ? 8.64 : 8.96); // pak ho jména celý zakryjí
   show($('sTalk'), inT);
   if (inT) {
     const u = ease(seg(s, 7.1, 8)); talkIn.style.transform = u < 1 ? `translateY(${px((1 - u) * sh * 0.05)})` : '';
+    $('sTalk').style.setProperty('--sp', u.toFixed(3));
   }
 
   // modrá tečka vyroste přes celou obrazovku a uvnitř je válec se jmény
@@ -792,6 +805,7 @@ function draw(now) {
     show(wh, inW);
     if (inW) {
       wh.style.opacity = seg(s, 8.62, 8.92);
+      wh.style.setProperty('--sp', ease(seg(s, 8.62, 8.98)).toFixed(3));
       if (wh.style.clipPath) wh.style.clipPath = wh.style.height = '';
       if (canvas.style.clipPath) canvas.style.clipPath = '';
       const near = clamp(Math.round(sel), 0, people.length - 1);
@@ -809,6 +823,7 @@ function draw(now) {
         inset(wh, lerp(b.x, 0, e), lerp(b.y, 0, e), lerp(vw - b.x - b.w, 0, e), lerp(vh - b.y - b.h, 0, e), lerp(b.r, 0, seg(e, 0.7, 1)));
         canvas.style.clipPath = wh.style.clipPath; canvas.style.opacity = wh.style.opacity = seg(s, 8.03, 8.09);
       } else if (wh.style.clipPath) wh.style.clipPath = wh.style.opacity = wh.style.height = canvas.style.clipPath = canvas.style.opacity = '';
+      wh.style.setProperty('--sp', ease(seg(s, 8.45, 8.98)).toFixed(3));
       const near = clamp(Math.round(sel), 0, people.length - 1);
       if (s > NAMES - 0.06 && near !== picked) pick(near);
       if (!studio) people.forEach((el, k) => { el.style.transform = `translateY(${px((k - sel) * F.row)}) translateY(-50%)`; el.style.opacity = 1 - seg(Math.abs(k - sel), 1.6, 2.8); });
@@ -861,6 +876,7 @@ function ink(box, text) { // prášek jiskří přes schovaný text a po chvíli
 }
 let picked = 0, hitT = 0;
 function pick(n, first) {
+  if (!first && n !== picked && settled && isSettled()) sfx.tick();
   picked = n;
   people.forEach((el, k) => el.setAttribute('aria-pressed', String(k === n)));
   clearTimeout(hitT); [...duo.children].forEach((e) => e.getAnimations().forEach((x) => { if (!x.transitionProperty) x.cancel(); }));
@@ -899,6 +915,7 @@ function clean() {
 function hideNtf() { if (ntf.classList.contains('show')) { ntf.classList.remove('show'); ntfT = performance.now() + 340; } }
 function snap(from = app, light = flash, before = st) { // záblesk a snímek, který se zmenší do rohu
   light.classList.remove('go'); void light.offsetWidth; light.classList.add('go');
+  if (settled && (held || from !== app)) sfx.shutter();
   if (calm) return;
   const t = from.cloneNode(true);
   t.removeAttribute('id'); t.removeAttribute('style'); t.className = 'shot';
@@ -1091,7 +1108,7 @@ const scenes = [
   { at: 5, dark: 1, bg: '#000', name: 'Benzínka, 2:14', on: askAll, off: () => { $('drop1').classList.remove('s1', 's2'); idleIsland(); } },
   { at: 6, name: 'Kdekoliv', on: async (ok) => { for (const id of ['c0', 'c1', 'c3']) { await sleep(130); if (!ok()) return; $(id).classList.add('told'); } await sleep(520); if (ok()) blink(winB.el); await sleep(300); if (ok()) blink(winP.el); }, off: () => ['c0', 'c1', 'c3'].forEach((id) => $(id).classList.remove('told')) },
   { at: 7, dark: 1, bg: '#101215', name: 'Práce, 10:24', on: (ok) => drops('drop2', winP.el, ok), off: () => { $('drop2').classList.remove('s1', 's2'); idleIsland(); } },
-  { at: 8, bg: '#F4F9FC', name: 'Jako ty', on: async (ok) => { if (!studio) return; whole(); await sleep(220); if (ok()) shed(); }, off: () => { if (studio) whole(); } },
+  { at: 8, bg: '#F4F9FC', name: 'Jako ty', on: async (ok) => { if (!studio) return; whole(); await sleep(220); if (ok()) { shed(); await sleep(1400); if (ok() && !kickHint?.classList.contains('done')) kickHint?.classList.add('on'); } }, off: () => { kickHint?.classList.remove('on'); if (studio) whole(); } },
   { at: 9, to: 10.6, name: 'Máma, šéf i ex',
     on: async (ok) => { const [q, a] = duo.children; q.classList.add('up'); await sleep(220); if (ok()) a.classList.add('up'); }, off: () => [...duo.children].forEach((b) => b.classList.remove('up')) },
 ];
@@ -1210,7 +1227,14 @@ addEventListener('load', () => setTimeout(settle, 700));
 ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach((ev) => addEventListener(ev, settle, { passive: true, once: true }));
 addEventListener('scroll', () => { lastScroll = performance.now(); S = read(); if (!settled || L.m) { s = S; } wake(); scheduleSettle(); }, { passive: true });
 document.addEventListener('visibilitychange', wake);
-addEventListener('touchstart', (e) => { touch = true; touchDown = true; clearTimeout(settleTimer); if (e.touches.length === 1) { poke(e.touches[0].clientX, e.touches[0].clientY); kick(e.touches[0].clientX, e.touches[0].clientY, 0, 0); } }, { passive: true });
+let lastTouchX = 0, lastTouchY = 0, lastTouchT = 0;
+addEventListener('touchstart', (e) => { touch = true; touchDown = true; clearTimeout(settleTimer); if (e.touches.length === 1) { const t = e.touches[0]; lastTouchX = t.clientX; lastTouchY = t.clientY; lastTouchT = e.timeStamp; poke(t.clientX, t.clientY); kick(t.clientX, t.clientY, 0, 0); } }, { passive: true });
+addEventListener('touchmove', (e) => {
+  if (s <= 7.9 || s >= 8.15 || e.touches.length !== 1) return;
+  const t = e.touches[0], dt = Math.max(8, e.timeStamp - lastTouchT) / 1000;
+  kick(t.clientX, t.clientY, (t.clientX - lastTouchX) / dt, (t.clientY - lastTouchY) / dt);
+  lastTouchX = t.clientX; lastTouchY = t.clientY; lastTouchT = e.timeStamp;
+}, { passive: true });
 addEventListener('touchend', () => { touchDown = false; scheduleSettle(); }, { passive: true });
 addEventListener('touchcancel', () => { touchDown = false; scheduleSettle(); }, { passive: true });
 addEventListener('wheel', () => { touch = false; }, { passive: true });
@@ -1299,18 +1323,18 @@ function startHold(e) {
   e.preventDefault();
   held = false;
   alive(); clean(); load(chats[turn]); if (studio && !calm) { lights(false, true); cam.to = LEAN; } // pod prstem světla zhasnou, po podržení se od tlačítka rozsvítí
-  hold.classList.add('down'); pulse();
+  hold.classList.add('down'); pulse(); sfx.click(true);
   spr.to = 1; wake();
   h0 = performance.now(); hr = requestAnimationFrame(holdFrame);
 }
 function endHold() {
   if (!hold.classList.contains('down')) return;
   cancelAnimationFrame(hr);
-  hold.classList.remove('down'); hold.style.setProperty('--k', '0');
+  hold.classList.remove('down'); hold.style.setProperty('--k', '0'); sfx.click(false);
   spr.to = 0; wake();
   if (!held) { cam.to = 0; lights(true); heroLoop(2600); }
 }
-const runDemo = () => answer(alive());
+const runDemo = () => { sfx.chime(); answer(alive()); };
 let hintT = 0;
 function pill(text) { hold.classList.toggle('longer', text !== 'Drž'); hold.firstElementChild.textContent = text; hold.style.setProperty('--far', '0px'); F.holdW = hold.offsetWidth; wake(); }
 function hint(e) { // krátké ťuknutí nestačí, tlačítko to řekne
@@ -1370,6 +1394,6 @@ addEventListener('load', () => setTimeout(async () => { for (const i of set.quer
 Promise.all([begun, document.fonts?.ready]).then(() => { layout(); liftOf = null; buildLift(); if (cur >= 0 && cur <= 4 && played === cur && !dawning) play(scenes[cur].at); measureIsland(); wake(); });
 // pro obsah pod záběrem na úvodní stránce
 export const film = {
-  L, R, END, DEEP, makeBeam, sun, swing, isl, styled, begun, calm, curve, studio, lend, shoot, letters, hang, follow, pose, aim, mix, project, matrix: screenMatrix, pace, ptr, go, wave, squeeze, snap, BLACK, dy: 0,
+  L, R, END, DEEP, makeBeam, sun, swing, isl, styled, begun, calm, curve, studio, lend, shoot, letters, hang, follow, pose, aim, mix, project, matrix: screenMatrix, pace, ptr, go, wave, squeeze, snap, BLACK, dy: 0, sfx,
   label, measureIsland, tint, wake, show, drawEnd, islandWork, idleIsland, fit: relayout, flash: (el) => blink(el), scene: () => scenes[cur], isSettled, onSettle: null, syncOver: null, after: null, over: false,
 };

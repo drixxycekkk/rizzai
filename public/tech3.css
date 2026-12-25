@@ -14,7 +14,14 @@
 }
 
 /* ---------- nadpisy; první písmeno lícuje s textem pod ním ---------- */
-h1, h2 { margin-left: -0.036em; }
+h1, h2 { margin-left: -0.036em; text-rendering: optimizeLegibility; font-feature-settings: 'ss01', 'cv01'; }
+/* choreografovaný nástup úvodu a hladké odzoomování boot obrazovky */
+.run .boot { transform: scale(1.04); transition: opacity 0.34s var(--glide), transform 0.42s var(--glide), visibility 0s 0.34s; }
+.run .hero-copy :is(h1, .lead, .ctas, .free-n) { animation: heroIn 0.72s var(--spring) both; }
+.run .hero-copy .lead { animation-delay: 0.07s; }
+.run .hero-copy .ctas { animation-delay: 0.14s; }
+.run .hero-copy .free-n { animation-delay: 0.2s; }
+@keyframes heroIn { from { opacity: 0; transform: translate3d(0, 18px, 0); } to { opacity: 1; transform: none; } }
 h1, .part .lang-h, #stB h2, .faq h2 { font-size: var(--f-a); letter-spacing: -0.04em; line-height: 0.97; }
 h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); letter-spacing: -0.038em; line-height: 0.99; }
 .cap h2 { display: block; margin: 0; } /* vysvětlení začíná vždycky pod nadpisem */
@@ -34,22 +41,35 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
 .lead { max-width: none; letter-spacing: -0.018em; line-height: 1.26; }
 .cap p { opacity: 0.84; }
 .fan-head .sub { color: rgba(0, 0, 0, 0.78); }
-.btn { height: 3.2em; padding: 0 1.65em; border-radius: 1.6em; font-size: var(--f-k); box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.22); transition: transform 0.22s var(--spring), background-color 0.2s, box-shadow 0.22s, color 0.2s; }
+.btn { position: relative; overflow: hidden; height: 3.2em; padding: 0 1.65em; border-radius: 1.6em; font-size: var(--f-k); box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.22); transition: transform 0.22s var(--spring), background-color 0.2s, box-shadow 0.22s, color 0.2s; }
+.btn::before { content: ''; position: absolute; inset: 0; background: radial-gradient(110px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.24), transparent 68%); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
 .btn-b { box-shadow: 0 12px 30px -10px rgba(0, 194, 245, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.48); }
 .btn:active, .isl-go:active { transform: scale(0.965); }
 @media (hover: hover) {
-  .btn:hover { transform: translateY(-1.5px); box-shadow: 0 16px 34px -12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
-  .btn-b:hover { transform: translateY(-1.5px); box-shadow: 0 16px 36px -10px rgba(0, 194, 245, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.58); }
+  .btn:hover { transform: translate3d(var(--tx, 0px), calc(var(--ty, 0px) - 1.5px), 0); box-shadow: 0 16px 34px -12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
+  .btn:hover::before { opacity: 1; }
+  .btn-b:hover { transform: translate3d(var(--tx, 0px), calc(var(--ty, 0px) - 1.5px), 0); box-shadow: 0 16px 36px -10px rgba(0, 194, 245, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.58); }
   .btn:active { transform: scale(0.965); }
 }
 .btn-sm { height: 2.67em; padding: 0 1.2em; border-radius: 1.4em; font-size: max(15px, var(--f-s)); }
 .tlink { font-size: var(--f-k); transition: opacity 0.2s, color 0.2s; }
 .brand img { transition: transform 0.36s var(--spring); }
 @media (hover: hover) { .brand:hover img { transform: translateY(-1.5px) scale(1.06); } }
-.nav .links a { position: relative; opacity: 0.82; transition: opacity 0.2s; }
-.nav .links a::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; opacity: 0; transform: scale(0.3); transition: opacity 0.2s, transform 0.28s var(--spring); }
-.nav .links a:hover, .nav .links a.on { opacity: 1; }
-.nav .links a:hover::after, .nav .links a.on::after { opacity: 0.9; transform: scale(1); }
+.nav .links { gap: 4px; }
+.nav .links a { position: relative; padding: 7px 13px; border-radius: 999px; opacity: 0.84; transition: opacity 0.2s, background-color 0.2s; }
+.nav .links a:hover, .nav .links a.on { opacity: 1; background: rgba(0, 0, 0, 0.065); }
+.night .nav .links a:hover, .night .nav .links a.on { background: rgba(255, 255, 255, 0.13); }
+.snd { flex: none; display: grid; place-items: center; width: 34px; height: 34px; margin-right: 10px; border-radius: 999px; opacity: 0.68; transition: opacity 0.2s, background-color 0.2s, transform 0.2s var(--spring); }
+.snd .snd-x { display: none; }
+.snd.muted .snd-w { display: none; }
+.snd.muted .snd-x { display: block; }
+@media (hover: hover) { .snd:hover { opacity: 1; background: rgba(0, 0, 0, 0.065); } .night .snd:hover { background: rgba(255, 255, 255, 0.13); } }
+.snd:active { transform: scale(0.92); }
+.kick-hint { display: inline-block; margin-top: 8px; font-size: max(13px, calc(0.86 * var(--f-s))); font-weight: 600; letter-spacing: -0.01em; color: rgba(0, 0, 0, 0.6); opacity: 0; transform: translate3d(0, 6px, 0); pointer-events: none; transition: opacity 0.4s, transform 0.4s var(--spring); }
+.kick-hint.on:not(.done) { opacity: 0.72; transform: none; }
+/* jemná hloubka nadpisů podle scrollu */
+:is(#sBenz, #sWork, #sFan, #sTalk, #sWhom) h2 { transform: translate3d(0, calc((1 - var(--sp, 1)) * 16px), 0); }
+:is(#sBenz, #sWork, #sFan, #sTalk, #sWhom) .sub { transform: translate3d(0, calc((1 - var(--sp, 1)) * 22px), 0); }
 .uvod .isl { overflow: hidden; box-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.38), inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
 .uvod button.isl-t { display: flex; align-items: center; gap: 6px; }
 .isl-t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -238,9 +258,11 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   .try-note { min-height: 3.4em; font-size: var(--f-t); }
   .on:not(.no3d) .try-note { margin-top: 4px; }
   .whos { flex-wrap: wrap; gap: 6px 8px; margin: 8px 0 0; padding: 0; overflow-x: visible; font-size: var(--f-s); }
-  .whos button { min-height: 32px; padding: 0.3em 0.78em; }
+  .snd { width: 32px; height: 32px; margin-left: auto; margin-right: 8px; }
+  .whos button { min-height: 32px; padding: 0.3em 0.78em; box-shadow: inset 0 0 0 1px rgba(0, 32, 52, 0.07); }
+  .whos button[aria-pressed='true'] { box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.35); }
   .chat { flex: 0 1 auto; margin-top: 12px; padding: 14px 12px 12px; border-radius: 26px; background: #fff; box-shadow: 0 14px 40px -16px rgba(0, 44, 70, 0.14), inset 0 0 0 1px rgba(0, 32, 52, 0.07); }
-  .try .who { margin-bottom: 4px; }
+  .try .who { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid rgba(0, 32, 52, 0.06); }
   .log { justify-content: flex-start; min-height: 2.6em; padding-top: 6px; }
   /* jazyky na mobilu: celý postup v telefonu do 659 bodů */
   .lang { padding-top: 66px; padding-bottom: 24px; gap: 16px; }
