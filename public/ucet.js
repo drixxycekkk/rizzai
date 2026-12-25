@@ -3,6 +3,7 @@
 // Po platbě se Stripe vrátí na /ucet?hotovo=1#t=…
 // Kdo používá stránku /napsat místo zkratky, dostane lístek podle čísla uloženého v prohlížeči.
 import { maskot } from './maskot.js';
+import { sfx } from './tech3-audio.js';
 import { story } from './pozvanka.js';
 const $ = (id) => document.getElementById(id);
 const KEY = 'codepsat_t';
@@ -168,7 +169,7 @@ function renderInvite(i, over) {
 $('inv-send').addEventListener('click', async () => {
   const text = `Nevíš, co odepsat? blynkr to napíše tak, jak píšeš ty. Ode mě máš ${invite.friend} ${odpovedi(invite.friend)} navíc.`;
   if (navigator.share) { try { await navigator.share({ text, url: invite.url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(invite.url); $('inv-send').textContent = 'Odkaz je zkopírovaný'; setTimeout(() => { $('inv-send').textContent = 'Poslat odkaz'; }, 2500); } catch { $('inv-state').textContent = invite.url; }
+  try { await navigator.clipboard.writeText(invite.url); sfx.chime(); $('inv-send').textContent = 'Odkaz je zkopírovaný'; setTimeout(() => { $('inv-send').textContent = 'Poslat odkaz'; }, 2500); } catch { $('inv-state').textContent = invite.url; }
 });
 let picture = null; // obrázek do storky; sdílení ho potřebuje mít hotový hned při klepnutí
 const draw = () => (picture ||= story({ qr: `/qr.svg?p=${invite.code}`, friend: invite.friend }).catch((e) => { picture = null; throw e; }));
@@ -215,6 +216,7 @@ $('about-save').addEventListener('click', async () => {
   const r = await post('api/about', { about: $('about-text').value });
   btn.disabled = false;
   if (r.ok) {
+    sfx.chime();
     account.about = r.data.about;
     $('about-text').value = r.data.about;
     state.textContent = nbsp(r.data.about ? 'Uloženo. Platí od další odpovědi.' : 'Smazáno. AI teď o tobě nic dalšího neví.');
@@ -275,6 +277,7 @@ $('state-go').addEventListener('click', () => {
 addEventListener('pageshow', (e) => { if (e.persisted && token) location.reload(); });
 
 $('tones').addEventListener('change', async (e) => {
+  sfx.tick();
   const input = e.target;
   const before = account?.tone;
   const state = $('tone-state');
@@ -300,6 +303,7 @@ async function setLearn(on) {
   $('learn-state').textContent = why(r, on ? 'Učení se teď nedá zapnout.' : 'Učení se teď nedá vypnout.');
 }
 $('learn-switch').addEventListener('change', () => {
+  sfx.tick();
   const on = $('learn-switch').checked;
   const l = account.learn;
   // něco už uložené je: nejdřív říct, že se to smaže
@@ -375,5 +379,6 @@ if (!token) {
 }
 
 function paid() {
+  sfx.chime();
   head('Hotovo, předplatné máš', viaWeb ? 'Nahraj další screenshot.' : 'Vrať se do chatu a podrž tlačítko.', 'smich');
 }

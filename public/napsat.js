@@ -2,12 +2,13 @@
 // a pošle na stejné /api/reply jako zkratka. Číslo z první odpovědi si stránka nechá v prohlížeči, takže i tady platí
 // odpovědi zdarma, předplatné a nastavení.
 import { maskot } from './maskot.js';
+import { sfx } from './tech3-audio.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'codepsat_web';
 const store = { get: () => { try { return localStorage.getItem(KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(KEY, v); } catch { /* soukromé okno */ } } };
 const odpovedi = (n) => (n === 1 ? 'odpověď' : n >= 2 && n <= 4 ? 'odpovědi' : 'odpovědí');
-const touch = matchMedia('(pointer: coarse)').matches;
+const touch = matchMedia('(pointer: coarse), (max-width: 700px)').matches;
 const face = maskot($('face'));
 
 if (!touch) {
@@ -76,6 +77,7 @@ let running = false;
 async function send() {
   if (!shot || running) return;
   running = true;
+  sfx.shutter();
   show({ head: 'Čtu chat…', mood: 'premysli', view: true, reading: true });
   scrollTo({ top: 0, behavior: 'smooth' });
   face.look(0, -0.5, 60000);
@@ -92,6 +94,7 @@ async function send() {
   running = false;
   if (d.id) store.set(d.id);
   if (d.reply) {
+    sfx.chime();
     $('reply').textContent = d.reply;
     $('copy').textContent = 'Zkopírovat';
     $('left').textContent = d.left === null || d.left === undefined ? '' : d.left > 0 ? `Zdarma ti ${d.left >= 2 && d.left <= 4 ? 'zbývají' : 'zbývá'} ${d.left}\u00a0${odpovedi(d.left)}.` : 'To byla poslední odpověď zdarma.';
@@ -142,6 +145,7 @@ $('copy').addEventListener('click', async () => {
   const text = $('reply').textContent;
   try {
     await navigator.clipboard.writeText(text);
+    sfx.chime();
     $('copy').textContent = 'Zkopírováno, stačí vložit';
     face.mood('smich');
     setTimeout(() => face.mood('klid'), 1800);
