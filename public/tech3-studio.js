@@ -242,15 +242,15 @@ void main(){
 
 const VS = `${HEAD}layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in float aM;
 uniform mat3 uR; uniform vec3 uT; uniform float uK, uF, uPress; uniform vec2 uHalf;
-out vec3 vW, vN, vP; flat out int vM; flat out vec3 vF;
+out vec3 vW, vN, vP; out float vPress; flat out int vM; flat out vec3 vF;
 void main(){
   vF = uR * vec3(0.0, 0.0, 1.0) * vec3(1.0, -1.0, 1.0);
   vec3 q = aP; if (aM > 4.5 && aM < 5.5) q.x += uPress;
   vec3 w = uR * q * uK + uT; float d = uF - w.z, n = 40.0, f = 12000.0;
   gl_Position = vec4(w.x / uHalf.x, -w.y / uHalf.y, ((f + n) / (f - n) * d - 2.0 * f * n / (f - n)) / uF, d / uF);
-  vW = w; vN = uR * aN; vP = q; vM = int(aM + 0.5);
+  vW = w; vN = uR * aN; vP = q; vPress = uPress; vM = int(aM + 0.5);
 }`;
-const FS = `${HEAD}in vec3 vW, vN, vP; flat in int vM; flat in vec3 vF; out vec4 o;
+const FS = `${HEAD}in vec3 vW, vN, vP; in float vPress; flat in int vM; flat in vec3 vF; out vec4 o;
 uniform float uF, uNight, uSheen, uWhite, uFine;
 ${PAINT}
 float rect(vec2 p, vec2 h, float s){ vec2 q = smoothstep(h + s, h - s, abs(p)); return q.x * q.y; }
@@ -299,10 +299,14 @@ void main(){
   }
   if (vM == 3) { o = vec4(vec3(0.02, 0.024, 0.03), 1.0); return; }
   vec3 c;
-  if (vM == 4) c = vec3(0.007, 0.008, 0.010) * (0.5 + 1.5 * max(n.y * 0.5 + 0.5, 0.0)) + env(reflect(-v, n), 0.30 + bend) * (0.035 + 0.34 * fr);
-  else if (vM == 6) c = vec3(0.003, 0.005, 0.010) + env(reflect(-v, n), 0.02) * vec3(0.08, 0.12, 0.22) * (1.0 + 4.0 * fr);
-  else { // černý titan (Matte Space Black): hluboká černá s čistým odleskem na hranách
-    vec3 f0 = vM == 7 ? vec3(0.11, 0.115, 0.135) : vec3(0.065, 0.070, 0.082), acc = vec3(0.0);
+  if (vM == 4) {
+    vec3 rimBack = mix(vec3(0.08, 0.72, 0.96), vec3(0.85, 0.92, 0.98), uWhite) * mix(uDeep, 1.0, Q) * (1.0 - uNight);
+    c = vec3(0.007, 0.008, 0.010) * (0.5 + 1.5 * max(n.y * 0.5 + 0.5, 0.0)) + env(reflect(-v, n), 0.30 + bend) * (0.035 + 0.34 * fr) + rimBack * pow(1.0 - nv, 4.0) * 0.16;
+  } else if (vM == 6) {
+    vec3 arRing = pow(1.0 - nv, 3.5) * vec3(0.18, 0.45, 0.85);
+    c = vec3(0.003, 0.005, 0.010) + env(reflect(-v, n), 0.02) * vec3(0.10, 0.16, 0.34) * (1.0 + 4.0 * fr) + arRing * (0.35 + 0.65 * Q);
+  } else { // černý titan (Matte Space Black): hluboká černá s čistým odleskem na hranách
+    vec3 f0 = vM == 7 ? vec3(0.11, 0.115, 0.135) : vM == 5 ? vec3(0.085, 0.095, 0.115) + vec3(0.06, 0.12, 0.16) * clamp(vPress / 2.7, 0.0, 1.0) : vec3(0.065, 0.070, 0.082), acc = vec3(0.0);
     if (uFine < 0.5) {
       acc = env(reflect(-v, n), 0.10 + bend);
     } else {

@@ -32,7 +32,7 @@ const px = (n) => `${n.toFixed(2)}px`;
 // ---------- prvky ----------
 const set = $('set'), canvas = $('gl'), screen = $('screen'), app = $('app'), lift = $('lift'), frame = $('frame');
 const thr = $('thr'), field = $('field'), send = $('send'), paste = $('paste'), island = $('island'), ntf = $('ntf'), flash = $('flash'), squish = $('squish');
-const hold = $('hold'), cue = $('cue'), isl = $('isl'), islT = $('islT'), linksBox = document.querySelector('.links'), sndBtn = $('snd'), kickHint = $('kickHint');
+const hold = $('hold'), cue = $('cue'), spinHint = $('spinHint'), isl = $('isl'), islT = $('islT'), linksBox = document.querySelector('.links'), sndBtn = $('snd'), kickHint = $('kickHint');
 if (sndBtn) {
   const syncSnd = () => { const m = sfx.muted(); sndBtn.classList.toggle('muted', m); sndBtn.setAttribute('aria-pressed', String(!m)); };
   syncSnd();
@@ -508,7 +508,16 @@ function setLids(open) { // 1 = otevřené, 0 = zavřené
 let s = 0, S = 0, v = 0, DT = 0.016, booted = false;
 const spr = { press: 0, vp: 0, to: 0, kick: 0, vk: 0 }; // zmáčknuté tlačítko a odskok telefonu
 const ptr = { x: 0, y: 0, tx: 0, ty: 0, cx: 0, cy: 0, t: 0 };
-let spin = 0; // úvodní otočka
+let spin = 0, spinX = 0, spinXV = 0; // úvodní otočka a 360° prohlížení telefonu
+const drag = { on: false, lock: 0, x: 0, y: 0, lx: 0, ly: 0, lt: 0, holdUntil: 0, lastTick: 0 };
+let spinHintShown = false;
+const dismissSpinHint = () => { spinHint?.classList.add('done'); spinHint?.classList.remove('on'); };
+function inHeroPhone(cx, cy) {
+  if (!studio || !booted || away || s >= 0.25 || !P[0]) return false;
+  const pts = [[-215, -445], [215, 445], [-215, 445], [215, -445]].map(([x, y]) => project(P[0], { x, y, z: 0 }, L.vw, L.vh));
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+  return cx >= Math.min(...xs) - 28 && cx <= Math.max(...xs) + 28 && cy >= Math.min(...ys) - 24 && cy <= Math.max(...ys) + 24;
+}
 const cam = { x: 0, v: 0, to: 0 }; // přiblížení k akčnímu tlačítku: 1 = úvod zblízka, LEAN = kamera se nakloní, když ho držíš, 0 = celý záběr
 const LEAN = 0.2;
 let yaw = 0;  // jak je telefon natočený, podle toho odpověď vystoupí rovně před něj
@@ -535,7 +544,7 @@ function drawPhone(now) {
   // drobný pohyb v klidu a natočení za kurzorem, u hotové odpovědi se srovná
   const A = calm || L.m ? 0 : 1 - ease(seg(s, 3, 3.9));
   p.ry += (Math.sin(now * 0.00068) * 1.9 + ptr.x * 5) * rad * A + (spin + spr.kick) * rad;
-  p.rx += (Math.cos(now * 0.00052) * 1.1 - ptr.y * 3.4) * rad * A;
+  p.rx += (Math.cos(now * 0.00052) * 1.1 - ptr.y * 3.4) * rad * A + spinX * rad;
   p.y += Math.sin(now * 0.0009) * 3 * A;
   p.press = spr.press * 2.7; yaw = p.ry;
   p.shadow = 1 - seg(dive, 0, 0.4);
@@ -694,6 +703,7 @@ function draw(now) {
   show($('sHero'), hero > 0);
   $('sHero').style.opacity = hero;
   if (cue) { show(cue, s < 0.16); cue.style.opacity = clamp(1 - s / 0.14); }
+  if (spinHint) { const shOn = s < 0.16 && !spinHint.classList.contains('done'); show(spinHint, shOn); spinHint.style.opacity = shOn ? clamp(1 - s / 0.14) : 0; }
   if (hero > 0 && ph) {
     const [x, y] = project(ph.p, { x: ACTION.x - 5, y: ACTION.y, z: 0 }, vw, vh), far = Math.max(0, x - 14 - project(ph.p, { x: ACTION.x, y: ACTION.y, z: -23 }, vw, vh)[0]);
     button.x = x; button.y = y;
@@ -1003,6 +1013,7 @@ async function answer(ok) { // tlačítko je dole: světlo, snímek a za chvilku
 async function dawn() {
   const ok = alive();
   dawning = true; clean(); load(chats[turn]); lights(false, true);
+  if (!spinHintShown && !L.m) { spinHintShown = true; setTimeout(() => { if (!spinHint?.classList.contains('done') && s < 0.16) spinHint?.classList.add('on'); }, 1800); }
   while (ok() && lidBusy) await sleep(40);
   if (ok()) { lamp.glow = 1; wake(); await sleep(760); } // displej se rozzáří, přišla zpráva
   if (ok()) { spr.to = 1; wake(); await sleep(130); }
@@ -1012,6 +1023,7 @@ async function dawn() {
 async function heroLoop(first = 1100) { // v úvodu běží ukázka dokola
   const ok = alive();
   clean(); load(chats[turn]);
+  if (!spinHintShown && !L.m) { spinHintShown = true; setTimeout(() => { if (!spinHint?.classList.contains('done') && s < 0.16) spinHint?.classList.add('on'); }, 1800); }
   await sleep(first); if (!ok()) return;
   if (!(await beatPress(ok))) return;
   await sleep(320); if (!ok()) return;
@@ -1176,7 +1188,21 @@ function step(dt) {
   const pr = spr.to ? 900 : 620, dr = spr.to ? 44 : 30;
   spr.vp += ((spr.to - spr.press) * pr - spr.vp * dr) * dt; spr.press += spr.vp * dt;
   spr.vk += (-spr.kick * 190 - spr.vk * 13 + (spr.to - spr.press) * 260) * dt; spr.kick += spr.vk * dt;
-  if (spin) { spinV += (-spin * 34 - spinV * 9.4) * dt; spin += spinV * dt; if (Math.abs(spin) < 0.02 && Math.abs(spinV) < 0.1) spin = 0; }
+  if (drag.on && drag.lock === 1) {
+    // přímá kontrola uživatele při tažení
+  } else if (performance.now() < drag.holdUntil && s < 0.12) {
+    spin += spinV * dt; spinV *= Math.exp(-3.2 * dt);
+    spinX += spinXV * dt; spinXV *= Math.exp(-4.5 * dt);
+    spinX = clamp(spinX, -24, 24);
+    const tick = Math.round(spin / 45);
+    if (tick !== drag.lastTick) { drag.lastTick = tick; if (Math.abs(spinV) > 25) sfx.tick(); }
+  } else if (spin || spinV || spinX || spinXV) {
+    if (Math.abs(spin) > 180) spin = ((spin + 180) % 360 + 360) % 360 - 180;
+    spinV += (-spin * 34 - spinV * 9.4) * dt; spin += spinV * dt;
+    spinXV += (-spinX * 36 - spinXV * 9.8) * dt; spinX += spinXV * dt;
+    if (Math.abs(spin) < 0.02 && Math.abs(spinV) < 0.1) { spin = 0; spinV = 0; }
+    if (Math.abs(spinX) < 0.02 && Math.abs(spinXV) < 0.1) { spinX = 0; spinXV = 0; }
+  }
   const kc = cam.to > cam.x ? 16 : 27; cam.v += ((cam.to - cam.x) * kc - cam.v * 2 * Math.sqrt(kc)) * dt; cam.x += cam.v * dt; // kriticky tlumená: dojede a nepřekmitne
   ptr.x += (ptr.tx - ptr.x) * Math.min(1, dt * 5); ptr.y += (ptr.ty - ptr.y) * Math.min(1, dt * 5);
   lamp.glow *= Math.exp(-dt * 4.5);
@@ -1206,7 +1232,7 @@ function loop(now) {
   const n = Math.ceil(dt / 0.009);
   for (let k = 0; k < n; k++) step(dt / n);
   // v klidu se telefon jen zlehka vznáší, na to stačí každý druhý snímek
-  const still = !busy && !beam.on && !sun.busy && Math.abs(cam.to - cam.x) < 0.0006 && s === S && Math.abs(v) < 0.01 && !spin && !spr.to && Math.abs(spr.vp) < 0.01 && Math.abs(spr.kick) < 0.02 && now >= ntfT && Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) < 0.004 && !lifted.some((l) => Math.abs(l.on - l.p) > 0.01);
+  const still = !busy && !beam.on && !sun.busy && Math.abs(cam.to - cam.x) < 0.0006 && s === S && Math.abs(v) < 0.01 && !spin && !spinX && !drag.on && Math.abs(spinV) < 0.1 && Math.abs(spinXV) < 0.1 && performance.now() >= drag.holdUntil && !spr.to && Math.abs(spr.vp) < 0.01 && Math.abs(spr.kick) < 0.02 && now >= ntfT && Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) < 0.004 && !lifted.some((l) => Math.abs(l.on - l.p) > 0.01);
   if (L.m && Math.abs(v) >= 0.01 && S === prevS) v = 0;
   rest = !calm && !L.m && still && !rest; // s omezeným pohybem je snímek často jediný, ten se musí nakreslit
   if (!rest) draw(now);
@@ -1228,24 +1254,94 @@ addEventListener('load', () => setTimeout(settle, 700));
 addEventListener('scroll', () => { lastScroll = performance.now(); S = read(); if (!settled || L.m) { s = S; } wake(); scheduleSettle(); }, { passive: true });
 document.addEventListener('visibilitychange', wake);
 let lastTouchX = 0, lastTouchY = 0, lastTouchT = 0;
-addEventListener('touchstart', (e) => { touch = true; touchDown = true; clearTimeout(settleTimer); if (e.touches.length === 1) { const t = e.touches[0]; lastTouchX = t.clientX; lastTouchY = t.clientY; lastTouchT = e.timeStamp; poke(t.clientX, t.clientY); kick(t.clientX, t.clientY, 0, 0); } }, { passive: true });
+addEventListener('touchstart', (e) => {
+  touch = true; touchDown = true; clearTimeout(settleTimer);
+  if (e.touches.length === 1) {
+    const t = e.touches[0];
+    lastTouchX = t.clientX; lastTouchY = t.clientY; lastTouchT = e.timeStamp;
+    if (!e.target.closest('a, button, header, .isl') && inHeroPhone(t.clientX, t.clientY)) {
+      Object.assign(drag, { on: true, lock: 0, x: t.clientX, y: t.clientY, lx: t.clientX, ly: t.clientY, lt: e.timeStamp, holdUntil: 0, lastTick: Math.round(spin / 45) });
+    }
+    poke(t.clientX, t.clientY); kick(t.clientX, t.clientY, 0, 0);
+  }
+}, { passive: true });
+addEventListener('touchmove', (e) => {
+  if (drag.on && e.touches.length === 1) {
+    const t = e.touches[0];
+    if (drag.lock === 0) {
+      const tx = t.clientX - drag.x, ty = t.clientY - drag.y;
+      if (Math.hypot(tx, ty) < 9) return;
+      if (Math.abs(tx) > Math.abs(ty) * 1.35) { drag.lock = 1; spinV = 0; dismissSpinHint(); }
+      else { drag.on = false; drag.lock = -1; return; }
+    }
+    if (drag.lock === 1) {
+      e.preventDefault();
+      const dx = t.clientX - drag.lx, dt = Math.max(8, e.timeStamp - drag.lt) / 1000;
+      spin += dx * 0.58;
+      spinV = lerp(spinV, clamp((dx * 0.58) / dt, -760, 760), 0.45);
+      const tick = Math.round(spin / 45);
+      if (tick !== drag.lastTick) { drag.lastTick = tick; sfx.tick(); }
+      drag.lx = t.clientX; drag.lt = e.timeStamp;
+      wake();
+    }
+  }
+}, { passive: false });
 addEventListener('touchmove', (e) => {
   if (s <= 7.9 || s >= 8.15 || e.touches.length !== 1) return;
   const t = e.touches[0], dt = Math.max(8, e.timeStamp - lastTouchT) / 1000;
   kick(t.clientX, t.clientY, (t.clientX - lastTouchX) / dt, (t.clientY - lastTouchY) / dt);
   lastTouchX = t.clientX; lastTouchY = t.clientY; lastTouchT = e.timeStamp;
 }, { passive: true });
-addEventListener('touchend', () => { touchDown = false; scheduleSettle(); }, { passive: true });
-addEventListener('touchcancel', () => { touchDown = false; scheduleSettle(); }, { passive: true });
+const endTouchDrag = () => {
+  if (drag.on) {
+    if (drag.lock === 1) { drag.holdUntil = performance.now() + 1400; wake(); }
+    drag.on = false; drag.lock = 0;
+  }
+  touchDown = false; scheduleSettle();
+};
+addEventListener('touchend', endTouchDrag, { passive: true });
+addEventListener('touchcancel', endTouchDrag, { passive: true });
 addEventListener('wheel', () => { touch = false; }, { passive: true });
 addEventListener('keydown', () => { touch = false; });
+addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch' || e.button || e.target.closest('a, button, header, .isl, .rail, .hero-copy') || !inHeroPhone(e.clientX, e.clientY)) return;
+  e.preventDefault();
+  Object.assign(drag, { on: true, lock: 1, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, lt: e.timeStamp, holdUntil: 0, lastTick: Math.round(spin / 45) });
+  spinV = spinXV = 0;
+  body.classList.add('spinning');
+  dismissSpinHint();
+  wake();
+});
+const endPtrDrag = () => {
+  if (!drag.on || drag.lock !== 1 || !body.classList.contains('spinning')) return;
+  drag.on = false; drag.lock = 0;
+  body.classList.remove('spinning');
+  drag.holdUntil = performance.now() + (Math.abs(spin) > 30 || Math.abs(spinV) > 70 ? 1500 : 120);
+  wake();
+};
+addEventListener('pointerup', endPtrDrag);
+addEventListener('pointercancel', endPtrDrag);
 if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', (e) => {
+  if (drag.on && drag.lock === 1 && e.pointerType !== 'touch') {
+    const dx = e.clientX - drag.lx, dy = e.clientY - drag.ly, dt = Math.max(8, e.timeStamp - drag.lt) / 1000;
+    spin += dx * 0.45;
+    spinX = clamp(spinX - dy * 0.18, -24, 24);
+    spinV = lerp(spinV, clamp((dx * 0.45) / dt, -720, 720), 0.45);
+    spinXV = lerp(spinXV, clamp((-dy * 0.18) / dt, -240, 240), 0.45);
+    const tick = Math.round(spin / 45);
+    if (tick !== drag.lastTick) { drag.lastTick = tick; sfx.tick(); }
+    drag.lx = e.clientX; drag.ly = e.clientY; drag.lt = e.timeStamp;
+    wake();
+    return;
+  }
+  if (!drag.on) body.classList.toggle('can-spin', !L.m && s < 0.25 && !away && !e.target.closest('a, button, header, .isl, .rail, .hero-copy') && inHeroPhone(e.clientX, e.clientY));
   const dt = Math.max(8, e.timeStamp - ptr.t) / 1000, vx = (e.clientX - ptr.cx) / dt, vy = (e.clientY - ptr.cy) / dt;
   ptr.t = e.timeStamp; ptr.cx = e.clientX; ptr.cy = e.clientY;
   ptr.tx = (e.clientX / innerWidth) * 2 - 1; ptr.ty = (e.clientY / innerHeight) * 2 - 1;
   poke(e.clientX, e.clientY); kick(e.clientX, e.clientY, vx, vy);
   if (!calm && !away && (scenes[cur]?.dark || s > 8.9)) wake();
 }, { passive: true });
+for (const id of ['c0', 'c1', 'c3']) $(id)?.addEventListener('pointerenter', (e) => { if (e.currentTarget.classList.contains('told') && settled) sfx.tick(); });
 let rz = 0;
 // Safari se při změně rozměrů drží zastávky, na které zrovna stojí. Proto se přitahování na chvíli vypne a pak znovu vybere tu nejbližší.
 let snapT = 0;

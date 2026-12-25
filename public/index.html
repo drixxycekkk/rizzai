@@ -113,7 +113,7 @@
           <p class="paste" id="paste">Vložit</p>
         </div>
         <div class="island" id="island"><img src="img/logo.webp" width="320" height="320" alt=""><i class="spin"></i><i class="ok"></i></div>
-        <div class="st"><span>21:14</span><svg viewBox="0 0 78 14" width="78" height="14"><g class="sig" fill="#fff"><rect y="8" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="7" rx="1"/><rect x="10" y="3.5" width="3" height="9.5" rx="1"/><rect x="15" y="1" width="3" height="12" rx="1"/></g><g fill="#fff"><path d="M33 3.1c2.3 0 4.4.9 6 2.4l1.3-1.4A10.6 10.6 0 0 0 33 1.2c-2.8 0-5.4 1.1-7.3 2.9L27 5.5a8.7 8.7 0 0 1 6-2.4Zm0 4.3c1.2 0 2.3.5 3.1 1.2l1.3-1.4a6.5 6.5 0 0 0-8.8 0l1.3 1.4c.8-.7 1.9-1.2 3.1-1.2Zm0 5.6 2-2.1a2.9 2.9 0 0 0-4 0l2 2.1Z"/><rect x="50.2" y="2.7" width="17.6" height="8.6" rx="2.2"/><path d="M73 5v4c.9-.3 1.5-1.1 1.5-2S73.9 5.3 73 5Z" opacity=".5"/></g><rect x="48.5" y="1" width="23" height="12" rx="3.8" fill="none" stroke="#fff" stroke-opacity=".4"/></svg></div>
+        <div class="st"><span id="hero-clock">21:14</span><svg viewBox="0 0 78 14" width="78" height="14"><g class="sig" fill="#fff"><rect y="8" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="7" rx="1"/><rect x="10" y="3.5" width="3" height="9.5" rx="1"/><rect x="15" y="1" width="3" height="12" rx="1"/></g><g fill="#fff"><path d="M33 3.1c2.3 0 4.4.9 6 2.4l1.3-1.4A10.6 10.6 0 0 0 33 1.2c-2.8 0-5.4 1.1-7.3 2.9L27 5.5a8.7 8.7 0 0 1 6-2.4Zm0 4.3c1.2 0 2.3.5 3.1 1.2l1.3-1.4a6.5 6.5 0 0 0-8.8 0l1.3 1.4c.8-.7 1.9-1.2 3.1-1.2Zm0 5.6 2-2.1a2.9 2.9 0 0 0-4 0l2 2.1Z"/><rect x="50.2" y="2.7" width="17.6" height="8.6" rx="2.2"/><path d="M73 5v4c.9-.3 1.5-1.1 1.5-2S73.9 5.3 73 5Z" opacity=".5"/></g><rect x="48.5" y="1" width="23" height="12" rx="3.8" fill="none" stroke="#fff" stroke-opacity=".4"/></svg></div>
         <svg class="squish" id="squish" viewBox="0 0 12 170" width="12" height="170"><path d="M0 0C0 34 11 40 11 85S0 136 0 170Z"/></svg>
         <i class="homebar"></i>
         <div class="flash" id="flash"></div>
@@ -160,6 +160,7 @@
       </div>
       <button class="hold" id="hold" type="button" aria-label="Podrž akční tlačítko a spusť ukázku"><span>Drž</span><i></i></button>
       <button class="cue" id="cue" type="button" aria-label="Posunout dolů"><span>Scrolluj</span><i></i></button>
+      <span class="spin-hint" id="spinHint" aria-hidden="true"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6"/><path d="M16.5 4.2v3.3h-3.3"/></svg>Otoč telefonem</span>
     </section>
 
     <section class="sc steps" id="sSteps">
@@ -251,7 +252,7 @@
     <i class="at" id="pridat"></i><i class="at at2" id="cena"></i><i class="at at3" id="pozvi"></i>
     <div class="pin" id="pin">
       <img class="still" src="img/akcni.webp" width="1600" height="1000" alt="Akční tlačítko na boku iPhonu, hned nad hlasitostí" loading="lazy" decoding="async">
-      <p class="tag" id="tag" aria-hidden="true"><span>Akční tlačítko</span><i></i></p>
+      <button class="tag" id="tag" type="button" aria-label="Vyzkoušej akční tlačítko"><span>Akční tlačítko</span><i></i></button>
       <div class="st-t" id="stA">
         <h2>Máš&nbsp;ho zaplacené, tak&nbsp;ať&nbsp;maká</h2>
         <p class="sub">Zatím ti nejspíš jen vypíná zvuk. Za&nbsp;minutu už bude odepisovat za&nbsp;tebe.</p>

@@ -300,7 +300,11 @@ async function answer(tone) {
   else note('Napsala to AI podle jediné tvojí zprávy, v\u00a0telefonu jich uvidí celou obrazovku. Nic jsme si neuložili.', 'Zní to jako ty?');
 }
 
-function clock() { const d = new Date(); $('try-clock').textContent = $('qr-clock').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; } // na telefonu je opravdu tolik, kolik je
+function clock() {
+  const d = new Date(), nowStr = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  $('try-clock').textContent = $('qr-clock').textContent = nowStr;
+  const hc = $('hero-clock'); if (hc) hc.textContent = nowStr;
+} // na telefonu je opravdu tolik, kolik je
 clock(); setInterval(clock, 15000);
 const word = (text, data) => { const b = el('button', '', text); b.type = 'button'; Object.assign(b.dataset, data); return b; };
 function again(first) {
@@ -348,7 +352,12 @@ const kb = $('kb'), field = $('try-text');
   const flash = (i) => { if (!i) return; clearTimeout(i.t); i.classList.add('on'); i.t = setTimeout(() => i.classList.remove('on'), 130); };
   const plain = (c) => c.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const NAMED = { Backspace: '[data-do=back]', Enter: '[data-do=send]', ' ': '[data-do=space]', Shift: '[data-do=shift]' };
-  field.addEventListener('keydown', (e) => { if (!tel) return; const k = plain(e.key); flash(at(NAMED[e.key] || (/^[a-z]$/.test(k) ? `[data-k=${k}]` : e.key.length === 1 ? '.n' : '#nic'))); });
+  field.addEventListener('keydown', (e) => {
+    if (!tel) return;
+    if (e.key.length === 1 || e.key === 'Backspace') { sfx.key(); Z.vk += 1.5; Z.wake(); }
+    const k = plain(e.key);
+    flash(at(NAMED[e.key] || (/^[a-z]$/.test(k) ? `[data-k=${k}]` : e.key.length === 1 ? '.n' : '#nic')));
+  });
   field.addEventListener('focus', () => { if (L.m) html.classList.add('jump'); });
   field.addEventListener('blur', () => { if (L.m) html.classList.remove('jump'); });
   kb.addEventListener('pointerdown', (e) => { // pole si nechá kurzor, jako když ťukáš na skutečnou
@@ -356,6 +365,7 @@ const kb = $('kb'), field = $('try-text');
     const i = e.target.closest('i');
     if (!i || below !== 'write') return;
     sfx.key();
+    if (tel) { Z.vk += 1.5; Z.wake(); }
     flash(i);
     let t = field.value; const up = kb.classList.contains('up'), last = t.slice(-1);
     if (i.dataset.k) { t += up ? i.dataset.k.toUpperCase() : i.dataset.k; kb.classList.remove('up'); }
@@ -551,6 +561,50 @@ function pinLight() {
   }, 110);
   setTimeout(() => { K.to = 0; K.wake(); }, 420);
 }
+const TAG_REPLIES = [
+  'jsem za rohem, dej mi 5\u00a0min',
+  'promiň, měl jsem poradu (spal jsem)',
+  'jo jasně, zítra v\u00a07 platí',
+  'neboj, už jsem na cestě',
+  'dneska to nedám, ale v\u00a0pátek jsem tvůj',
+];
+let tagIdx = 0, tagDown = false;
+function pressMacro() {
+  if (tagDown || !K.on || tag.classList.contains('off') || K.t < -0.3 || K.t > 0.38) return;
+  tagDown = true;
+  tag.classList.add('down');
+  K.hit = true; K.to = 1; K.next = performance.now() + 9000;
+  sfx.click(true);
+  if (film.studio && !calm) dusk(true);
+  K.wake();
+}
+function fireMacro() {
+  if (!tagDown) return;
+  tagDown = false;
+  tag.classList.remove('down');
+  K.to = 0; K.hit = false; K.vk += 3.2;
+  sfx.click(false); sfx.shutter();
+  if (L.m) {
+    K.beam.start(K.bx, K.by, [], () => dusk(false));
+    K.beam.flipT = setTimeout(() => { pinned.classList.remove('night'); }, 220);
+  } else {
+    pinned.classList.remove('night');
+    K.beam.start(K.bx, K.by, lines, () => dusk(false));
+  }
+  K.wake();
+  setTimeout(() => { sfx.chime(); toast('blynkr · Zkopírováno', TAG_REPLIES[tagIdx++ % TAG_REPLIES.length], 3400); }, 220);
+}
+tag.addEventListener('pointerdown', (e) => { if (!e.button) { e.preventDefault(); pressMacro(); } });
+tag.addEventListener('pointerup', fireMacro);
+tag.addEventListener('pointercancel', fireMacro);
+tag.addEventListener('pointerleave', fireMacro);
+tag.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) { pressMacro(); setTimeout(fireMacro, 180); } } });
+pinned.addEventListener('pointerdown', (e) => {
+  if (e.button || e.target.closest('a, button') || tag.classList.contains('off') || !K.on || K.t < -0.3 || K.t > 0.38) return;
+  if (Math.hypot(e.clientX - K.bx, e.clientY - K.by) < 68) { e.preventDefault(); pressMacro(); }
+});
+addEventListener('pointerup', () => { if (tagDown) fireMacro(); });
+addEventListener('pointercancel', () => { if (tagDown) fireMacro(); });
 function pinStep(dt) {
   spring(K, dt); pinLight();
   K.busy = K.hit || K.beam.on || film.sun.busy;
