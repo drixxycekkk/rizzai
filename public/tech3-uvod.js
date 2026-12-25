@@ -599,16 +599,87 @@ function stages(o) {
   pinned.style.setProperty('--n', film.studio ? (n > 1 ? n + 0.42 : 1.3) : 1);
   pinned.style.setProperty('--iv', plan.price ? 2 : 1);
   K.end = n > 1 ? n + 0.42 : 1.3;
+  if (railReady) buildRail();
 }
+var railReady = false;
 stages({ price: true, inv: true });
 
 // ---------- scroll: která část je na řadě ----------
-const faq = $('otazky');
+const faq = $('otazky'), islProg = $('islProg'), rail = $('rail'), islM = $('islM');
 const parts = [
   { el: trySec, name: 'Zkus to', bg: '#F3F9FC' }, { el: pinned, name: 'Akční tlačítko', bg: '#00C2F5' },
   { el: faq, name: 'Otázky', bg: '#ffffff' },
 ];
 const last = $('endbox');
+const allChapters = [
+  { id: 'top', label: 'Úvod', at: 0 },
+  { id: 'jak', label: 'Jak to funguje', at: 1 },
+  { id: 'v-realu', label: 'Benzínka', at: 5 },
+  { id: 'kdekoliv', label: 'Kdekoliv', at: 6 },
+  { id: 'prace', label: 'Práce', at: 7 },
+  { id: 'jako-ty', label: 'Jako ty', at: 8 },
+  { id: 'komu', label: 'Komu píšeš', at: 9 },
+  { id: 'zkus', label: 'Zkus to', el: trySec },
+  { id: 'pridat', label: 'Akční tlačítko', el: $('pridat') },
+  { id: 'cena', label: 'Cena', el: $('cena'), need: () => plan.price },
+  { id: 'pozvi', label: 'Pozvi kamaráda', el: $('pozvi'), need: () => plan.inv },
+  { id: 'otazky', label: 'Otázky', el: faq },
+  { id: 'endbox', label: 'Hotovo', el: last },
+];
+let chapters = [], railBtns = [], curChapter = 0;
+function buildRail() {
+  if (!rail) return;
+  chapters = allChapters.filter((c) => !c.need || c.need());
+  railBtns = chapters.map((c) => {
+    const b = el('button');
+    b.type = 'button';
+    b.setAttribute('aria-label', c.label);
+    b.append(el('i'), el('span', '', c.label));
+    b.addEventListener('click', () => film.go(c.el || c.at));
+    return b;
+  });
+  rail.replaceChildren(...railBtns);
+}
+const chapterTop = (c) => (c.el ? c.el.getBoundingClientRect().top + scrollY + (c.id === 'endbox' ? L.vh : 0) : c.at * L.sh);
+function updateRailAndIsland(y) {
+  if (islProg) {
+    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    islProg.style.setProperty('--p', clamp(y / max, 0, 1).toFixed(4));
+  }
+  let idx = 0;
+  for (let i = 0; i < chapters.length; i++) {
+    if (chapterTop(chapters[i]) <= y + L.sh * 0.42) idx = i;
+  }
+  curChapter = idx;
+  railBtns.forEach((b, i) => {
+    if (i === idx) b.setAttribute('aria-current', 'true');
+    else b.removeAttribute('aria-current');
+  });
+  const activeId = chapters[idx]?.id;
+  if (islM) {
+    for (const a of islM.querySelectorAll('a[href^="#"]')) {
+      const h = a.hash.slice(1);
+      const on = h === activeId
+        || (h === 'jak' && ['jak', 'v-realu', 'kdekoliv', 'prace', 'jako-ty'].includes(activeId))
+        || (h === 'cena' && ['cena', 'pozvi'].includes(activeId));
+      a.classList.toggle('on', on);
+    }
+  }
+}
+railReady = true;
+buildRail();
+addEventListener('keydown', (e) => {
+  if (L.m || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
+  if (!chapters.length) return;
+  const next = clamp(curChapter + (e.key === 'ArrowDown' ? 1 : -1), 0, chapters.length - 1);
+  if (next === curChapter) return;
+  e.preventDefault();
+  const c = chapters[next];
+  film.go(c.el || c.at);
+});
 /** Když nad čtenářem něco přibude nebo zmizí, stránka se posune o stejný kus, takže čte dál na stejném místě. */
 function keep(change) {
   const at = [...parts.map((p) => p.el), last].findLast((e) => e.getClientRects().length && e.getBoundingClientRect().top < innerHeight / 2), y = at?.getBoundingClientRect().top;
@@ -680,15 +751,17 @@ function scrolled() {
   film.over = !!now;
   html.classList.toggle('under', y > top + 2);
   html.classList.toggle('dim', now?.bg === '#000000');
-  if (now?.name !== part?.name) { part = now; const a = now || film.scene(); if (a) { film.label(a.name || 'blynkr'); film.tint(a); } }
+  updateRailAndIsland(y);
+  if (now?.name !== part?.name || !now) { part = now; const a = now || film.scene(); if (a) { film.label(a.name || 'blynkr'); film.tint(a); } }
 }
 const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(scrolled); } };
 addEventListener('scroll', onScroll, { passive: true });
 /** Při změně velikosti okna nebo otočení telefonu zůstane čtenář u toho, co zrovna čte. */
 film.spot = () => { if (spot) scrollTo({ top: spot.e.getBoundingClientRect().top + scrollY + spot.k * (spot.e === pinned ? L.vh : spot.e.offsetHeight), behavior: 'instant' }); return !!spot; };
+film.syncOver = scrolled;
 film.onSettle = () => { if (K.on) { pinLight(); K.wake(); } };
-film.after = () => { tryLayout(); studioLayout(); part = null; scrolled(); };
-film.begun.then(() => { tryLayout(); studioLayout(); scrolled(); });
+film.after = () => { tryLayout(); studioLayout(); buildRail(); part = null; scrolled(); };
+film.begun.then(() => { tryLayout(); studioLayout(); buildRail(); scrolled(); });
 
 // ---------- otázky: chat, ve kterém odpovídá blynkr sám za sebe ----------
 {
@@ -704,7 +777,9 @@ film.begun.then(() => { tryLayout(); studioLayout(); scrolled(); });
   pills.append(...list.map((x) => x.b)); // otázky drží přesné pořadí na počítači i na mobilu
   /** Co se do chatu nevejde, nahoře zmizí, jako když se odroluje. Bubliny, které v něm zrovna jsou, zešednou. */
   function trim() {
-    const gap = parseFloat(getComputedStyle(log).rowGap) || 0, room = log.clientHeight + 2, one = innerWidth <= 900;
+    const gap = parseFloat(getComputedStyle(log).rowGap) || 0, one = innerWidth <= 900;
+    const maxRoom = one ? log.clientHeight + 2 : Math.max(240, innerHeight - log.getBoundingClientRect().top - 40);
+    const room = Math.min(log.clientHeight + 2, maxRoom);
     let h = 0;
     for (const d of [...log.children].filter((e) => !e.classList.contains('out')).reverse()) {
       h += d.offsetHeight;
@@ -751,7 +826,9 @@ film.begun.then(() => { tryLayout(); studioLayout(); scrolled(); });
       trim();
       return;
     }
-    for (const x of list) { x.d = talk(x); log.append(x.d); if (log.childElementCount > 1 && log.lastElementChild.offsetTop + x.d.offsetHeight - log.firstElementChild.offsetTop > log.clientHeight + 2) { x.d.remove(); break; } }
+    const maxRoom = one ? Infinity : Math.max(240, innerHeight - log.getBoundingClientRect().top - 40);
+    const fitH = Math.min(log.clientHeight + 2, maxRoom);
+    for (const x of list) { x.d = talk(x); log.append(x.d); if (log.childElementCount > 1 && log.lastElementChild.offsetTop + x.d.offsetHeight - log.firstElementChild.offsetTop > fitH) { x.d.remove(); break; } }
     trim();
   };
   $('ask').hidden = false; $('qas').hidden = true;

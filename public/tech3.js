@@ -31,7 +31,7 @@ const px = (n) => `${n.toFixed(2)}px`;
 // ---------- prvky ----------
 const set = $('set'), canvas = $('gl'), screen = $('screen'), app = $('app'), lift = $('lift'), frame = $('frame');
 const thr = $('thr'), field = $('field'), send = $('send'), paste = $('paste'), island = $('island'), ntf = $('ntf'), flash = $('flash'), squish = $('squish');
-const hold = $('hold'), isl = $('isl'), islT = $('islT'), linksBox = document.querySelector('.links');
+const hold = $('hold'), cue = $('cue'), isl = $('isl'), islT = $('islT'), linksBox = document.querySelector('.links');
 const words = [...$('giant').children], caps = [...document.querySelectorAll('.cap')], paper = $('paper');
 const wheel = $('wheel'), people = [...wheel.children], duo = $('duo'), duoR = $('duoR'), dotGrow = $('dotGrow');
 const st = screen.querySelector('.st'), homebar = screen.querySelector('.homebar');
@@ -468,7 +468,7 @@ function layoutLetters(m, edge) {
   // válec se jmény: na počítači vlevo, na mobilu přes celou šířku; jeho obzor je těsně za okrajem okna
   // (na mobilu se pět jmen vejde přesně mezi nadpis a bubliny s dvouřádkovou odpovědí)
   const wh = document.querySelector('.whom-head'), h0 = wh.offsetTop + wh.offsetHeight + (m ? 24 : 8), h1 = sh - Math.max(24, sh * 0.04) - 5.6 * Math.min(vw * 0.056, sh * 0.033) - (m ? 16 : 8);
-  const cy = m ? (h0 + h1) / 2 : sh * 0.555, rs = m ? sh * 0.42 : sh * 0.63, left = m ? 12 : edge, most = Math.max(...G.names.map((n) => n.wide)) + 0.84, en = m ? Math.min((vw - 28) / most, (h1 - h0) / 5.5) : Math.min((vw * 0.545 - edge) / most, sh * 0.2);
+  const cy = m ? (h0 + h1) / 2 : sh * 0.515, rs = m ? sh * 0.42 : sh * 0.58, left = m ? 12 : edge, most = Math.max(...G.names.map((n) => n.wide)) + 0.84, en = m ? Math.min((vw - 28) / most, (h1 - h0) / 5.5) : Math.min((vw * 0.545 - edge) / most, sh * 0.2);
   R.en = en; R.nx = left + 0.42 * en; R.ny = cy;
   const D = R.drum = { z: -1.05 * rs, r: 0 };
   D.r = rs * (L.f - D.z) / L.f / 1.02;
@@ -684,6 +684,7 @@ function draw(now) {
   const hero = 1 - seg(s, 0.04, 0.34);
   show($('sHero'), hero > 0);
   $('sHero').style.opacity = hero;
+  if (cue) { show(cue, s < 0.16); cue.style.opacity = clamp(1 - s / 0.14); }
   if (hero > 0 && ph) {
     const [x, y] = project(ph.p, { x: ACTION.x - 5, y: ACTION.y, z: 0 }, vw, vh), far = Math.max(0, x - 14 - project(ph.p, { x: ACTION.x, y: ACTION.y, z: -23 }, vw, vh)[0]);
     button.x = x; button.y = y;
@@ -1103,7 +1104,7 @@ function measureIsland() { // šířka ostrůvku podle textu
   const w = islT.firstElementChild;
   w.style.display = 'inline-block';
   const tw = w.offsetWidth + 1; w.style.display = ''; // ne getBoundingClientRect: ostrůvek může být zrovna zmenšený
-  isl.style.setProperty('--iw', px(44 + tw + 20 + isl.querySelector('.isl-go').offsetWidth + 16));
+  isl.style.setProperty('--iw', px(44 + tw + 38 + isl.querySelector('.isl-go').offsetWidth + 16));
 }
 const label = (t) => { if (islT.firstElementChild.textContent !== t) { islT.firstElementChild.textContent = t; measureIsland(); } };
 const tint = (a) => { html.style.backgroundColor = a?.bg || ''; meta.content = a?.bg || '#00C2F5'; };
@@ -1229,6 +1230,10 @@ function place(to) { // čas záběru, nebo prvek pod ním
   html.classList.add('jump');
   scrollTo({ top: topOf(to), behavior: 'instant' });
   S = s = read(); v = 0;
+  let best = 0;
+  scenes.forEach((a, k) => { const d = s < a.at ? a.at - s : Math.max(0, s - (a.to || a.at)); const db = s < scenes[best].at ? scenes[best].at - s : Math.max(0, s - (scenes[best].to || scenes[best].at)); if (d < db) best = k; });
+  if (best !== cur) syncScene(best);
+  film.syncOver?.();
   cancelAnimationFrame(snapT);
   snapT = requestAnimationFrame(() => { snapT = requestAnimationFrame(() => { html.classList.remove('jump'); }); });
 }
@@ -1312,6 +1317,7 @@ function hint(e) { // krátké ťuknutí nestačí, tlačítko to řekne
   if (e.type !== 'pointerup' || held || !hold.classList.contains('down')) return;
   clearTimeout(hintT); pill('Drž dýl'); hintT = setTimeout(pill, 1900, 'Drž');
 }
+cue?.addEventListener('click', () => go(1));
 hold.addEventListener('pointerdown', startHold);
 hold.addEventListener('pointerup', hint);
 ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => hold.addEventListener(ev, endHold));
@@ -1365,5 +1371,5 @@ Promise.all([begun, document.fonts?.ready]).then(() => { layout(); liftOf = null
 // pro obsah pod záběrem na úvodní stránce
 export const film = {
   L, R, END, DEEP, makeBeam, sun, swing, isl, styled, begun, calm, curve, studio, lend, shoot, letters, hang, follow, pose, aim, mix, project, matrix: screenMatrix, pace, ptr, go, wave, squeeze, snap, BLACK, dy: 0,
-  label, measureIsland, tint, wake, show, drawEnd, islandWork, idleIsland, fit: relayout, flash: (el) => blink(el), scene: () => scenes[cur], isSettled, onSettle: null, after: null, over: false,
+  label, measureIsland, tint, wake, show, drawEnd, islandWork, idleIsland, fit: relayout, flash: (el) => blink(el), scene: () => scenes[cur], isSettled, onSettle: null, syncOver: null, after: null, over: false,
 };
