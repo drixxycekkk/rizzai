@@ -299,7 +299,7 @@ html:not(.on) .foot-row { margin-top: 28px; }
 .btn.wb.lit { color: #fff; }
 
 /* odpověď vystoupí před telefon a její stín zůstane na displeji */
-.ntf { --nz: 64px; }
+.ntf { --nz: 64px; -webkit-backface-visibility: hidden; backface-visibility: hidden; will-change: transform, opacity; }
 .ntf.show { transform: translate3d(var(--nx, 0), 0, var(--nz)); }
 @media (min-width: 901px) {
   .ntf { --nz: 168px; box-shadow: -10px 54px 54px -16px rgba(0, 10, 18, 0.66); }
@@ -359,14 +359,6 @@ html:not(.on) .foot-row { margin-top: 28px; }
   opacity: calc(var(--in, 1) * (1 - var(--out, 0) * 0.88));
   transform-origin: 50% 20%;
   will-change: transform, opacity;
-}
-@media (prefers-reduced-motion: reduce) {
-  .on :is(.try-l, .try .whos, .try > .hold, .tel .chat, .tel > .lift, .faq h2, .faq .ask-qs, .faq .ask-c) {
-    transform: none !important;
-    translate: none !important;
-    scale: none !important;
-    opacity: 1 !important;
-  }
 }
 
 /* na mobilu vyroste modrá tečka čistě na GPU bez kopírování plátna a bez clip-path animace */

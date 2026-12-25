@@ -7,7 +7,7 @@ import { createStudio, screenMatrix, project, rotation, SCREEN, ACTION } from '.
 
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement, body = document.body;
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm = false; // ukázky na webu (tlačítko, bubliny, padající háčky) musí běžet i při zapnutém „Omezit pohyb“ v iOS
 const css = getComputedStyle(html);
 /** Safari umí skript spustit dřív, než dorazí styly. Bez nich by se špatně změřilo rozložení, proto start čeká. Styl, který se nenačetl, stránku nezdrží. */
 const styled = new Promise((ok) => {
