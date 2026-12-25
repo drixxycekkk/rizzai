@@ -226,12 +226,12 @@ void main(){
 const CFS = `${HEAD}in vec2 vT; in float vD; out vec4 o; uniform sampler2D uTex; uniform vec4 uUV, uCell; uniform float uE, uFoot; uniform vec2 uSun;
 float ink(vec2 p, float r){ vec2 c = clamp(p, uCell.xy, uCell.zw); return textureLod(uTex, uUV.xy + c * uUV.zw, log2(max(r * uE * 0.9, 1.0))).r * step(distance(p, c), 1e-4); }
 void main(){
-  float d = max(vD, 0.0), r = 0.012 + 0.15 * d, a = 0.0; int n = d > 1.0 ? 34 : 16; // na zdi je stín nejširší, potřebuje víc vzorků
+  float d = max(vD, 0.0), r = 0.012 + 0.15 * d, a = 0.0; int n = d > 1.0 ? 12 : 8; // na zdi je stín nejširší, méně vzorků kvůli plynulosti na mobilu
   for (int i = 0; i < n; i++) { float k = float(i) + 0.5, g = k * 2.39996; a += ink(vT + vec2(cos(g), sin(g)) * r * sqrt(k / float(n)), r * 0.5); }
   a *= mix(1.0, 0.55, clamp(d, 0.0, 1.0)) / float(n);
   // těsně u paty je stín nejhlubší
-  float c = 0.0, w = 0.02 + 0.5 * abs(vD); for (int i = -2; i <= 2; i++) c += ink(vec2(vT.x + (0.4242 + uSun.x) * vD + float(i) * w * 0.4, 0.03), w * 0.6);
-  o = vec4(max(a, uFoot * c * 0.2 * exp(-abs(vD) * 9.0) * 1.15));
+  float c = 0.0, w = 0.02 + 0.5 * abs(vD); for (int i = -1; i <= 1; i++) c += ink(vec2(vT.x + (0.4242 + uSun.x) * vD + float(i) * w * 0.4, 0.03), w * 0.6);
+  o = vec4(max(a, uFoot * c * 0.33 * exp(-abs(vD) * 9.0) * 1.15));
 }`;
 
 const VS = `${HEAD}layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in float aM;
@@ -298,11 +298,11 @@ void main(){
   else { // černý titan (Matte Space Black): hluboká černá s čistým odleskem na hranách
     vec3 f0 = vM == 7 ? vec3(0.11, 0.115, 0.135) : vec3(0.065, 0.070, 0.082), acc = vec3(0.0);
     float edge = abs(n.z);
-    for (int i = 0; i < 5; i++) {
-      float k = (float(i) - 2.0) * 0.06;
+    for (int i = 0; i < 3; i++) {
+      float k = (float(i) - 1.0) * 0.08;
       acc += env(reflect(-v, normalize(n + vec3(0.0, k * 0.4, k) * (1.0 - edge * 0.5))), 0.07 + bend);
     }
-    c = acc / 5.0 * mix(f0, vec3(0.76), fr) + vec3(0.004, 0.0045, 0.006);
+    c = acc / 3.0 * mix(f0, vec3(0.76), fr) + vec3(0.004, 0.0045, 0.006);
     // proužky antén
     float ax = abs(vP.x) > ${(W / 2 - 9).toFixed(1)} ? abs(abs(vP.y) - ${(H / 2 - 104).toFixed(1)}) : (abs(vP.y) > ${(H / 2 - 9).toFixed(1)} ? abs(abs(vP.x) - ${(W / 2 - 104).toFixed(1)}) : 99.0);
     if (vM == 0) c = mix(c * 0.48 + vec3(0.003), c, smoothstep(1.4, 1.4 + max(fwidth(ax), 0.5), ax));

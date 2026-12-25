@@ -345,7 +345,7 @@ set.append(probe);
 
 // ostrost plátna: plná, jen když telefon nebo počítač stíhá; jinak o stupeň méně (texty jsou HTML, ty zůstanou ostré vždy)
 const gear = { k: 1, t: [], was: 0, skip: 8, held: false };
-function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m ? 1.35 : 1.5) * gear.k); }
+function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m ? 1.0 : 1.5) * gear.k); }
 function pace(ms) {
   if (gear.held || !studio || ms > 100) return;
   if (gear.skip) { gear.skip--; return; }
@@ -514,7 +514,7 @@ function drawPhone(now) {
     if (near > 0.0005) p = mix(p, F.near, near);
   }
   // drobný pohyb v klidu a natočení za kurzorem, u hotové odpovědi se srovná
-  const A = calm ? 0 : 1 - ease(seg(s, 3, 3.9));
+  const A = calm || L.m ? 0 : 1 - ease(seg(s, 3, 3.9));
   p.ry += (Math.sin(now * 0.00068) * 1.9 + ptr.x * 5) * rad * A + (spin + spr.kick) * rad;
   p.rx += (Math.cos(now * 0.00052) * 1.1 - ptr.y * 3.4) * rad * A;
   p.y += Math.sin(now * 0.0009) * 3 * A;
@@ -972,10 +972,10 @@ async function heroLoop(first = 1100) { // v úvodu běží ukázka dokola
 }
 const acts = {
   0: () => heroLoop(),
-  1: async (ok) => { await sleep(180); if (!ok()) return; if (studio) squeeze(G.say[0], L.vw, -0.34); await beatPress(ok); if (studio) squeeze(G.say[0], L.vw, 0); },
+  1: async (ok) => { await sleep(80); if (!ok()) return; if (studio) squeeze(G.say[0], L.vw, -0.34); await beatPress(ok); if (studio) squeeze(G.say[0], L.vw, 0); },
   2: async (ok) => { // jednou projde celý chat a u tří věcí si udělá poznámku
     island.classList.add('busy');
-    await sleep(360); if (!ok()) return;
+    await sleep(160); if (!ok()) return;
     lift.classList.add('read');
     for (const l of lifted) {
       l.on = 1; l.el.classList.add('now'); lamp.glow = 1;
@@ -985,8 +985,8 @@ const acts = {
     }
     lift.classList.remove('read');
   },
-  3: async (ok) => { island.classList.add('busy'); await sleep(300); if (ok() && await beatReply(ok)) { lights(true); wave(G.say[2], L.vw, 1.9); } },
-  4: async (ok) => { await sleep(160); if (ok() && await beatPaste(ok)) wave(G.say[3], L.vw / 2, 2.1); },
+  3: async (ok) => { island.classList.add('busy'); await sleep(140); if (ok() && await beatReply(ok)) { lights(true); wave(G.say[2], L.vw, 1.9); } },
+  4: async (ok) => { await sleep(100); if (ok() && await beatPaste(ok)) wave(G.say[3], L.vw / 2, 2.1); },
 };
 function play(n) {
   if (!fresh) cam.to = 0;
@@ -1019,10 +1019,10 @@ function blink(el) {
 document.addEventListener('animationend', (e) => { if (e.animationName === 'blink') e.target.closest('.blink')?.classList.remove('blink'); });
 const drops = async (id, win, ok) => {
   const d = $(id);
-  await sleep(120); if (!ok()) return false;
+  await sleep(60); if (!ok()) return false;
   d.classList.add('s1');
-  await sleep(900); if (!ok()) return false;
-  if (!(await islandWork(1000)) || !ok()) return false;
+  await sleep(520); if (!ok()) return false;
+  if (!(await islandWork(600)) || !ok()) return false;
   d.classList.add('s2');
   await sleep(330); if (!ok()) return false;
   blink(win);
@@ -1055,9 +1055,9 @@ const scenes = [
   { at: 5, dark: 1, bg: '#000', name: 'Benzínka, 2:14', on: askAll, off: () => { $('drop1').classList.remove('s1', 's2'); idleIsland(); } },
   { at: 6, name: 'Kdekoliv', on: async (ok) => { for (const id of ['c0', 'c1', 'c3']) { await sleep(130); if (!ok()) return; $(id).classList.add('told'); } await sleep(520); if (ok()) blink(winB.el); await sleep(300); if (ok()) blink(winP.el); }, off: () => ['c0', 'c1', 'c3'].forEach((id) => $(id).classList.remove('told')) },
   { at: 7, dark: 1, bg: '#101215', name: 'Práce, 10:24', on: (ok) => drops('drop2', winP.el, ok), off: () => { $('drop2').classList.remove('s1', 's2'); idleIsland(); } },
-  { at: 8, bg: '#F4F9FC', name: 'Jako ty', on: async (ok) => { if (!studio) return; whole(); await sleep(650); if (ok()) shed(); }, off: () => { if (studio) whole(); } },
+  { at: 8, bg: '#F4F9FC', name: 'Jako ty', on: async (ok) => { if (!studio) return; whole(); await sleep(220); if (ok()) shed(); }, off: () => { if (studio) whole(); } },
   { at: 9, to: 10.6, name: 'Máma, šéf i ex',
-    on: async (ok) => { const [q, a] = duo.children; q.classList.add('up'); await sleep(520); if (ok()) a.classList.add('up'); }, off: () => [...duo.children].forEach((b) => b.classList.remove('up')) },
+    on: async (ok) => { const [q, a] = duo.children; q.classList.add('up'); await sleep(220); if (ok()) a.classList.add('up'); }, off: () => [...duo.children].forEach((b) => b.classList.remove('up')) },
 ];
 if (!more) scenes.push({ at: END, dark: 1, bg: '#000', name: '5 odpovědí zdarma', on: async (ok) => { await sleep(900); if (ok()) blink(winE.el); } });
 let cur = -1, sceneTok = 0;
@@ -1088,10 +1088,13 @@ function enter(n) {
 let raf = 0, last = 0, touch = false;
 const read = () => clamp(scrollY / L.sh, 0, END);
 function step(dt) {
-  // kamera má hmotnost: kriticky tlumená pružina, prst ji táhne pevněji než kolečko
-  const w = touch ? 24 : 13, d = s - S, e = Math.exp(-w * dt), c = v + w * d;
-  s = S + (d + c * dt) * e; v = (v - w * c * dt) * e;
-  if (calm || (Math.abs(s - S) < 0.0004 && Math.abs(v) < 0.002)) { s = S; v = 0; }
+  // kamera má hmotnost: na mobilu a dotyku 1:1 bez zpoždění, na desktopu tlumená pružina
+  if (calm || touch || L.m) { s = S; v = 0; }
+  else {
+    const w = 13, d = s - S, e = Math.exp(-w * dt), c = v + w * d;
+    s = S + (d + c * dt) * e; v = (v - w * c * dt) * e;
+    if (Math.abs(s - S) < 0.0004 && Math.abs(v) < 0.002) { s = S; v = 0; }
+  }
   // tlačítko a odskok telefonu
   const pr = spr.to ? 900 : 620, dr = spr.to ? 44 : 30;
   spr.vp += ((spr.to - spr.press) * pr - spr.vp * dr) * dt; spr.press += spr.vp * dt;
@@ -1126,20 +1129,31 @@ function loop(now) {
   const still = !busy && !beam.on && !sun.busy && Math.abs(cam.to - cam.x) < 0.0006 && s === S && !v && !spin && !spr.to && Math.abs(spr.vp) < 0.01 && Math.abs(spr.kick) < 0.02 && now >= ntfT && Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) < 0.004;
   rest = !calm && still && !rest; // s omezeným pohybem je snímek často jediný, ten se musí nakreslit
   if (!rest) draw(now);
-  // která scéna je na řadě
+  // která scéna je na řadě: nic neběží v pozadí při scrollování, scéna se spustí až po usazení
   let best = 0;
   scenes.forEach((a, k) => { const d = s < a.at ? a.at - s : Math.max(0, s - (a.to || a.at)); const db = s < scenes[best].at ? scenes[best].at - s : Math.max(0, s - (scenes[best].to || scenes[best].at)); if (d < db) best = k; });
   const near = s < scenes[best].at ? scenes[best].at - s : Math.max(0, s - (scenes[best].to || scenes[best].at));
-  if (best !== cur && ((near < 0.08 && Math.abs(v) < 1.6) || cur < 0)) enter(best);
-  if (busy || sun.busy || s !== S || v || spin || s < 4.96 || spr.to || Math.abs(spr.vp) > 0.01 || now < ntfT || Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) > 0.004) wake();
+  if (cur >= 0) {
+    const ac = scenes[cur], dc = s < ac.at ? ac.at - s : Math.max(0, s - (ac.to || ac.at));
+    if (dc > 0.25) { tok++; isTok++; sceneTok++; ac.off?.(); clean(); cur = -1; }
+  }
+  if (best !== cur && ((!scrollBusy && near < 0.06 && Math.abs(v) < 1.2) || (cur < 0 && !settled))) enter(best);
+  if (busy || sun.busy || s !== S || v || spin || (!L.m && s < 4.96) || spr.to || Math.abs(spr.vp) > 0.01 || now < ntfT || Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) > 0.004) wake();
 }
 function wake() { if (booted && !raf && !document.hidden) { if (performance.now() - last > 120) last = performance.now() - 16; raf = requestAnimationFrame(loop); } }
 // než návštěvník sám pohne stránkou, vrací prohlížeč jen uloženou polohu: tam se skočí, film se nepřehrává
-let settled = false;
+let settled = false, scrollBusy = false, scrollIdleT = 0;
 const settle = () => { settled = true; };
 addEventListener('load', () => setTimeout(settle, 700));
 ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach((ev) => addEventListener(ev, settle, { passive: true, once: true }));
-addEventListener('scroll', () => { S = read(); if (!settled) { s = S; v = 0; } wake(); }, { passive: true });
+addEventListener('scroll', () => {
+  S = read();
+  if (!settled || touch || L.m) { s = S; v = 0; }
+  scrollBusy = true;
+  clearTimeout(scrollIdleT);
+  scrollIdleT = setTimeout(() => { scrollBusy = false; wake(); }, 85);
+  wake();
+}, { passive: true });
 document.addEventListener('visibilitychange', wake);
 addEventListener('touchstart', (e) => { touch = true; if (e.touches.length === 1) { poke(e.touches[0].clientX, e.touches[0].clientY); kick(e.touches[0].clientX, e.touches[0].clientY, 0, 0); } }, { passive: true });
 addEventListener('wheel', () => { touch = false; }, { passive: true });

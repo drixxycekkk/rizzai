@@ -106,16 +106,19 @@ function actor(X, step, draw, quiet) {
     const still = quiet();
     X.rest = !calm && still && !X.rest;
     if (!X.rest) draw(now);
-    if (!calm || !still) X.raf = requestAnimationFrame(frame);
+    if ((!calm && !L.m) || !still) X.raf = requestAnimationFrame(frame);
   };
   X.wake = () => { if (X.on && !X.raf && !document.hidden) { if (performance.now() - X.last > 120) X.last = performance.now() - 16; X.raf = requestAnimationFrame(frame); } };
   document.addEventListener('visibilitychange', X.wake);
 }
 /** Kriticky tlumená pružina (čas scény) a tlačítko, které telefonem trochu cukne. */
 function spring(X, dt, w = 12) {
-  const d = X.t - X.T, e = Math.exp(-w * dt), c = X.v + w * d;
-  X.t = X.T + (d + c * dt) * e; X.v = (X.v - w * c * dt) * e;
-  if (calm || (Math.abs(X.t - X.T) < 0.0004 && Math.abs(X.v) < 0.002)) { X.t = X.T; X.v = 0; }
+  if (calm || L.m) { X.t = X.T; X.v = 0; }
+  else {
+    const d = X.t - X.T, e = Math.exp(-w * dt), c = X.v + w * d;
+    X.t = X.T + (d + c * dt) * e; X.v = (X.v - w * c * dt) * e;
+    if (Math.abs(X.t - X.T) < 0.0004 && Math.abs(X.v) < 0.002) { X.t = X.T; X.v = 0; }
+  }
   const pr = X.to ? 900 : 620, dr = X.to ? 44 : 30;
   X.vp += ((X.to - X.press) * pr - X.vp * dr) * dt; X.press += X.vp * dt;
   X.vk += (-X.kick * 190 - X.vk * 13 + (X.to - X.press) * 260) * dt; X.kick += X.vk * dt;
@@ -412,7 +415,7 @@ actor(Z, (dt) => {
   spring(Z, dt, 9);
   if (Z.row) film.follow(Z.row, (Z.t < 0 ? Z.t * 0.62 : Z.t * 0.38) * Z.row.go, dt, Z.last);
 }, (now) => {
-  const { vw, vh, m } = L, idle = calm ? 0 : 1, look = { white: 1, aim: [m ? 0 : -0.05 * vw, -0.18 * L.sh] };
+  const { vw, vh, m } = L, idle = calm || m ? 0 : 1, look = { white: 1, aim: [m ? 0 : -0.05 * vw, -0.18 * L.sh] };
   if (m || !tel) { film.shoot(look, [Z.row], null); return; }
   const p = Z.t < 0 ? film.mix(Z.b, Z.a, ease(clamp(1 + Z.t))) : film.mix(Z.a, Z.c, ease(clamp(Z.t)));
   p.ry += ((film.ptr.x - 0.3) * 4 * idle + Math.sin(now * 0.0006) * 0.7 * idle + Z.kick * 0.8) * rad;
@@ -526,10 +529,10 @@ function dusk(on) { K.day = !on; pinned.classList.toggle('night', on); if (K.on 
 if (film.studio && !calm) dusk(true);
 const lines = [...stA.querySelectorAll('h2, .sub, .btn, .tlink, .tiny')];
 function pinLight() {
-  if (K.day) { if (K.T < -0.9 && !calm) dusk(true); return; }
+  if (K.day) { if (K.T < -0.45 && !calm) dusk(true); return; }
   if (K.hit || K.beam.on) return;
   if (K.T > 0.4) { dusk(false); return; } // přišel odkazem rovnou na cenu nebo zdola
-  if (K.t < -0.04) return;
+  if (K.T < -0.08 || K.T > 0.25) return;
   K.hit = true; K.to = 1; K.next = K.last + 4600;
   setTimeout(() => { K.hit = false; if (K.day) return; pinned.classList.remove('night'); K.beam.start(K.bx, K.by, lines, () => dusk(false)); K.wake(); }, 110);
   setTimeout(() => { K.to = 0; K.wake(); }, 420);
@@ -543,10 +546,10 @@ function pinStep(dt) {
     if (at && Math.abs(o) < 1.2) { film.follow(row, -(o < 0 ? Math.max(o, -1.2) : clamp(o - 0.08, 0, 1.2)) * row.go * go, dt, K.last); K.busy ||= row.busy; } else row.cold = true;
   });
   // tlačítko se samo zmáčkne, ať je vidět, že je skutečné
-  if (!calm && K.day && K.t > -0.12 && K.t < 0.3 && K.last > K.next) { K.next = K.last + 3600; K.to = 1; setTimeout(() => { K.to = 0; }, 420); }
+  if (!calm && !L.m && K.day && K.t > -0.12 && K.t < 0.3 && K.last > K.next) { K.next = K.last + 3600; K.to = 1; setTimeout(() => { K.to = 0; }, 420); }
 }
 function pinDraw(now) {
-  const { vw, vh } = L, t = K.t, next = K.price || K.inv, idle = calm ? 0 : 1;
+  const { vw, vh } = L, t = K.t, next = K.price || K.inv, idle = calm || L.m ? 0 : 1;
   const off = next ? ease(seg(t, 0.28, 0.95)) : 0, on = K.inv ? ease(seg(t, K.inv - 0.74, K.inv - 0.04)) : 0;
   const p = on > 0 ? film.mix(K.d, K.c, on) : film.mix(K.a, K.b, off);
   // odlesky po hraně přeběhnou, jak scéna přijíždí a jak hne kurzorem
@@ -565,7 +568,7 @@ function pinDraw(now) {
   text(stB, K.price ? seg(t, 0.62, 0.86) * (K.inv ? 1 - seg(t, 1.14, 1.34) : 1) : 0);
   text(stC, K.inv ? seg(t, K.inv - 0.36, K.inv - 0.12) : 0);
   const shown = K.price && !lide.hidden; // bez pozvánky je cena poslední obraz a karty na ní zůstanou
-  if (shown && t > 0.8 && (t < 1.3 || !K.inv)) crowd(true); else if (!shown || t < 0.62 || (K.inv && t > 1.36)) crowd(false);
+  if (shown && Math.abs(t - K.price) < 0.14) crowd(true); else if (!shown || Math.abs(t - K.price) > 0.35) crowd(false);
   film.show(tag, a > 0.02);
   if (a > 0.02) {
     const [x, y] = film.project(p, { x: -219, y: -273, z: 0 }, vw, vh);
@@ -602,19 +605,12 @@ function keep(change) {
   const d = at?.getClientRects().length ? at.getBoundingClientRect().top - y : 0;
   if (Math.abs(d) > 0.5) scrollBy({ top: d, behavior: 'instant' });
 }
-let part = null, ended = false, queued = false, freeName = '5 odpovědí zadarmo', tryIn = false, faqInOnce = false;
+let part = null, ended = false, queued = false, freeName = '5 odpovědí zadarmo';
 let spot = null; // kde čtenář je: část a jak hluboko v ní
 function scrolled() {
   queued = false;
   const y = scrollY, top = END * L.sh, q = trySec.getBoundingClientRect();
   html.classList.toggle('free', y > top + L.vh - 3); // pod záběrem se už nepřitahuje, list se posouvá volně
-  if (!tryIn && !calm && q.top < L.vh * 0.35) {
-    tryIn = true;
-    [...$('scenes').children].forEach((b, k) => b.animate(
-      [{ opacity: 0, transform: 'translateY(14px) scale(0.92)' }, { opacity: 1, transform: 'none' }],
-      { duration: 480, delay: k * 36, easing: curve('--spring'), fill: 'backwards' }
-    ));
-  }
   if (film.studio) { // plátno patří scéně, která je zrovna vidět; mezi nimi zůstane, kde bylo
     const r = pinned.getBoundingClientRect(), seen = (c) => c.top < L.vh - 24 && c.bottom > 0;
     K.T = -r.top / L.vh; Z.T = clamp(-q.top / L.vh, -1, 1);
@@ -653,17 +649,6 @@ function scrolled() {
   const fOut = calm ? 0 : ease(clamp((1 - left) * 1.15));
   faq.style.setProperty('--in', fIn.toFixed(4));
   faq.style.setProperty('--out', fOut.toFixed(4));
-  if (!faqInOnce && !calm && fq.top < L.vh * 0.38) {
-    faqInOnce = true;
-    [...$('askQ').children].forEach((b, k) => b.animate(
-      [{ opacity: 0, transform: 'translateY(16px) scale(0.92)' }, { opacity: 1, transform: 'none' }],
-      { duration: 500, delay: k * 24, easing: curve('--spring'), fill: 'backwards' }
-    ));
-    [...$('askL').children].forEach((d, k) => d.animate(
-      [{ opacity: 0, transform: 'translateY(18px) scale(0.96)' }, { opacity: 1, transform: 'none' }],
-      { duration: 540, delay: 120 + k * 100, easing: curve('--spring'), fill: 'backwards' }
-    ));
-  }
   film.show($('sEnd'), e.top < 2);
   if (e.top < 2) film.drawEnd(left, outC(1 - left));
   if (left < 0.12 && !ended) { ended = true; setTimeout(() => film.flash($('sEnd')), 500); setTimeout(() => $('sEnd').classList.toggle('lit', ended), 1380); } else if (left > 0.6 && ended) { ended = false; $('sEnd').classList.remove('lit'); } // auta mrknou a zůstanou svítit
