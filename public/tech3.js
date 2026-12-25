@@ -46,7 +46,7 @@ const winP = { el: $('wPrace'), cam: $('wPrace').firstElementChild, word: $('loc
 const winE = { el: $('sEnd'), cam: $('sEnd').querySelector('.cam'), word: $('endW'), W: 1500, H: 2667 };
 
 let studio = null;
-try { studio = createStudio(canvas); } catch { studio = null; }
+if (innerWidth > 900) try { studio = createStudio(canvas); } catch { studio = null; }
 if (!studio) html.classList.add('no3d');
 
 // ---------- slova ve studiu ----------
@@ -687,7 +687,7 @@ function draw(now) {
     if (s < 5) words.forEach((w, k) => {
       const o = Math.min(s, 4) - (k + 1);
       w.style.visibility = Math.abs(o) < 1.02 ? '' : 'hidden';
-      w.style.transform = `translateX(${px((k % 2 ? vw - L.edge - F.words[k] : L.edge) - o * (vw + F.words[k]))}) scale(${k === 3 ? 1 + ease(seg(s, 4, 4.8)) * 1.6 : 1})`;
+      w.style.transform = `translateX(${px((L.m || !(k % 2) ? L.edge : vw - L.edge - F.words[k]) - o * (vw + F.words[k]))}) scale(${k === 3 ? 1 + ease(seg(s, 4, 4.8)) * 1.6 : 1})`;
     });
   }
   show($('sSteps'), s > 0.4 && s < 4.3);
@@ -1140,7 +1140,7 @@ function loop(now) {
       cur = -1;
     }
   }
-  if (best !== cur && (near < 0.16 || cur < 0)) enter(best);
+  if (best !== cur && (near < 0.24 || cur < 0)) enter(best);
   if (!still || (!L.m && s < 4.96)) wake();
 }
 function wake() { rest = false; if (booted && !raf && !document.hidden) { if (performance.now() - last > 120) last = performance.now() - 16; raf = requestAnimationFrame(loop); } }
