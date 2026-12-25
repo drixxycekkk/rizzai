@@ -345,7 +345,7 @@ set.append(probe);
 
 // ostrost plátna: plná, jen když telefon nebo počítač stíhá; jinak o stupeň méně (texty jsou HTML, ty zůstanou ostré vždy)
 const gear = { k: 1, t: [], was: 0, skip: 8, held: false };
-function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m ? 1.8 : 1.6) * gear.k); }
+function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m ? 1.5 : 1.6) * gear.k); }
 function pace(ms) {
   if (gear.held || !studio || ms > 100) return;
   if (gear.skip) { gear.skip--; return; }
@@ -978,10 +978,10 @@ const acts = {
     await sleep(160); if (!ok()) return;
     lift.classList.add('read');
     for (const l of lifted) {
-      l.on = 1; l.el.classList.add('now'); lamp.glow = 1;
+      l.on = 1; l.el.classList.add('now'); lamp.glow = 1; wake();
       await sleep(l.k ? 230 : 320); if (!ok()) return;
       if (l.note) { l.note.classList.add('show'); await sleep(560); if (!ok()) return; }
-      l.on = 0; l.el.classList.remove('now');
+      l.on = 0; l.el.classList.remove('now'); wake();
     }
     lift.classList.remove('read');
   },
@@ -1123,7 +1123,7 @@ function loop(now) {
   const n = Math.ceil(dt / 0.009);
   for (let k = 0; k < n; k++) step(dt / n);
   // v klidu se telefon jen zlehka vznáší, na to stačí každý druhý snímek
-  const still = !busy && !beam.on && !sun.busy && Math.abs(cam.to - cam.x) < 0.0006 && s === S && !v && !spin && !spr.to && Math.abs(spr.vp) < 0.01 && Math.abs(spr.kick) < 0.02 && now >= ntfT && Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) < 0.004;
+  const still = !busy && !beam.on && !sun.busy && Math.abs(cam.to - cam.x) < 0.0006 && s === S && !v && !spin && !spr.to && Math.abs(spr.vp) < 0.01 && Math.abs(spr.kick) < 0.02 && now >= ntfT && Math.abs(ptr.tx - ptr.x) + Math.abs(ptr.ty - ptr.y) < 0.004 && !lifted.some((l) => Math.abs(l.on - l.p) > 0.01);
   rest = !calm && !L.m && still && !rest; // s omezeným pohybem je snímek často jediný, ten se musí nakreslit
   if (!rest) draw(now);
   // která scéna je na řadě: nic neběží v pozadí při scrollování, scéna se spustí až po usazení
@@ -1132,7 +1132,7 @@ function loop(now) {
   const near = s < scenes[best].at ? scenes[best].at - s : Math.max(0, s - (scenes[best].to || scenes[best].at));
   if (cur >= 0) {
     const ac = scenes[cur], dc = s < ac.at ? ac.at - s : Math.max(0, s - (ac.to || ac.at));
-    if (dc > 0.35) {
+    if (dc > 0.42) {
       tok++; isTok++; sceneTok++;
       ac.off?.(); clean();
       if (!lamp.to) lights(true);
@@ -1140,23 +1140,16 @@ function loop(now) {
       cur = -1;
     }
   }
-  if (best !== cur && ((!scrollBusy && near < 0.18 && Math.abs(v) < 1.8) || (cur < 0 && !settled))) enter(best);
+  if (best !== cur && (near < 0.16 || cur < 0)) enter(best);
   if (!still || (!L.m && s < 4.96)) wake();
 }
 function wake() { rest = false; if (booted && !raf && !document.hidden) { if (performance.now() - last > 120) last = performance.now() - 16; raf = requestAnimationFrame(loop); } }
 // než návštěvník sám pohne stránkou, vrací prohlížeč jen uloženou polohu: tam se skočí, film se nepřehrává
-let settled = false, scrollBusy = false, scrollIdleT = 0;
+let settled = false;
 const settle = () => { settled = true; };
 addEventListener('load', () => setTimeout(settle, 700));
 ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach((ev) => addEventListener(ev, settle, { passive: true, once: true }));
-addEventListener('scroll', () => {
-  S = read();
-  if (!settled) { s = S; v = 0; }
-  scrollBusy = true;
-  clearTimeout(scrollIdleT);
-  scrollIdleT = setTimeout(() => { scrollBusy = false; wake(); }, 85);
-  wake();
-}, { passive: true });
+addEventListener('scroll', () => { S = read(); if (!settled) { s = S; v = 0; } wake(); }, { passive: true });
 document.addEventListener('visibilitychange', wake);
 addEventListener('touchstart', (e) => { touch = true; if (e.touches.length === 1) { poke(e.touches[0].clientX, e.touches[0].clientY); kick(e.touches[0].clientX, e.touches[0].clientY, 0, 0); } }, { passive: true });
 addEventListener('wheel', () => { touch = false; }, { passive: true });

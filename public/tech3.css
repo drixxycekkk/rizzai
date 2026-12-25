@@ -188,6 +188,9 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   .after .ctas { gap: 4px 18px; }
   .hold.longer { --hl: 6px; }
   .whom-head { top: calc(74px + env(safe-area-inset-top)); }
+  /* plynulý scroll na iOS Safari: bez těžkého backdrop-filter blur přes WebGL a fotky */
+  .pn { background: rgba(24, 26, 30, 0.88); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .win, .whom { will-change: auto; }
   .whom-head h2 { font-size: min(9.4vw, 5.2svh); line-height: 0.98; }
   .fan-head { top: calc(74px + env(safe-area-inset-top)); }
   .fan-head h2 { margin-inline: var(--side); font-size: min(9.6vw, 5.4svh); line-height: 0.98; }

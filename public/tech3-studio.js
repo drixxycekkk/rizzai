@@ -226,7 +226,7 @@ void main(){
 const CFS = `${HEAD}in vec2 vT; in float vD; out vec4 o; uniform sampler2D uTex; uniform vec4 uUV, uCell; uniform float uE, uFoot; uniform vec2 uSun;
 float ink(vec2 p, float r){ vec2 c = clamp(p, uCell.xy, uCell.zw); return textureLod(uTex, uUV.xy + c * uUV.zw, log2(max(r * uE * 0.9, 1.0))).r * step(distance(p, c), 1e-4); }
 void main(){
-  float d = max(vD, 0.0), r = 0.012 + 0.15 * d, a = 0.0; int n = d > 1.0 ? 12 : 8; // na zdi je stín nejširší, méně vzorků kvůli plynulosti na mobilu
+  float d = max(vD, 0.0), r = 0.012 + 0.15 * d, a = 0.0; int n = d > 1.0 ? 8 : 6; // na zdi je stín nejširší, méně vzorků kvůli plynulosti na mobilu
   for (int i = 0; i < n; i++) { float k = float(i) + 0.5, g = k * 2.39996; a += ink(vT + vec2(cos(g), sin(g)) * r * sqrt(k / float(n)), r * 0.5); }
   a *= mix(1.0, 0.55, clamp(d, 0.0, 1.0)) / float(n);
   // těsně u paty je stín nejhlubší
@@ -383,7 +383,7 @@ const FONT = (px) => `800 expanded ${px}px ${FAMILY}`;
 const UP = 1.04, DOWN = 0.25, PAD = 0.07; // políčko znaku v násobcích velikosti písma: nad a pod účařím, okraj
 
 export function createStudio(canvas) {
-  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: innerWidth > 900, premultipliedAlpha: true, powerPreference: 'high-performance' });
   if (!gl) return null;
   const compile = (vs, fs) => {
     const p = gl.createProgram();
@@ -582,7 +582,7 @@ export function createStudio(canvas) {
       };
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(empty); gl.activeTexture(gl.TEXTURE0);
       // stíny slov: všechny do jedné masky, kde se překrývají, platí ten tmavší
-      const casting = D ? [] : letters, mw = Math.ceil(canvas.width / 3), mh = Math.ceil(canvas.height / 3);
+      const casting = D ? [] : letters, div = vw <= 900 ? 5 : 3, mw = Math.ceil(canvas.width / div), mh = Math.ceil(canvas.height / div);
       sized(mask, mw, mh, gl.R8);
       gl.bindFramebuffer(gl.FRAMEBUFFER, mask.f); gl.viewport(0, 0, mw, mh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       if (casting.length) {
