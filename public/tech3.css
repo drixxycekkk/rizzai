@@ -202,6 +202,10 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   #stA .tiny { margin-top: 8px; }
   .inv-t .sub { margin: 12px 0 16px; }
   .inv-t .tiny { margin-top: 10px; font-size: var(--f-s); }
+  /* zkus to na mobilu: nativní ostrý nadpis bez půjčování WebGL plátna */
+  .on:not(.no3d) .try { padding-top: calc(74px + env(safe-area-inset-top)); }
+  .on:not(.no3d) .try .sign { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; font-size: min(14.5vw, 8.6svh); line-height: 0.96; letter-spacing: -0.04em; color: #000; margin-bottom: 10px; }
+  .card, .cs { box-shadow: 0 18px 34px -14px rgba(0, 44, 70, 0.46), 0 4px 12px -4px rgba(0, 44, 70, 0.28); }
   /* zkus to na mobilu: bez prázdné rezervy a všechny scénáře uvnitř šířky displeje */
   .try { padding-bottom: 18px; }
   .try-note { min-height: 3.4em; font-size: var(--f-t); }
@@ -365,8 +369,14 @@ html:not(.on) .foot-row { margin-top: 28px; }
   }
 }
 
+/* na mobilu vyroste modrá tečka čistě na GPU bez kopírování plátna a bez clip-path animace */
+.dot-grow { position: absolute; z-index: 2; left: 0; top: 0; width: 100px; height: 100px; border-radius: 50%; background: var(--blue); pointer-events: none; will-change: transform, opacity; transform-origin: 50% 50%; }
+#sWhom { z-index: 3; }
+
 /* plynulé přitahování po sekcích přes celou stránku (i pod záběrem) */
-.on.free { scroll-snap-type: y proximity; }
+@media (min-width: 901px) {
+  .on.free { scroll-snap-type: y proximity; }
+}
 .on .at { width: 1px; height: 1px; pointer-events: none; }
 .on .dock, .on .at, .on .faq { scroll-snap-align: start; scroll-snap-stop: always; }
 .on .endbox { scroll-snap-align: end; scroll-snap-stop: always; }

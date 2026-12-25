@@ -32,7 +32,7 @@ function outline(w, h, a, n = 2.5, steps = 22, ox = 0, oy = 0) {
 }
 
 // materiály: 0 rám · 1 přední sklo · 2 tlačítka · 3 spára · 4 záda · 5 akční tlačítko · 6 čočka · 7 kov kolem čočky
-function buildPhone() {
+function buildPhone(mobile = false) {
   const v = [], idx = [];
   const put = (p, n, m) => { v.push(p[0], p[1], p[2], n[0], n[1], n[2], m); return v.length / 7 - 1; };
   const strip = (rings) => {
@@ -44,10 +44,10 @@ function buildPhone() {
   const fan = (ring, center) => { for (let i = 0; i < ring.length; i++) idx.push(center, ring[i], ring[(i + 1) % ring.length]); };
 
   // rám: od přední hrany přes rovný bok k zadní
-  const out = outline(W, H, 90), prof = [];
-  for (let j = 0; j <= 9; j++) { const f = (Math.PI / 2) * (1 - j / 9); prof.push([EDGE * (1 - Math.cos(f)), D0 / 2 - EDGE * (1 - Math.sin(f)), Math.cos(f), Math.sin(f)]); }
-  for (let j = 1; j < 6; j++) prof.push([0, (D0 / 2 - EDGE) * (1 - (2 * j) / 6), 1, 0]);
-  for (let j = 0; j <= 9; j++) { const f = (Math.PI / 2) * (j / 9); prof.push([EDGE * (1 - Math.cos(f)), -D0 / 2 + EDGE * (1 - Math.sin(f)), Math.cos(f), -Math.sin(f)]); }
+  const out = outline(W, H, 90, 2.5, mobile ? 12 : 22), prof = [], bev = mobile ? 5 : 9, mid = mobile ? 2 : 6;
+  for (let j = 0; j <= bev; j++) { const f = (Math.PI / 2) * (1 - j / bev); prof.push([EDGE * (1 - Math.cos(f)), D0 / 2 - EDGE * (1 - Math.sin(f)), Math.cos(f), Math.sin(f)]); }
+  for (let j = 1; j < mid; j++) prof.push([0, (D0 / 2 - EDGE) * (1 - (2 * j) / mid), 1, 0]);
+  for (let j = 0; j <= bev; j++) { const f = (Math.PI / 2) * (j / bev); prof.push([EDGE * (1 - Math.cos(f)), -D0 / 2 + EDGE * (1 - Math.sin(f)), Math.cos(f), -Math.sin(f)]); }
   strip(prof.map(([inset, z, no, nz]) => out.map(([x, y, nx, ny]) => put([x - nx * inset, y - ny * inset, z], [nx * no, ny * no, nz], 0))));
 
   const face = (pts, z, nz, m, inset, c = [0, 0]) => fan(pts.map(([x, y, nx, ny]) => put([x - nx * inset, y - ny * inset, z], [0, 0, nz], m)), put([c[0], c[1], z], [0, 0, nz], m));
@@ -55,14 +55,14 @@ function buildPhone() {
   face(out, D0 / 2 + 0.05, 1, 1, EDGE - 0.4);
 
   // fotoaparát na zádech: široké Pro Max plato přes celou šířku; je vidět při úvodní otočce
-  const cy = -H / 2 + 114, z0 = -D0 / 2, plate = outline(W - 44, 176, 50, 2.5, 14, 0, cy);
+  const cy = -H / 2 + 114, z0 = -D0 / 2, plate = outline(W - 44, 176, 50, 2.5, mobile ? 8 : 14, 0, cy);
   const lift = (h, r, m, pts) => {
-    const p = [[0, 0.5, 1, 0], [0, -h + r, 1, 0]];
-    for (let j = 1; j <= 5; j++) { const f = (Math.PI / 2) * (j / 5); p.push([r * (1 - Math.cos(f)), -h + r * (1 - Math.sin(f)), Math.cos(f), -Math.sin(f)]); }
+    const p = [[0, 0.5, 1, 0], [0, -h + r, 1, 0]], bs = mobile ? 3 : 5;
+    for (let j = 1; j <= bs; j++) { const f = (Math.PI / 2) * (j / bs); p.push([r * (1 - Math.cos(f)), -h + r * (1 - Math.sin(f)), Math.cos(f), -Math.sin(f)]); }
     strip(p.map(([inset, z, no, nz]) => pts.map(([x, y, nx, ny]) => put([x - nx * inset, y - ny * inset, z0 + z], [nx * no, ny * no, nz], m))));
   };
   lift(6, 5, 4, plate); face(plate, z0 - 6, -1, 4, 5, [0, cy]);
-  const circle = (x, y, r, segs = 40) => Array.from({ length: segs }, (_, i) => { const t = (i / segs) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); return [x + c * r, y + s * r, c, s]; });
+  const circle = (x, y, r, segs = mobile ? 20 : 40) => Array.from({ length: segs }, (_, i) => { const t = (i / segs) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); return [x + c * r, y + s * r, c, s]; });
   const cx = W / 2 - 114;
   for (const [x, y] of [[cx + 42, cy - 42], [cx + 42, cy + 42], [cx - 42, cy]]) {
     const o = circle(x, y, 39), i = circle(x, y, 32);
@@ -73,20 +73,20 @@ function buildPhone() {
   // blesk a LiDAR na levé straně širokého plata
   const lx = -W / 2 + 78;
   for (const [y, mat] of [[cy - 36, 7], [cy + 36, 6]]) {
-    const r0 = circle(lx, y, 14, 24), r1 = circle(lx, y, 11, 24);
+    const r0 = circle(lx, y, 14, mobile ? 14 : 24), r1 = circle(lx, y, 11, mobile ? 14 : 24);
     strip([[r0, 0.4, 1, 0], [r0, -2.2, 1, 0]].map(([p, z, no, nz]) => p.map(([a, b, nx, ny]) => put([a, b, z0 - 6 + z], [nx * no, ny * no, nz], 7))));
     fan(r1.map(([a, b, nx, ny]) => put([a, b, z0 - 6 - 1.6], [nx * 0.2, ny * 0.2, -0.98], mat)), put([lx, y, z0 - 6 - 1.8], [0, 0, -1], mat));
   }
 
   // tlačítka: pilulky vystouplé z boku, kolem nich tmavá spára
   const button = (side, yc, len, width, high, mat) => {
-    const b = 1.7, r = width / 2, S = 14, ring = [];
+    const b = 1.7, r = width / 2, S = mobile ? 8 : 14, bs = mobile ? 3 : 6, ring = [];
     for (const [c, from] of [[len / 2 - r, 0], [-len / 2 + r, Math.PI]]) for (let i = 0; i <= S; i++) ring.push([c, from + Math.PI * (i / S)]);
     const pill = (grow) => ring.map(([cc, t]) => { const c = Math.cos(t - Math.PI / 2), s = Math.sin(t - Math.PI / 2); return [cc + c * (r - grow), s * (r - grow), c, s]; });
     const at = (grow, x, nx, no, m) => pill(grow).map(([y, z, ny, nz]) => put([side * (W / 2 + x), yc + y, z], [side * nx, ny * no, nz * no], m));
     fan(at(-1.3, 0.12, 1, 0, 3), put([side * (W / 2 + 0.12), yc, 0], [side, 0, 0], 3));
     const rings = [at(0, -3, 0, 1, mat), at(0, high - b, 0, 1, mat)];
-    for (let j = 1; j <= 6; j++) { const f = (Math.PI / 2) * (j / 6); rings.push(at(b * (1 - Math.cos(f)), high - b + b * Math.sin(f), Math.sin(f), Math.cos(f), mat)); }
+    for (let j = 1; j <= bs; j++) { const f = (Math.PI / 2) * (j / bs); rings.push(at(b * (1 - Math.cos(f)), high - b + b * Math.sin(f), Math.sin(f), Math.cos(f), mat)); }
     strip(rings);
     fan(at(b, high, 1, 0, mat), put([side * (W / 2 + high), yc, 0], [side, 0, 0], mat));
   };
@@ -120,7 +120,7 @@ float lamp(vec3 p, vec3 n){
   vec3 d = uLamp.xyz - p; float q = length(d); d /= q; q /= uSize;
   return uLamp.w * max(dot(n, d) * 0.7 + 0.3, 0.0) * max(0.35 - 0.65 * dot(uLampN, d), 0.0) / (0.16 + 2.6 * q * q);
 }
-vec3 dither(vec3 c){ return c + (hash(gl_FragCoord.xy) + hash(gl_FragCoord.yx + 7.1) - 1.0) / 255.0; }`;
+vec3 dither(vec3 c){ return c + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }`;
 
 // světlo ve studiu: velký softbox vlevo nahoře; `up` je 0 na stěně a 1 na podlaze
 const ROOM = `
@@ -223,14 +223,20 @@ void main(){
   if (uKind > 0.5) { p = vec3(X + L.x * uAt.z * 0.27, uAt.y + e.y * uForm.y * uAt.w + L.y * uAt.z * 0.27, -uZw); vD = 1.08; } // slovo u stěny se vznáší kus před ní, stín je široký a měkký jako u telefonu
   gl_Position = vec4(p.xy / uHalf * vec2(uZoom, -uZoom), 0.0, (uF - p.z) / uF);
 }`;
-const CFS = `${HEAD}in vec2 vT; in float vD; out vec4 o; uniform sampler2D uTex; uniform vec4 uUV, uCell; uniform float uE, uFoot; uniform vec2 uSun;
+const CFS = `${HEAD}in vec2 vT; in float vD; out vec4 o; uniform sampler2D uTex; uniform vec4 uUV, uCell; uniform float uE, uFoot, uFine; uniform vec2 uSun;
 float ink(vec2 p, float r){ vec2 c = clamp(p, uCell.xy, uCell.zw); return textureLod(uTex, uUV.xy + c * uUV.zw, log2(max(r * uE * 0.9, 1.0))).r * step(distance(p, c), 1e-4); }
 void main(){
-  float d = max(vD, 0.0), r = 0.012 + 0.15 * d, a = 0.0; int n = d > 1.0 ? 6 : 4; // na zdi je stín nejširší, méně vzorků kvůli plynulosti na mobilu
-  for (int i = 0; i < n; i++) { float k = float(i) + 0.5, g = k * 2.39996; a += ink(vT + vec2(cos(g), sin(g)) * r * sqrt(k / float(n)), r * 0.5); }
-  a *= mix(1.0, 0.55, clamp(d, 0.0, 1.0)) / float(n);
-  // těsně u paty je stín nejhlubší
-  float c = 0.0, w = 0.02 + 0.5 * abs(vD); for (int i = -1; i <= 1; i++) c += ink(vec2(vT.x + (0.4242 + uSun.x) * vD + float(i) * w * 0.4, 0.03), w * 0.6);
+  float d = max(vD, 0.0), r = 0.012 + 0.15 * d, a = 0.0, c = 0.0, w = 0.02 + 0.5 * abs(vD);
+  if (uFine < 0.5) {
+    a = ink(vT, r * 1.1) * mix(1.0, 0.55, clamp(d, 0.0, 1.0));
+    c = ink(vec2(vT.x + (0.4242 + uSun.x) * vD, 0.03), w * 0.8);
+  } else {
+    int n = d > 1.0 ? 6 : 4; // na zdi je stín nejširší, méně vzorků kvůli plynulosti
+    for (int i = 0; i < n; i++) { float k = float(i) + 0.5, g = k * 2.39996; a += ink(vT + vec2(cos(g), sin(g)) * r * sqrt(k / float(n)), r * 0.5); }
+    a *= mix(1.0, 0.55, clamp(d, 0.0, 1.0)) / float(n);
+    // těsně u paty je stín nejhlubší
+    for (int i = -1; i <= 1; i++) c += ink(vec2(vT.x + (0.4242 + uSun.x) * vD + float(i) * w * 0.4, 0.03), w * 0.6);
+  }
   o = vec4(max(a, uFoot * c * 0.33 * exp(-abs(vD) * 9.0) * 1.15));
 }`;
 
@@ -297,12 +303,17 @@ void main(){
   else if (vM == 6) c = vec3(0.003, 0.005, 0.010) + env(reflect(-v, n), 0.02) * vec3(0.08, 0.12, 0.22) * (1.0 + 4.0 * fr);
   else { // černý titan (Matte Space Black): hluboká černá s čistým odleskem na hranách
     vec3 f0 = vM == 7 ? vec3(0.11, 0.115, 0.135) : vec3(0.065, 0.070, 0.082), acc = vec3(0.0);
-    float edge = abs(n.z);
-    for (int i = 0; i < 3; i++) {
-      float k = (float(i) - 1.0) * 0.08;
-      acc += env(reflect(-v, normalize(n + vec3(0.0, k * 0.4, k) * (1.0 - edge * 0.5))), 0.07 + bend);
+    if (uFine < 0.5) {
+      acc = env(reflect(-v, n), 0.10 + bend);
+    } else {
+      float edge = abs(n.z);
+      for (int i = 0; i < 3; i++) {
+        float k = (float(i) - 1.0) * 0.08;
+        acc += env(reflect(-v, normalize(n + vec3(0.0, k * 0.4, k) * (1.0 - edge * 0.5))), 0.07 + bend);
+      }
+      acc /= 3.0;
     }
-    c = acc / 3.0 * mix(f0, vec3(0.76), fr) + vec3(0.004, 0.0045, 0.006);
+    c = acc * mix(f0, vec3(0.76), fr) + vec3(0.004, 0.0045, 0.006);
     // proužky antén
     float ax = abs(vP.x) > ${(W / 2 - 9).toFixed(1)} ? abs(abs(vP.y) - ${(H / 2 - 104).toFixed(1)}) : (abs(vP.y) > ${(H / 2 - 9).toFixed(1)} ? abs(abs(vP.x) - ${(W / 2 - 104).toFixed(1)}) : 99.0);
     if (vM == 0) c = mix(c * 0.48 + vec3(0.003), c, smoothstep(1.4, 1.4 + max(fwidth(ax), 0.5), ax));
@@ -398,17 +409,17 @@ export function createStudio(canvas) {
     for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
     return { p, u };
   };
-  let room, letter, cast, drum, shade, glass, main, mesh, vao, empty, mask, under, lost = false;
+  let room, letter, cast, drum, shade, glass, main, mesh, vao, empty, mask, under, lost = false, maskClean = false;
   const abc = { E: 0, tex: null, g: new Map(), rows: [], img: null, size: [1, 1], h: 1, base: 0, ctx: document.createElement('canvas').getContext('2d') };
   const buffer = (type, data) => { gl.bindBuffer(type, gl.createBuffer()); gl.bufferData(type, data, gl.STATIC_DRAW); };
   const init = () => {
     room = compile(RVS, RFS); letter = compile(LVS, LFS); cast = compile(CVS, CFS); drum = compile(RVS, DFS); shade = compile(SVS, SFS); glass = compile(RVS, GFS); main = compile(VS, FS);
-    mesh = mesh || buildPhone();
+    mesh = mesh || buildPhone(innerWidth <= 900);
     vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     buffer(gl.ARRAY_BUFFER, mesh.v); buffer(gl.ELEMENT_ARRAY_BUFFER, mesh.i);
     [[0, 3, 0], [1, 3, 12], [2, 1, 24]].forEach(([l, n, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 28, o); });
     empty = gl.createVertexArray(); gl.bindVertexArray(null);
-    mask = { t: null, f: gl.createFramebuffer(), w: 0, h: 0 }; under = { ...mask, f: gl.createFramebuffer() };
+    mask = { t: null, f: gl.createFramebuffer(), w: 0, h: 0 }; under = { ...mask, f: gl.createFramebuffer() }; maskClean = false;
     if (abc.rows.length) upload();
   };
 
@@ -549,7 +560,7 @@ export function createStudio(canvas) {
       vw = w; vh = h;
       dpr = Math.min(ratio, Math.sqrt(4.6e6 / (w * h))); // velké obrazovky: strop na počet bodů
       const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
-      if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+      if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; maskClean = false; }
     },
     /**
      * r = { f, floor, wall, cove, stand: z stojících slov, zoom, lit, aim: [x, y], size, drum: [y, z, poloměr], glass: { x, y, w, h, r, k, tilt } skleněná čočka nad válcem v bodech obrazovky, flat: [r, g, b, a], white: 0–1 bílé studio, deep: kolik ze studia zbude v noci, wave: [x, y, poloměr, šířka okraje] světlo z tlačítka v bodech obrazovky, lamp: [x, y, z, síla, směr xyz] }
@@ -571,6 +582,13 @@ export function createStudio(canvas) {
       const [AW, AH] = abc.size, { E } = abc;
       const strip = ({ u }, l, grow) => { // jeden znak: políčko v abecedě, místo a tvar
         const g = abc.g.get(l.ch); if (!g) return;
+        if ((l.on || 0) < 1.5) {
+          const z = (l.on || 0) > 0.5 ? -r.wall : (l.z ?? r.stand);
+          const persp = (r.f / Math.max(1, r.f - z)) * (r.zoom || 1);
+          const pad = (grow > 0.1 ? 0.9 : 0.35) * l.k * persp;
+          const x0 = (l.x + g.x0 * l.k) * persp, x1 = (l.x + g.x1 * l.k) * persp;
+          if (Math.max(x0, x1) < -half[0] - pad || Math.min(x0, x1) > half[0] + pad) return;
+        }
         gl.uniform4f(u.uUV, (g.x + g.ox) / AW, (g.y + g.base) / AH, E / AW, -E / AH);
         const [from, to] = l.part || [-9, 9], T = l.turn;
         gl.uniform4f(u.uCell, (1 - g.ox) / E, Math.max((g.base - g.h + 1) / E, from), (g.w - 1 - g.ox) / E, Math.min((g.base - 1) / E, to));
@@ -582,13 +600,18 @@ export function createStudio(canvas) {
       };
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(empty); gl.activeTexture(gl.TEXTURE0);
       // stíny slov: všechny do jedné masky, kde se překrývají, platí ten tmavší
-      const casting = D ? [] : letters, div = vw <= 900 ? 6 : 3, mw = Math.ceil(canvas.width / div), mh = Math.ceil(canvas.height / div);
-      sized(mask, mw, mh, gl.R8);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, mask.f); gl.viewport(0, 0, mw, mh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      if (casting.length) {
-        gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.useProgram(cast.p); scene(cast); gl.uniform1f(cast.u.uE, E); gl.bindTexture(gl.TEXTURE_2D, abc.tex);
-        for (const l of casting) { gl.uniform1f(cast.u.uKind, l.on || 0); gl.uniform1f(cast.u.uFoot, l.part ? 0 : 1); strip(cast, l, l.on ? 0.3 : 0.26); }
-        gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
+      if (!D) {
+        const casting = letters, div = vw <= 900 ? 6 : 3, mw = Math.ceil(canvas.width / div), mh = Math.ceil(canvas.height / div);
+        if (mask.w !== mw || mask.h !== mh) { sized(mask, mw, mh, gl.R8); maskClean = false; }
+        if (casting.length || !maskClean) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, mask.f); gl.viewport(0, 0, mw, mh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+          if (casting.length) {
+            gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.useProgram(cast.p); scene(cast); gl.uniform1f(cast.u.uE, E); gl.uniform1f(cast.u.uFine, vw > 900 ? 1 : 0); gl.bindTexture(gl.TEXTURE_2D, abc.tex);
+            for (const l of casting) { gl.uniform1f(cast.u.uKind, l.on || 0); gl.uniform1f(cast.u.uFoot, l.part ? 0 : 1); strip(cast, l, l.on ? 0.3 : 0.26); }
+            gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
+          }
+          maskClean = casting.length === 0;
+        }
       }
       const uw = lens && vw <= 900 ? Math.round(canvas.width * 0.7) : canvas.width, uh = lens && vw <= 900 ? Math.round(canvas.height * 0.7) : canvas.height;
       if (lens) sized(under, uw, uh, gl.RGBA8);

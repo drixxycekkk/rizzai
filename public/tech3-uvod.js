@@ -113,9 +113,13 @@ function actor(X, step, draw, quiet) {
 }
 /** Kriticky tlumená pružina (čas scény) a tlačítko, které telefonem trochu cukne. */
 function spring(X, dt, w = 12) {
-  const k = L.m ? 18 : w, d = X.t - X.T, e = Math.exp(-k * dt), c = X.v + k * d;
-  X.t = X.T + (d + c * dt) * e; X.v = (X.v - k * c * dt) * e;
-  if (calm || (Math.abs(X.t - X.T) < 0.0004 && Math.abs(X.v) < 0.002)) { X.t = X.T; X.v = 0; }
+  if (L.m) {
+    X.t = X.T; X.v = 0;
+  } else {
+    const d = X.t - X.T, e = Math.exp(-w * dt), c = X.v + w * d;
+    X.t = X.T + (d + c * dt) * e; X.v = (X.v - w * c * dt) * e;
+    if (calm || (Math.abs(X.t - X.T) < 0.0004 && Math.abs(X.v) < 0.002)) { X.t = X.T; X.v = 0; }
+  }
   const pr = X.to ? 900 : 620, dr = X.to ? 44 : 30;
   X.vp += ((X.to - X.press) * pr - X.vp * dr) * dt; X.press += X.vp * dt;
   X.vk += (-X.kick * 190 - X.vk * 13 + (X.to - X.press) * 260) * dt; X.kick += X.vk * dt;
@@ -343,6 +347,8 @@ const kb = $('kb'), field = $('try-text');
   const plain = (c) => c.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const NAMED = { Backspace: '[data-do=back]', Enter: '[data-do=send]', ' ': '[data-do=space]', Shift: '[data-do=shift]' };
   field.addEventListener('keydown', (e) => { if (!tel) return; const k = plain(e.key); flash(at(NAMED[e.key] || (/^[a-z]$/.test(k) ? `[data-k=${k}]` : e.key.length === 1 ? '.n' : '#nic'))); });
+  field.addEventListener('focus', () => { if (L.m) html.classList.add('jump'); });
+  field.addEventListener('blur', () => { if (L.m) html.classList.remove('jump'); });
   kb.addEventListener('pointerdown', (e) => { // pole si nechá kurzor, jako když ťukáš na skutečnou
     e.preventDefault();
     const i = e.target.closest('i');
@@ -393,13 +399,11 @@ function tryLayout() {
     again(true);
   }
   if (!film.studio) return;
-  Z.row ||= film.letters('Zkus to', film.BLACK);
   if (m) {
-    const em = Math.min((vw - 2 * side) / Z.row.wide, sh * 0.13), base = 68 + 0.74 * em;
-    film.hang(Z.row, em, side, base);
-    trySec.style.setProperty('--ty', px(base + 0.2 * em));
+    trySec.style.removeProperty('--ty');
     return;
   }
+  Z.row ||= film.letters('Zkus to', film.BLACK);
   Z.a = film.pose(vw * 0.255, sh * 0.012, 0.97 * U, 1.5, 17, 2.2);
   Z.b = film.pose(vw * 0.365, sh * 0.1, 0.97 * U, -8, 74, 12);
   Z.c = film.pose(vw * 0.33, sh * -0.075, 0.9 * U, 14, -24, -5);
@@ -529,9 +533,19 @@ function pinLight() {
   if (K.day) { if (K.T < -0.45 && !calm) dusk(true); return; }
   if (K.hit || K.beam.on) return;
   if (K.T > 0.4) { dusk(false); return; } // přišel odkazem rovnou na cenu nebo zdola
-  if (K.T < -0.15 || K.T > 0.35) return;
+  if (!film.isSettled() || Math.abs(K.T) >= 0.18) return;
   K.hit = true; K.to = 1; K.next = K.last + 4600;
-  setTimeout(() => { K.hit = false; if (K.day) return; pinned.classList.remove('night'); K.beam.start(K.bx, K.by, lines, () => dusk(false)); K.wake(); }, 110);
+  setTimeout(() => {
+    K.hit = false; if (K.day) return;
+    if (L.m) {
+      K.beam.start(K.bx, K.by, [], () => dusk(false));
+      K.beam.flipT = setTimeout(() => { pinned.classList.remove('night'); }, 240);
+    } else {
+      pinned.classList.remove('night');
+      K.beam.start(K.bx, K.by, lines, () => dusk(false));
+    }
+    K.wake();
+  }, 110);
   setTimeout(() => { K.to = 0; K.wake(); }, 420);
 }
 function pinStep(dt) {
@@ -565,7 +579,7 @@ function pinDraw(now) {
   text(stB, K.price ? seg(t, 0.62, 0.86) * (K.inv ? 1 - seg(t, 1.14, 1.34) : 1) : 0);
   text(stC, K.inv ? seg(t, K.inv - 0.36, K.inv - 0.12) : 0);
   const shown = K.price && !lide.hidden; // bez pozvánky je cena poslední obraz a karty na ní zůstanou
-  if (shown && Math.abs(t - K.price) < 0.22) crowd(true); else if (!shown || Math.abs(t - K.price) > 0.42) crowd(false);
+  if (shown && Math.abs(t - K.price) < 0.18 && film.isSettled()) crowd(true); else if (!shown || Math.abs(t - K.price) > 0.42) crowd(false);
   film.show(tag, a > 0.02);
   if (a > 0.02) {
     const [x, y] = film.project(p, { x: -219, y: -273, z: 0 }, vw, vh);
@@ -607,13 +621,20 @@ let spot = null; // kde čtenář je: část a jak hluboko v ní
 function scrolled() {
   queued = false;
   const y = scrollY, top = END * L.sh, q = trySec.getBoundingClientRect();
-  html.classList.toggle('free', y > top + L.vh - 3); // pod záběrem se už nepřitahuje, list se posouvá volně
+  if (!L.m) {
+    if (y > top + L.vh + 48) html.classList.add('free');
+    else if (y < top + L.vh - 48) html.classList.remove('free');
+  } else {
+    html.classList.remove('free');
+  }
   if (film.studio) { // plátno patří scéně, která je zrovna vidět; mezi nimi zůstane, kde bylo
     const r = pinned.getBoundingClientRect(), seen = (c) => c.top < L.vh - 24 && c.bottom > 0;
     K.T = -r.top / L.vh; Z.T = clamp(-q.top / L.vh, -1, 1);
-    const own = seen(r) && K.T < K.end + 0.01 ? K : seen(q) ? Z : null; // za K.end už studio celé zakryl list s otázkami
+    const own = L.m
+      ? (seen(r) && K.T < K.end + 0.01 && q.top <= 4 ? K : null)
+      : (seen(r) && K.T < K.end + 0.01 ? K : seen(q) ? Z : null); // za K.end už studio celé zakryl list s otázkami
     film.dy = own === Z ? q.top : own ? Math.max(0, r.top) : 0;
-    if (own || y < top + 40) film.lend(own === K ? pin : own ? trySec : null);
+    if (own || (L.m ? q.top > 4 || y < top + L.vh * 0.85 : y < top + 40)) film.lend(own === K ? pin : own ? trySec : null);
     for (const X of [K, Z]) {
       const on = own === X;
       if (on && !X.on) {
@@ -665,6 +686,7 @@ const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(scr
 addEventListener('scroll', onScroll, { passive: true });
 /** Při změně velikosti okna nebo otočení telefonu zůstane čtenář u toho, co zrovna čte. */
 film.spot = () => { if (spot) scrollTo({ top: spot.e.getBoundingClientRect().top + scrollY + spot.k * (spot.e === pinned ? L.vh : spot.e.offsetHeight), behavior: 'instant' }); return !!spot; };
+film.onSettle = () => { if (K.on) { pinLight(); K.wake(); } };
 film.after = () => { tryLayout(); studioLayout(); part = null; scrolled(); };
 film.begun.then(() => { tryLayout(); studioLayout(); scrolled(); });
 
