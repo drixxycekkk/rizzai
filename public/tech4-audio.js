@@ -90,6 +90,17 @@ export const sfx = {
     ping(c, 1046.5, 1046.5, 0.16, 0.055, t);
     ping(c, 1568, 1568, 0.22, 0.045, t + 0.068);
   },
+  // Zpráva dopadla na hromadu: měkké plastové ťuknutí
+  thud(strength = 1) {
+    const c = ensure(); if (!c) return;
+    const s = Math.max(0.1, Math.min(1, strength)), f = 170 + Math.random() * 90;
+    ping(c, f * 1.5, f, 0.045, 0.05 * s); burst(c, 900 + Math.random() * 500, 1.6, 0.012, 0.03 * s);
+  },
+  // Zpráva odešla: krátké bublinkové „blop“, u celé hromady jich za sebou vyběhne pár
+  sent(n = 1) {
+    const c = ensure(); if (!c) return;
+    for (let i = 0; i < Math.min(5, n); i++) { const f = 420 + Math.random() * 260; ping(c, f, f * 1.9, 0.07, 0.035, c.currentTime + i * 0.016 + Math.random() * 0.01); }
+  },
   // Cinknutí 3D háčku o podlahu
   clink(strength = 1) {
     const c = ensure(); if (!c) return;
