@@ -288,7 +288,7 @@ void main(){
   float nv = clamp(dot(n, v), 0.0, 1.0), fr = pow(1.0 - nv, 5.0);
   // kde se normála mezi body láme, odraz se rozmaže (hrany a tlačítka pak nejiskří)
   float bend = clamp(length(fwidth(n)) * 0.9, 0.0, 0.5);
-  float px = length(fwidth(vP)) * 3.6; if (vM != 1 && vM != 3 && vM != 4 && vM != 6 && px < 1.4) n = normalize(n + bead(vP * 3.6) * 0.10 * smoothstep(1.4, 0.45, px));
+  float px = length(fwidth(vP)) * 3.6; if (vM != 1 && vM != 3 && vM != 4 && vM != 6 && px < 0.8) n = normalize(n + bead(vP * 3.6) * 0.10 * smoothstep(0.8, 0.35, px)); // zrno menší než bod by jen roztřepilo hrany odlesků
   if (vM == 1) { // sklo: kolem displeje černé, nad displejem jen čistý odraz softboxu s ostrou hranou
     vec3 r = reflect(-v, n);
     float d = box(vP.xy, vec2(${SCREEN.w / 2}.0, ${SCREEN.h / 2}.0), ${SCREEN.r}.0), aa = fwidth(d);
@@ -411,6 +411,7 @@ export function createStudio(canvas) {
     return { p, u };
   };
   let room, letter, cast, drum, shade, glass, main, mesh, vao, empty, mask, under, lost = false, maskClean = false;
+  const soft = { on: false, ok: 0, f: null, w: 0, h: 0 }; // plátno s vyhlazenými hranami, viz softer(); ok: 0 ještě nezkoušeno, 1 umí, -1 neumí
   const abc = { E: 0, tex: null, g: new Map(), rows: [], img: null, size: [1, 1], h: 1, base: 0, ctx: document.createElement('canvas').getContext('2d') };
   const buffer = (type, data) => { gl.bindBuffer(type, gl.createBuffer()); gl.bufferData(type, data, gl.STATIC_DRAW); };
   const init = () => {
@@ -421,6 +422,7 @@ export function createStudio(canvas) {
     [[0, 3, 0], [1, 3, 12], [2, 1, 24]].forEach(([l, n, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 28, o); });
     empty = gl.createVertexArray(); gl.bindVertexArray(null);
     mask = { t: null, f: gl.createFramebuffer(), w: 0, h: 0 }; under = { ...mask, f: gl.createFramebuffer() }; maskClean = false;
+    Object.assign(soft, { f: null, w: 0, h: 0 });
     if (abc.rows.length) upload();
   };
 
@@ -514,6 +516,16 @@ export function createStudio(canvas) {
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, b.t, 0);
   }
+  // Telefon za pohybu hrany nevyhlazuje, šetří tím výkon. Když se obraz zastaví, nakreslí se jednou i s vyhlazenými hranami: bokem, a hotový se přenese do plátna.
+  function softer(w, h) {
+    if (!soft.f) { soft.f = gl.createFramebuffer(); soft.b = [gl.createRenderbuffer(), gl.createRenderbuffer()]; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, soft.f);
+    if (soft.w === w && soft.h === h) return;
+    soft.w = w; soft.h = h;
+    [[gl.RGBA8, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]].forEach(([format, at], k) => {
+      gl.bindRenderbuffer(gl.RENDERBUFFER, soft.b[k]); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, format, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, soft.b[k]);
+    });
+  }
   const quad = () => gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   return {
     alphabet,
@@ -557,8 +569,8 @@ export function createStudio(canvas) {
       hull = hull.map(([x, y]) => [x - cx, y - cy]);
       return { cut, cx, cy, J, hull, rx: Math.max(...hull.map((q) => Math.abs(q[0]))), ry: Math.max(...hull.map((q) => Math.abs(q[1]))) };
     },
-    resize(w, h, ratio) {
-      vw = w; vh = h;
+    resize(w, h, ratio, smooth) {
+      vw = w; vh = h; soft.on = !!smooth;
       dpr = Math.min(ratio, Math.sqrt(4.6e6 / (w * h))); // velké obrazovky: strop na počet bodů
       const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
       if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; maskClean = false; }
@@ -615,7 +627,9 @@ export function createStudio(canvas) {
         }
       }
       if (lens) sized(under, canvas.width, canvas.height, gl.RGBA8);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, lens ? under.f : null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT | (lens ? 0 : gl.DEPTH_BUFFER_BIT));
+      const fine = soft.on && soft.ok >= 0 && s && !lens;
+      if (fine) softer(canvas.width, canvas.height); else gl.bindFramebuffer(gl.FRAMEBUFFER, lens ? under.f : null);
+      gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT | (lens ? 0 : gl.DEPTH_BUFFER_BIT));
       const back = D ? drum : room;
       gl.useProgram(back.p); scene(back); gl.uniform1f(back.u.uSolid, lens ? 0 : 1); gl.bindTexture(gl.TEXTURE_2D, mask.t); gl.uniform2f(back.u.uPx, 1 / canvas.width, 1 / canvas.height);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -656,6 +670,9 @@ export function createStudio(canvas) {
       gl.uniform1f(main.u.uNight, s.night || 0); gl.uniform1f(main.u.uSheen, s.sheen ?? 1);
       gl.drawElements(gl.TRIANGLES, mesh.i.length, gl.UNSIGNED_SHORT, 0);
       gl.bindVertexArray(null);
+      if (!fine) return;
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, soft.w, soft.h, 0, 0, soft.w, soft.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (!soft.ok) { soft.ok = gl.getError() ? -1 : 1; if (soft.ok < 0) this.render(r, letters, s); } // kdyby to prohlížeč neuměl, nakreslí se obraz postaru
     },
   };
 }

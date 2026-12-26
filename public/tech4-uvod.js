@@ -110,7 +110,7 @@ function actor(X, step, draw, quiet) {
     if (X.on && ((!calm && !L.m) || !still)) X.raf = requestAnimationFrame(frame);
   };
   X.wake = () => { X.rest = false; if (X.on && !X.raf && !document.hidden) { if (performance.now() - X.last > 120) X.last = performance.now() - 16; X.raf = requestAnimationFrame(frame); } };
-  document.addEventListener('visibilitychange', X.wake);
+  document.addEventListener('visibilitychange', X.wake); $('gl').addEventListener('webglcontextrestored', X.wake);
 }
 /** Kriticky tlumená pružina (čas scény) a tlačítko, které telefonem trochu cukne. */
 function spring(X, dt, w = 12) {

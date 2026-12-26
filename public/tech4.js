@@ -363,7 +363,7 @@ set.append(probe);
 const gear = { k: 1, t: [], was: 0, skip: 20, held: false };
 // telefon kreslí za pohybu dva body na bod stránky; když se obraz zastaví, dokreslí se jednou v plném rozlišení displeje
 let fine = false, fineT = 0;
-function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m && fine ? 3 : 2) * (L.m && fine ? 1 : gear.k)); }
+function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m && fine ? 3 : 2) * (L.m && fine ? 1 : gear.k), L.m && fine); }
 /** Volá se v každém kroku smyčky před kreslením. Když obraz stojí, `again` ho za chvilku nakreslí ostřeji. */
 function detail(still, again) {
   if (!L.m || !studio) return;
@@ -1253,6 +1253,7 @@ addEventListener('load', () => setTimeout(settle, 700));
 ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach((ev) => addEventListener(ev, settle, { passive: true, once: true }));
 addEventListener('scroll', () => { lastScroll = performance.now(); S = read(); if (!settled || L.m) { s = S; } wake(); scheduleSettle(); }, { passive: true });
 document.addEventListener('visibilitychange', wake);
+canvas.addEventListener('webglcontextrestored', wake); // telefon na pozadí grafiku občas zahodí; jakmile ji vrátí, obraz se nakreslí znovu
 let lastTouchX = 0, lastTouchY = 0, lastTouchT = 0;
 addEventListener('touchstart', (e) => {
   touch = true; touchDown = true; clearTimeout(settleTimer);
