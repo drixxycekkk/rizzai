@@ -146,7 +146,7 @@ function whole() { // všechno je zpátky na zdi
   if (!T.big) return;
   Object.assign(T.big, { ch: 'M', q: 0, qv: 0, to: 0, when: 0, swap: 0 });
   T.tail.forEach((l) => Object.assign(l, { q: -1, qv: 0, to: -1, when: 0 })); // „xd“ čeká složené na účaří
-  T.marks.forEach((b) => Object.assign(b, { free: false, rest: false, at: 0, hue: 0, a: 0, w: 0, calm: 0, next: 0 }));
+  T.marks.forEach((b) => Object.assign(b, { free: false, rest: false, at: 0, hue: 0, a: 0, w: 0, calm: 0, next: 0, was: [0, 0, 0, 0] }));
 }
 function shed() { // a teď po svém
   const now = performance.now();
@@ -171,10 +171,11 @@ function fall(dt, now) {
       b.hue = clamp(t * 1.4); b.a = Math.sin(t * 11) * 0.15 * Math.min(1, t * 2);
       if (t < 1) return;
       const [vx, vz, w] = PUSH[n];
-      Object.assign(b, { free: true, at: 0, hue: 1, X: l.px + (b.dx + M.cx) * k, Y: T.floor - row.s - l.hop * row.h + M.cy * k, Z: -R.wall + 1, vx: vx * k, vy: 1.5 * k, vz: vz * k, w });
+      Object.assign(b, { free: true, at: 0, t: 0, hue: 1, X: l.px + (b.dx + M.cx) * k, Y: T.floor - row.s - l.hop * row.h + M.cy * k, Z: -R.wall + 1, vx: vx * k, vy: 1.5 * k, vz: vz * k, w });
       l.hv = 0.75; // písmeno po odlepení cukne
     }
     if (b.rest) return;
+    b.t += dt;
     b.vy -= 14 * k * dt; b.X += b.vx * dt; b.Y += b.vy * dt; b.Z = Math.min(b.Z + b.vz * dt, -0.32 * k); b.a += b.w * dt;
     const c = Math.cos(b.a), s = Math.sin(b.a), I = M.J * k * k; let low = 0, hit = false;
     for (let i = 0; i < 3; i++) for (const [hx, hy] of M.hull) { // rohy obrysu, které jsou v zemi, dostanou ráz
@@ -189,14 +190,16 @@ function fall(dt, now) {
     b.Y -= low;
     if (hit) { b.vx *= Math.exp(-1.3 * dt); b.w *= Math.exp(-1.9 * dt); b.vz *= Math.exp(-3.2 * dt); }
     let tight = false;
-    for (const o of T.marks) if (o !== b && o.free && b.Y < M.ry * k * 1.6 && o.Y < o.M.ry * k * 1.6) { // dvě věci na sobě by splynuly do jedné skvrny, proto se od sebe odtlačí
+    for (const o of T.marks) if (o !== b && o.free && b.Y < M.ry * k * 1.6 && o.Y < o.M.ry * k * 1.6) { // dvě věci na sobě by splynuly do jedné skvrny, proto se od sebe odtlačí; na úzkém displeji na to někdy není místo, po třech vteřinách to nechají být
       const p = (L.f - b.Z) / (L.f - o.Z), d = b.X - o.X * p, over = (M.rx + o.M.rx * p) * k * 1.12 - Math.abs(d);
-      if (over > 0) { tight ||= over > 0.02 * k; b.X += (d < 0 ? -1 : 1) * over * Math.min(1, 7 * dt); o.rest = false; }
+      if (over > 0 && b.t < 3) { tight ||= over > 0.02 * k; b.X += (d < 0 ? -1 : 1) * over * Math.min(1, 7 * dt); o.rest = false; }
     }
     const side = vw / 2 * (L.f - b.Z) / L.f - (M.rx + 0.16) * k;
     if (Math.abs(b.X) > side) { b.X = Math.sign(b.X) * side; b.vx *= -0.5; }
-    b.calm = hit && !tight && Math.abs(b.vx) + Math.abs(b.vy) + Math.abs(b.vz) < 0.09 * k && Math.abs(b.w) < 0.3 ? b.calm + dt : 0;
-    if (b.calm > 0.3) b.rest = true; else T.busy = true;
+    // leží to, co se třetinu vteřiny nepohne ani o bod; rychlost na to nestačí, rohy se o zem neviditelně třesou
+    const far = Math.abs(b.X - b.was[0]) + Math.abs(b.Y - b.was[1]) + Math.abs(b.Z - b.was[2]) / 2 + Math.abs(b.a - b.was[3]) * 60;
+    if (tight || far > 0.8) { b.was = [b.X, b.Y, b.Z, b.a]; b.calm = 0; } else b.calm += dt;
+    if (b.calm > 0.35) b.rest = true; else T.busy = true;
   });
 }
 function kick(x, y, vx, vy) { // kurzor nebo prst: vx a vy je jeho rychlost v bodech za vteřinu
@@ -207,7 +210,7 @@ function kick(x, y, vx, vy) { // kurzor nebo prst: vx a vy je jeho rychlost v bo
     const p = L.f / (L.f - b.Z), k = b.row.k, X = (x - L.vw / 2) / p - b.X, Y = T.floor - (y - L.vh / 2) / p - b.Y;
     if (Math.hypot(X, Y) > Math.hypot(b.M.rx, b.M.ry) * k + 14) return;
     const push = clamp(vx / p / k, -5, 5) * 0.6 - clamp(X / (b.M.rx * k), -1, 1) * 0.5;
-    Object.assign(b, { next: now + 180, rest: false, calm: 0, vx: b.vx + push * k, vy: Math.max(b.vy, 0) + (2.1 + clamp(-vy / p / k, 0, 5) * 0.35) * k, w: b.w - push * 2.6 });
+    Object.assign(b, { next: now + 180, rest: false, calm: 0, t: 0, vx: b.vx + push * k, vy: Math.max(b.vy, 0) + (2.1 + clamp(-vy / p / k, 0, 5) * 0.35) * k, w: b.w - push * 2.6 });
     sfx.clink(clamp(Math.hypot(vx, vy) / 800, 0.4, 1.2));
     T.busy = true; wake();
   });
@@ -360,7 +363,7 @@ set.append(probe);
 const gear = { k: 1, t: [], was: 0, skip: 20, held: false };
 // telefon kreslí za pohybu dva body na bod stránky; když se obraz zastaví, dokreslí se jednou v plném rozlišení displeje
 let fine = false, fineT = 0;
-function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m ? (fine ? 3 : 2) : 2) * (L.m ? 1 : gear.k)); }
+function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m && fine ? 3 : 2) * (L.m && fine ? 1 : gear.k)); }
 /** Volá se v každém kroku smyčky před kreslením. Když obraz stojí, `again` ho za chvilku nakreslí ostřeji. */
 function detail(still, again) {
   if (!L.m || !studio) return;
@@ -370,7 +373,7 @@ function detail(still, again) {
 }
 function crisp() { fine = true; sharp(); }
 function pace(ms) {
-  if (L.m || gear.held || !studio || ms > 100) return;
+  if (gear.held || !studio || ms > 100) return;
   if (gear.skip) { gear.skip--; return; }
   if (gear.t.push(ms) < 40) return;
   const mid = gear.t.sort((a, b) => a - b)[20];
