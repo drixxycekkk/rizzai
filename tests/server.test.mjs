@@ -879,6 +879,12 @@ ok('odpověď s krátkým rozmyšlením a vedle ní rychlé čtení, zadání se
     const n3 = await ask(n1.id, 'ok', { last: L('a co v patek?'), vztah: 'kamarad', tah: 'odpovez', reply: 'jdu ven', jina: 'budu doma' });
     const n4 = await ask(n1.id, 'ok', { last: L('a co v patek?'), vztah: 'kamarad', tah: 'odpovez', reply: 'jdu ven', jina: 'budu doma' });
     ok('druhé podržení poradí napsat slovo do pole, ale jen jednou denně', n2.reply === 'jedu na kolo' && n2.title === 'Víš to líp? Napiš slovo a podrž znovu' && n3.reply === 'jdu ven' && /^Zkopírováno/.test(n3.title) && n4.reply === 'budu doma' && /^Jiná odpověď/.test(n4.title), [n1, n2, n3, n4]);
+    // další zpráva za vlastní: co chce dodat, ví jen on, tak rada přijde hned napoprvé (ale úplně první odpověď má svou vlastní větu)
+    const mine = (text) => [{ side: 'vpravo', from: 'me', text }];
+    const m1 = await ask(null, 'ok', { last: mine('koupila jsem listky'), vztah: 'kamarad', tah: 'navaz', reply: 'na patek', jina: 'jedes taky?' });
+    const m2 = await ask(m1.id, 'ok', { last: mine('uz jsem doma'), vztah: 'kamarad', tah: 'navaz', reply: 'konecne', jina: 'co delas?' });
+    const m3 = await ask(m1.id, 'ok', { last: mine('ten film byl dobrej'), vztah: 'kamarad', tah: 'navaz', reply: 'musis ho videt', jina: 'jdem priste spolu?' });
+    ok('další zpráva za vlastní: rada napsat slovo hned napoprvé, jednou denně, a ne u úplně první odpovědi', m1.title === 'Zkopírováno · nesedí? Podrž znovu' && m2.reply === 'konecne' && m2.title === 'Víš to líp? Napiš slovo a podrž znovu' && m3.reply === 'musis ho videt' && /^Zkopírováno/.test(m3.title), [m1, m2, m3]);
     const u1 = await ask(null, 'ok', { last: L('v kolik zacinas?'), vztah: 'kamarad', tah: 'odpovez', rozepsano: '9', reply: 'zacinam v 9' });
     const u2 = await ask(u1.id, 'ok', { last: L('a kde presne?'), vztah: 'kamarad', tah: 'odpovez', rozepsano: 'brno', reply: 'v brne' });
     const u3 = await ask(u1.id, 'ok', { last: L('a co budes delat pak?'), vztah: 'kamarad', tah: 'odpovez', reply: 'nic', jina: 'pojedu domu' });

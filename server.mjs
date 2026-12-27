@@ -745,9 +745,10 @@ async function reply(req, res) {
       else if (r.either && !before.length && !r.foreign && !(Number.isFinite(plan.left) && plan.left <= 1)) title = 'Zkopírováno · nesedí? Podrž znovu';
       // odpověď vznikla z toho, co má v poli („7“, „odmitni to slusne“): text tam zůstal, vložit se má místo něj, ne za něj
       else if (r.info?.rozepsano && !r.foreign && !(Number.isFinite(plan.left) && plan.left <= 1)) { wordTip.set(phone, today()); title = 'Zkopírováno · vlož místo textu v poli'; } // kdo to umí, tomu se to dnes už neradí
-      // ptali se na něco, co ví jen on, nebo první návrh neseděl a drží znovu: jednou denně mu poradíme, že stačí napsat do pole slovo a podržet.
+      // ptali se na něco, co ví jen on, první návrh neseděl a drží znovu, nebo píše další zprávu za svou vlastní (co chce dodat, ví taky jen on):
+      // jednou denně mu poradíme, že stačí napsat do pole slovo a podržet.
       // Podruhé ten den u osobní otázky, že o sobě může něco napsat napořád.
-      else if ((r.personal || before.length) && !r.foreign && wordTip.get(phone) !== today() && !(Number.isFinite(plan.left) && plan.left <= 1)) { wordTip.set(phone, today()); wordy = true; title = 'Víš to líp? Napiš slovo a podrž znovu'; }
+      else if ((r.personal || before.length || (r.last?.at(-1)?.from === 'me' && plan.left !== FREE - 1)) && !r.foreign && wordTip.get(phone) !== today() && !(Number.isFinite(plan.left) && plan.left <= 1)) { wordTip.set(phone, today()); wordy = true; title = 'Víš to líp? Napiš slovo a podrž znovu'; }
       else if (r.personal && !r.foreign && !plan.about && billing.enabled && aboutTip.get(phone) !== today()) { aboutTip.set(phone, today()); title = 'Zkopírováno · tip: v nastavení si napiš pár věcí o sobě'; }
       const sentAt = Date.now();
       const clock = AGAIN_SEC > 0 && !req.headers.origin && version >= 5 ? phoneClock(req.headers['x-codepsat-cas']) : null;
