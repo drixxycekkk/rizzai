@@ -57,9 +57,17 @@ const winE = { el: $('sEnd'), cam: $('sEnd').querySelector('.cam'), word: $('end
 let studio = null;
 try { studio = createStudio(canvas); } catch { studio = null; }
 if (!studio) html.classList.add('no3d');
-// kdekoliv: telefon leží displejem dolů ve tmě. Bez 3D zůstává vějíř fotek, ve 3D jsou stejné fotky tapety, které telefon ukáže, když vyskočí.
-const lezi = studio ? lezici({ studio, displej: $('dn'), karty: ['c0', 'c1', 'c3'].map($), zvuk: (co) => { if (co === 'bzuk') sfx.buzz(); else if (co === 'dopad') sfx.click(true); else sfx.chime(); } }) : null;
-if (lezi) { $('dn').append($('c0'), $('c1'), $('c3')); $('dnB').addEventListener('click', () => lezi.tuk()); }
+// kdekoliv: telefon leží na stole displejem dolů ve tmě a z jeho tlačítka se pak rozlije den. Bez 3D zůstává vějíř fotek.
+const lezi = studio ? lezici({ studio, displej: $('dn'), karta: $('c3'), zar: makeBeam(1350), texty: [...document.querySelectorAll('.fan-head :is(h2, .sub)')],
+  zvuk: (co) => { if (co === 'bzuk') sfx.buzz(); else if (co === 'hotovo') sfx.chime(); else sfx.click(true); },
+  den: (on) => $('sFan').classList.toggle('den', on), nahore: (on) => { if (scenes[cur]?.at === 6) { body.classList.toggle('dark', !on); if (!film.over) tint(scenes[cur]); } } }) : null;
+if (lezi) {
+  const b = $('dnB'); let od = null, tah = false; $('dn').append($('c3')); b.addEventListener('click', (e) => { if (!tah || !e.detail) lezi.tuk(); tah = false; }); // po tažení prstem se příběh znovu nespouští
+  // prst po stole posouvá slunce, svislý tah patří stránce
+  b.addEventListener('pointerdown', (e) => { tah = false; if (e.pointerType !== 'mouse') od = e.clientX; });
+  b.addEventListener('pointermove', (e) => { if (od === null) return; const o = e.clientX - od; if (Math.abs(o) > 8) tah = true; lezi.slunce(o / (L.vw * 0.4)); });
+  for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => { od = null; lezi.slunce(0); });
+}
 
 // ---------- slova ve studiu ----------
 // Ploché písmo: na počítači stojí na podlaze a vrhá měkký stín, na mobilu je natřené na stěně. Každé písmeno jede za scrollem na vlastní pružině: v rozjezdu se nakloní jako kurzíva,
@@ -477,10 +485,10 @@ function layout() {
   const head = document.querySelector('.fan-head'), top = Math.max(m ? sh * 0.51 - ch / 2 : sh * 0.29, head.offsetTop + head.offsetHeight + (m ? 20 : 30));
   const cy = top + ch / 2, sp = cw * (m ? 0.86 : 0.93);
   F.cards = [-2, -1, 0, 1, 2].map((d) => ({ x: vw / 2 + d * sp, y: cy + Math.abs(d) ** 1.7 * ch * 0.045, w: cw, h: ch, r: d * (m ? 6 : 5.5) }));
-  ['c0', 'c1', 'c3'].forEach((id) => { $(id).style.width = px(cw); $(id).style.height = px(ch); $(id).style.setProperty('--cw', px(cw)); });
+  $('c3').style.width = px(cw); $('c3').style.height = px(ch); $('c3').style.setProperty('--cw', px(cw));
   [winB, winP].forEach((w) => { w.sh.style.width = px(cw); w.sh.style.height = px(ch); });
   winB.card = cardPhoto(winB, F.cards[2], 0.5, 0.5);
-  winP.card = cardPhoto(winP, F.cards[4], 0.62, 0.62);
+  winP.card = cardPhoto(winP, F.cards[3], 0.62, 0.62);
   winB.dx = tall ? winB.w * 0.075 - winB.wx : 0; // na malé kartě se slovo posune, ať ho nezakryje sousední karta
 
   { const pod = head.offsetTop + head.offsetHeight + (m ? 10 : 24); lezi?.zmer({ vw, vh, sh, m, f: L.f, top: pod }); if (m) $('dnB').style.setProperty('--dnt', px(pod)); }
@@ -688,6 +696,12 @@ function stage(now, ph) {
   } else if (at === 'where') pol = lezi.kresli(s, now, ptr);
   else if (at === 'talk') talkStage();
 }
+/** Stůl se nakreslí předem, dokud je plátno schované za fotkou, ať příjezd neškubne. */
+function layTable() {
+  if (!lezi || stageNow || away) return;
+  lezi.priprav(); $('c3').querySelector('img').decode().catch(() => {});
+  stageNow = 'where'; sharp(); studio.dot(() => lezi.kresli(6, performance.now(), ptr)); stageNow = '';
+}
 /** Fotka jako tapeta na displeji telefonu, který leží na stole: g = 1 přes celou obrazovku, 0 oříznutá na displej. */
 function tapeta(w, fx, fy) {
   const { p } = pol, { vw, vh } = L, k5 = lezi.M.k5, K = k5 * L.f / (L.f - 22.5 * k5), c = sway(w.full, 1), n = Math.max(SCREEN.w / w.w, SCREEN.h / w.h) * 1.004;
@@ -770,7 +784,7 @@ function draw(now) {
   const inF = s > 5.02 && s < 7;
   show($('sFan'), inF);
   if (lezi) { if (inF) fanHead.style.opacity = 1 - seg(Math.abs(s - 6), 0.08, 0.34); show($('dn'), inF); }
-  else [$('c0'), $('c1'), $('c3'), winB.sh].forEach((c) => show(c, inF && s > 5.3));
+  else [$('c3'), winB.sh].forEach((c) => show(c, inF && s > 5.3));
   if (inF && !lezi) {
     const away = ease(seg(s, 6.05, 7)) * -0.09 * vw;
     if (!studio) $('fanW').style.transform = `translateX(${px(vw * 0.03 - (s - 5.4) * vw * 0.62)})`;
@@ -779,9 +793,7 @@ function draw(now) {
       el.style.transform = `translate3d(${px(lerp(from.x, c.x, g) - c.w / 2 + away)}, ${px(lerp(from.y, c.y, g) - c.h / 2)}, 0) rotate(${lerp(from.r, c.r, g).toFixed(3)}deg) scale(${lerp(from.s, 1, g).toFixed(4)})`;
     };
     const mid = F.cards[2], under = { x: mid.x, y: mid.y, r: 0, s: 0.94 };
-    put($('c1'), -1, outC(seg(s, 5.5, 5.94)), under);
-    put($('c0'), -2, outC(seg(s, 5.56, 6)), under);
-    put($('c3'), 1, outC(seg(s, 5.42, 5.9)), { x: vw + mid.w, y: mid.y + sh * 0.1, r: 26, s: 1 });
+    put($('c3'), -1, outC(seg(s, 5.5, 5.94)), under);
     winB.sh.style.transform = `translate3d(${px(mid.x - mid.w / 2 + away)}, ${px(mid.y - mid.h / 2)}, 0)`;
     winB.sh.style.opacity = seg(s, 5.74, 5.9);
     if (s > 5.9) winB.el.style.transform = `translate3d(${px(away)}, 0, 0)`;
@@ -792,7 +804,7 @@ function draw(now) {
   show(winP.el, inP); show(winP.sh, !lezi && inP && s < 6.5);
   if (inP && pol) { tapeta(winP, 0.62, 0.62); setW(winP, -ptr.x * pol.p.g * vw * 0.011, -ptr.y * pol.p.g * sh * 0.008); winP.cam.style.setProperty('--floor', (winP.floor * pol.p.g).toFixed(3)); $('sWork').style.transform = ''; }
   else if (inP) {
-    const c = F.cards[4], g = outC(seg(s, 5.5, 6)), e = ease(seg(s, 6.04, 6.94)), up = seg(s, 7.03, 8);
+    const c = F.cards[3], g = outC(seg(s, 5.5, 6)), e = ease(seg(s, 6.04, 6.94)), up = seg(s, 7.03, 8);
     const from = { ...c, x: lerp(vw + c.w * 1.2, c.x, g), y: lerp(c.y + sh * 0.12, c.y, g), r: lerp(34, c.r, g), rd: 34 };
     const dx = from.x - c.x, dy = from.y - c.y, card = { ...winP.card, x: winP.card.x + dx, y: winP.card.y + dy };
     drawWin(winP, from, { ...FULL, r: 0 }, e, card, sway(winP.full, 1));
@@ -1098,9 +1110,9 @@ async function askAll(ok) {
 }
 const scenes = [
   { at: 0, t: 'light' }, { at: 1 }, { at: 2 }, { at: 3 }, { at: 4 },
-  { at: 5, dark: 1, bg: '#000', name: 'Benzínka, 2:14', on: (ok) => { setTimeout(() => lezi?.priprav(), 260); setTimeout(dva.priprav, 900); return askAll(ok); }, off: () => { $('drop1').classList.remove('s1', 's2'); idleIsland(); } },
-  lezi ? { at: 6, dark: 1, bg: '#040608', name: 'Kdekoliv', on: () => lezi.dorazil(), off: () => lezi.odjel() }
-    : { at: 6, name: 'Kdekoliv', on: async (ok) => { for (const id of ['c0', 'c1', 'c3']) { await sleep(130); if (!ok()) return; $(id).classList.add('told'); } await sleep(520); if (ok()) blink(winB.el); await sleep(300); if (ok()) blink(winP.el); }, off: () => ['c0', 'c1', 'c3'].forEach((id) => $(id).classList.remove('told')) },
+  { at: 5, dark: 1, bg: '#000', name: 'Benzínka, 2:14', on: (ok) => { setTimeout(layTable, 260); setTimeout(dva.priprav, 900); return askAll(ok); }, off: () => { $('drop1').classList.remove('s1', 's2'); idleIsland(); } },
+  lezi ? { at: 6, get dark() { return !lezi.den; }, get bg() { return lezi.den ? '#EDF2F4' : '#050709'; }, name: 'Kdekoliv', on: () => lezi.dorazil(), off: () => lezi.odjel() }
+    : { at: 6, name: 'Kdekoliv', on: async (ok) => { await sleep(130); if (!ok()) return; $('c3').classList.add('told'); await sleep(520); if (ok()) blink(winB.el); await sleep(300); if (ok()) blink(winP.el); }, off: () => $('c3').classList.remove('told') },
   { at: 7, dark: 1, bg: '#101215', name: 'Práce, 10:24', on: (ok) => drops('drop2', winP.el, ok), off: () => { $('drop2').classList.remove('s1', 's2'); idleIsland(); } },
   { at: 8, bg: '#F4F9FC', name: 'Jako ty', on: async (ok) => { if (!studio) return; whole(); await sleep(320); if (ok()) shed(); }, off: () => { if (studio) whole(); } },
   { at: 9, to: 10.6, name: 'Máma, šéf i ex',
@@ -1479,6 +1491,6 @@ addEventListener('load', () => setTimeout(async () => { for (const i of set.quer
 Promise.all([begun, document.fonts?.ready]).then(() => { layout(); liftOf = null; buildLift(); if (cur >= 0 && cur <= 4 && played === cur && !dawning) play(scenes[cur].at); measureIsland(); wake(); });
 // pro obsah pod záběrem na úvodní stránce
 export const film = {
-  L, R, END, DEEP, makeBeam, sun, swing, detail, crisp, isl, styled, begun, calm, curve, studio, lend, shoot, letters, hang, follow, pose, stands, aim, mix, project, matrix: screenMatrix, pace, ptr, go, wave, squeeze, snap, BLACK, dy: 0, sfx,
+  L, R, END, DEEP, makeBeam, lezi, sun, swing, detail, crisp, isl, styled, begun, calm, curve, studio, lend, shoot, letters, hang, follow, pose, stands, aim, mix, project, matrix: screenMatrix, pace, ptr, go, wave, squeeze, snap, BLACK, dy: 0, sfx,
   label, measureIsland, tint, wake, show, drawEnd, islandWork, idleIsland, fit: relayout, flash: (el) => blink(el), scene: () => scenes[cur], isSettled, onSettle: null, syncOver: null, after: null, over: false,
 };

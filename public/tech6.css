@@ -434,11 +434,13 @@ html:not(.on) .dva-t { display: none; }
 .code .oko { position: absolute; width: calc(3 * var(--mo)); aspect-ratio: 1; }
 .code .oko b { display: block; width: 100%; height: 100%; border-radius: 33%; background: #000; transition: transform 0.24s var(--glide); }
 
-/* ---------- kdekoliv: telefon leží displejem dolů na stole ve tmě ---------- */
+/* ---------- kdekoliv: telefon leží na stole, z tlačítka se rozlije den ---------- */
 .on:not(.no3d) #sFan { z-index: 1; color: #fff; }
-.on:not(.no3d) .fan-head .sub { color: rgba(255, 255, 255, 0.74); }
-.card :is(.lk, .inc), .no3d .dn-b, html:not(.on) .dn-b { display: none; }
-.dn-b { position: absolute; left: 0; right: 0; bottom: 0; top: var(--dnt, 40%); border: 0; background: none; pointer-events: auto; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; outline-offset: -12px; }
+.on:not(.no3d) .fan-head :is(h2, .sub) { transition: color 0.3s; }
+.on:not(.no3d) .fan-head .sub { color: rgba(255, 255, 255, 0.78); }
+.on:not(.no3d) #sFan.den, .on:not(.no3d) .den .fan-head .sub { color: #000; }
+.card :is(.lk, .inc, .ost, .hb), .no3d .dn-b, html:not(.on) .dn-b { display: none; }
+.dn-b { position: absolute; left: 0; right: 0; bottom: 0; top: var(--dnt, 40%); border: 0; background: none; pointer-events: auto; cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent; outline-offset: -12px; }
 @media (min-width: 901px) { .dn-b { left: 47vw; top: 76px; } }
 @media (min-width: 901px) {
   .on:not(.no3d) .fan-head { left: var(--side); right: auto; top: 50%; width: 42vw; text-align: left; transform: translateY(-54%); }
@@ -449,12 +451,16 @@ html:not(.on) .dva-t { display: none; }
 .dn .card { left: 0; top: 0; width: 100% !important; height: 100% !important; border-radius: 0; box-shadow: none; opacity: 0; will-change: auto; }
 .dn .card.je { opacity: 1; }
 .dn .card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, 0.42), transparent 34%, transparent 52%, rgba(0, 0, 0, 0.5)); }
-.dn .lk { display: block; position: absolute; z-index: 1; left: 0; right: 0; top: 96px; text-align: center; font-size: 132px; font-weight: 700; letter-spacing: -0.05em; line-height: 0.9; font-variant-numeric: tabular-nums; }
-.dn .pn { display: flex; z-index: 1; position: absolute; left: 14px; right: 14px; top: auto; bottom: 44px; gap: 14px; padding: 19px 20px 19px 18px; border-radius: 34px; background: rgba(30, 32, 38, 0.94); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--glass); font-size: 25px; line-height: 1.22; letter-spacing: -0.02em; opacity: 0; transform: translateY(60px) scale(0.6); transform-origin: 50% 100%; transition: none; }
-.dn .pn > :is(img, .av) { width: 58px; height: 58px; border-radius: 14px; font-size: 27px; }
+.dn .ost { display: block; position: absolute; z-index: 1; left: 50%; top: 14px; width: 124px; height: 36px; margin-left: -62px; border-radius: 18px; background: #000; }
+.dn .hb { display: block; position: absolute; z-index: 1; left: 50%; bottom: 9px; width: 138px; height: 5px; margin-left: -69px; border-radius: 3px; background: #fff; }
+.dn .lk { display: block; position: absolute; z-index: 1; left: 0; right: 0; top: 74px; margin: 0; text-align: center; font-variant-numeric: tabular-nums; }
+.dn .lk span { display: block; font-size: 25px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+.dn .lk b { display: block; font-size: 132px; font-weight: 700; letter-spacing: -0.05em; line-height: 0.92; }
+.dn .pn { display: flex; z-index: 1; position: absolute; left: 14px; right: 14px; top: auto; bottom: 34px; gap: 14px; padding: 19px 20px 19px 18px; border-radius: 34px; background: rgba(30, 32, 38, 0.94); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--glass); font-size: 27px; line-height: 1.2; letter-spacing: -0.02em; opacity: 0; transform: translateY(60px) scale(0.6); transform-origin: 50% 100%; transition: transform 0.26s var(--glide), opacity 0.16s; }
+.dn .pn > :is(img, .av) { width: 60px; height: 60px; border-radius: 15px; font-size: 28px; }
 .dn .pn > .av { border-radius: 50%; }
 .dn .cte .inc { opacity: 1; transform: none; }
-.dn .told .inc { transform: translateY(calc(var(--nh, 116px) * -1)) scale(0.97); transition: transform 0.572s var(--spring); }
+.dn .told .inc { transform: translateY(calc(var(--nh, 116px) * -1)); transition: transform 0.572s var(--spring); }
 .dn .told figcaption.pn { opacity: 1; transform: none; transition: transform 0.614s var(--pop), opacity 0.1s; }
 
 /* ---------- otázky: odpovídá blynkr, živá modrá bublina ---------- */

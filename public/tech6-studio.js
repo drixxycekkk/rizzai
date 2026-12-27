@@ -254,8 +254,17 @@ void main(){
   gl_Position = vec4(w.x / uHalf.x, -(uUnder > 0.0 ? 2.0 * uY - w.y : w.y) / uHalf.y, ((f + n) / (f - n) * d - 2.0 * f * n / (f - n)) / uF, d / uF);
   vW = w; vN = uR * aN; vP = q; vM = int(aM + 0.5);
 }`;
+// Stíny palmy: dva listy, každý v jiné výšce. Slunce není bod, takže vyšší list má stín měkčí; ohýbá je vítr a posouvají se, když se pohne slunce. (Spočítané předem ve skutečném prostoru, obrázek má pod sebou oba.)
+const PALMA = `
+uniform sampler2D uPalm; uniform vec4 uList[2]; uniform vec4 uVitr; uniform float uPalmy; // uList: kde má list řapík, natočení a velikost; uVitr: ohyb obou listů, čas, jak je sklenice úzká
+float list(vec2 p, vec4 m, float w, float k){
+  vec2 q = (p - m.xy) / m.w; float r = length(q), a = m.z + w * (0.35 + r * 0.0011), c = cos(a), s = sin(a); q = vec2(q.x * c + q.y * s, q.y * c - q.x * s);
+  q += vec2(sin(q.y * 0.011 + uVitr.z * 1.7), cos(q.x * 0.013 + uVitr.z * 2.3 + k)) * r * 0.0042; q = (q + vec2(40.0, 720.0)) / 1500.0;
+  vec2 e = smoothstep(vec2(0.0), vec2(0.02), q) * smoothstep(vec2(1.0), vec2(0.98), q); return mix(1.0, textureLod(uPalm, vec2(q.x, (clamp(q.y, 0.002, 0.998) + k) * 0.5), 0.0).r, e.x * e.y);
+}
+float palmy(vec2 p){ return mix(1.0, list(p, uList[0], uVitr.x, 0.0) * mix(1.0, list(p, uList[1], uVitr.y, 1.0), 0.86), uPalmy); }`;
 const FS = `${HEAD}in vec3 vW, vN, vP; flat in int vM; flat in vec3 vF; out vec4 o;
-uniform float uF, uNight, uSheen, uWhite, uUnder, uPaper, uDim; uniform vec4 uTab; uniform vec3 uSpill; // stůl ve tmě: kolmice a výška desky, světlo, které kolem telefonu uteklo na dřevo a svítí mu na boky; uDim: kolik zbylo z ateliéru
+uniform float uF, uNight, uSheen, uWhite, uUnder, uPaper, uDim, uDay; uniform vec3 uSol, uTU, uTV, uT0; uniform float uTK; uniform vec4 uTab; uniform vec3 uSpill; // stůl ve tmě: kolmice a výška desky, světlo, které kolem telefonu uteklo na dřevo a svítí mu na boky; uDim: kolik zbylo z ateliéru
 uniform sampler2D uScr, uTile, uPop; uniform vec4 uTileB, uPopB, uShow; uniform vec2 uDof; // uShow: kolik z displeje kreslí plátno, záblesk, o kolik jsou zprávy níž, velikost nové zprávy; uDof: síla rozostření, vzdálenost ostré roviny
 ${PAINT}
 /** Displej v bodě p (body iOS od středu). Přes celý leží hrubší obraz, u posledních zpráv ostřejší výřez a na něm zpráva, která právě přišla. */
@@ -287,6 +296,13 @@ vec3 env(vec3 r, float s){
   return c;
 }
 vec3 tone(vec3 c){ return enc(1.0 - exp(-c * 1.35)); }
+${PALMA}
+// na stole ve dne (uDay: -1 jinde, 0 až 1 den; uSol: kde je slunce, osa y nahoru): v kovu a ve skle se zrcadlí obloha, slunce a bílý stůl, na straně od slunce jeho stín
+vec3 venku(vec3 r, float s, float sun){
+  vec3 n = uTab.xyz * vec3(1.0, -1.0, 1.0); float h = dot(r, n), q = max(dot(r, uSol), 0.0), k = dot(r - n * h, uSol - n * dot(uSol, n));
+  vec3 deska = mix(vec3(0.92, 0.91, 0.89), vec3(0.13, 0.36, 0.52), smoothstep(0.12, -0.22, k) * smoothstep(-0.95, -0.35, h));
+  return mix(deska, mix(vec3(0.62, 0.80, 0.93), vec3(0.10, 0.33, 0.72), smoothstep(0.0, 0.9, h)), smoothstep(-0.05 - s, 0.05 + s, h)) + sun * vec3(1.0, 0.96, 0.90) * (pow(q, 420.0 / (1.0 + s * 26.0)) * 22.0 + pow(q, 14.0) * 0.55);
+}
 float box(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 // jemně pískovaný povrch kovu: vidět je jen zblízka, z dálky splyne
 vec3 bead(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec3 r = vec3(0.0);
@@ -300,6 +316,12 @@ float badge(vec2 q){
   float coat = max(max(neck - y, r - 0.93), 0.40 - 0.34 * (y - 0.234) - x), tie = max(max(0.45 - y, r - 0.93), x - 0.075 - 0.10 * abs(y - 0.60));
   return min(min(abs(r - 0.94) - 0.045, box(q - vec2(-0.31, -0.20), vec2(0.095, 0.185), 0.095)), min(wink, min(coat, tie)));
 }
+// kov na slunci
+vec3 slunko(vec3 n, vec3 v, float fr, float bend, float jas){
+  vec3 f0 = vM == 7 ? vec3(0.11, 0.115, 0.135) : vec3(0.075, 0.078, 0.088), acc = vec3(0.0); float edge = abs(n.z);
+  for (int i = 0; i < 5; i++) { float k = (float(i) - 2.0) * 0.06; acc += venku(reflect(-v, normalize(n + vec3(0.0, k * 0.4, k) * (1.0 - edge * 0.5))), 0.05 + bend, jas); }
+  return acc / 5.0 * mix(f0, vec3(0.80), fr) + vec3(0.010, 0.011, 0.013) * (0.4 + 1.6 * jas * max(dot(n, uSol), 0.0));
+}
 vec4 look(){
   light();
   vec3 n = normalize(vN) * vec3(1.0, -1.0, 1.0);
@@ -309,6 +331,7 @@ vec4 look(){
   // kde se normála mezi body láme, odraz se rozmaže (hrany a tlačítka pak nejiskří)
   float bend = clamp(length(fwidth(n)) * 0.9, 0.0, 0.5);
   float px = length(fwidth(vP)) * 3.6; if (vM != 1 && vM != 3 && vM != 4 && vM != 6 && px < 0.8) n = normalize(n + bead(vP * 3.6) * 0.10 * smoothstep(0.8, 0.35, px)); // zrno menší než bod by jen roztřepilo hrany odlesků
+  float G = uDay < 0.0 ? 0.0 : max(uDay, smoothstep(0.34, 1.0, F)), jas = 1.0; if (G > 0.0) { vec3 q = vW - uT0; jas = palmy(vec2(dot(q, uTU), dot(q, uTV)) / uTK); }
   if (vM == 1) { // sklo: kolem displeje černé, nad displejem jen čistý odraz softboxu s ostrou hranou
     vec3 r = reflect(-v, n);
     float d = box(vP.xy, vec2(${SCREEN.w / 2}.0, ${SCREEN.h / 2}.0), ${SCREEN.r}.0), aa = fwidth(d);
@@ -322,15 +345,21 @@ vec4 look(){
       lit = mix(mix(mix(vec3(0.0), vec3(0.10, 0.105, 0.115), smoothstep(1.0, -1.0, field)), vec3(0.0, 0.7608, 0.9608), smoothstep(1.0, -1.0, send)), vec3(0.95), smoothstep(1.0, -1.0, bar));
       lit = mix(lit, vec3(1.0 - smoothstep(1.0, -1.0, bar)), uPaper); sheen *= 0.4;
     }
+    if (G > 0.0) { // sklo na slunci: nad displejem jen odraz oblohy a stín palmy, okraj je lesklá černá
+      vec3 nebe = venku(r, 0.0, jas) * (0.045 + 0.9 * fr); 
+      return mix(vec4(mix(sheen, vec3(0.010, 0.012, 0.015) + sheen * 1.1, ring), ring), vec4(mix(nebe * 0.5 + 0.055 * jas * vec3(1.0, 0.98, 0.94), enc(vec3(0.0035, 0.004, 0.005) + nebe * 0.8 + 0.004 * jas), ring), ring), G);
+    }
     return vec4(mix(lit + sheen, vec3(0.010, 0.012, 0.015) + sheen * 1.1, ring), max(ring, uUnder > 0.0 ? 1.0 : uShow.x));
   }
   if (vM == 3) return vec4(vec3(0.02, 0.024, 0.03), 1.0);
+  if (G >= 1.0 && vM != 4 && vM != 6) return vec4(dither(tone(slunko(n, v, fr, bend, jas))), 1.0);
   vec3 c;
   if (vM == 4) {
     c = vec3(0.007, 0.008, 0.010) * (0.5 + 1.5 * max(n.y * 0.5 + 0.5, 0.0)) + env(reflect(-v, n), 0.30 + bend) * (0.035 + 0.34 * fr);
     float d = badge(vec2(-vP.x, vP.y + 4.0) / 58.0), aa = fwidth(d);
     c = mix(c, vec3(0.085, 0.090, 0.100) * mix(1.25, 0.8, clamp(vP.y / 116.0 + 0.5, 0.0, 1.0)) * mix(0.25, 1.0, Q) + env(reflect(-v, n), 0.05 + bend) * 0.34, smoothstep(aa, -aa, d) * step(-${D0.toFixed(1)}, vP.z * 2.0 + 0.2));
   }
+  if (vM == 4) { if (uDay >= 0.0) { vec3 r = reflect(-v, n); float x = (r.x - 0.04) / 0.30; c += vec3(0.024, 0.029, 0.039) * exp(-x * x) * smoothstep(0.35, 0.95, r.y); } }
   else if (vM == 6) c = vec3(0.003, 0.005, 0.010) + env(reflect(-v, n), 0.02) * vec3(0.08, 0.12, 0.22) * (1.0 + 4.0 * fr);
   else { // černý titan (Matte Space Black): hluboká černá s čistým odleskem na hranách
     vec3 f0 = vM == 7 ? vec3(0.11, 0.115, 0.135) : vec3(0.065, 0.070, 0.082), acc = vec3(0.0);
@@ -345,7 +374,12 @@ vec4 look(){
     float ax = abs(vP.x) > ${(W / 2 - 9).toFixed(1)} ? abs(abs(vP.y) - ${(H / 2 - 104).toFixed(1)}) : (abs(vP.y) > ${(H / 2 - 9).toFixed(1)} ? abs(abs(vP.x) - ${(W / 2 - 104).toFixed(1)}) : 99.0);
     if (vM == 0) c = mix(c * 0.48 + vec3(0.003), c, smoothstep(1.4, 1.4 + max(fwidth(ax), 0.5), ax));
   }
-  return vec4(dither(tone(c * uDim)), 1.0);
+  c = tone(c * uDim);
+  if (G > 0.0) { // záda a kov, než přes ně světlo přejede celé
+    vec3 q = slunko(n, v, fr, bend, jas); if (vM == 4) { float d = badge(vec2(-vP.x, vP.y + 4.0) / 58.0), aa = fwidth(d), a = smoothstep(aa, -aa, d) * step(-${D0.toFixed(1)}, vP.z * 2.0 + 0.2); q = mix(q * 0.6 + vec3(0.012, 0.013, 0.015) * (0.5 + 1.8 * jas * max(dot(n, uSol), 0.0)), venku(reflect(-v, n), 0.05, jas) * 0.42, a); }
+    c = mix(c, tone(q), G);
+  }
+  return vec4(dither(c), 1.0);
 }
 void main(){
   o = look(); if (uUnder > 0.0) { o *= uUnder; return; }
@@ -417,58 +451,76 @@ void main(){
   o = vec4(mix(c.rgb, b.rgb, k) + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0, 1.0);
 }`;
 
-// ---------- stůl ve tmě ----------
-// Černěný dub. Nakreslí se jednou do obrázku: sklon povrchu (r, g), světlost (b) a jak se kde leskne (a); pak se už jen čte. Léta běží vodorovně, jedna jednotka = bod telefonu (asi 0,19 mm).
+// ---------- stůl: v noci na něj svítí jen displej, ve dne slunce ----------
+// Bílý štuk stažený hladítkem. Nakreslí se jednou do obrázku: sklon povrchu (r, g), světlost (b), zrno (a); pak se už jen čte. Jedna jednotka = bod telefonu (asi 0,19 mm), vzor na sebe na krajích navazuje.
 const WFS = `${HEAD}in vec2 uv; out vec4 o; uniform float uTile;
 float h1(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-float n1(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + 1.0), f.x), f.y); }
-float fb(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n1(p); p = p * 2.03 + 17.1; a *= 0.5; } return s / 0.9375; }
-const float PLANK = 520.0;
-// výška povrchu, světlost, lesk
-vec3 wood(vec2 p){
-  float b = floor(p.y / PLANK), y = p.y - b * PLANK; vec2 q = p + vec2(h1(vec2(b, 3.0)) * 5000.0, h1(vec2(b, 7.0)) * 3000.0);
-  float warp = (fb(q * vec2(0.0007, 0.0026)) * 2.0 - 1.0) * 105.0 + (n1(q * vec2(0.004, 0.05)) - 0.5) * 7.0, r = fract((q.y + warp) / mix(17.0, 44.0, h1(vec2(b, 11.0))));
-  float ring = smoothstep(0.0, 0.7, r) * (1.0 - smoothstep(0.84, 1.0, r)), fiber = fb(q * vec2(0.0055, 0.44));
-  float pore = smoothstep(0.64, 0.80, n1(q * vec2(0.022, 0.60) + 40.0)) * (0.30 + 0.70 * (1.0 - ring)), seam = smoothstep(2.6, 0.4, min(y, PLANK - y));
-  float tone = 0.46 + 0.22 * (ring - 0.5) + 0.62 * (fiber - 0.5) + 0.26 * (h1(vec2(b, 1.0)) - 0.5);
-  return vec3(fiber * 1.3 + ring * 0.28 - pore * 1.8 - seam * 4.0, clamp(tone * (1.0 - 0.6 * pore) * (1.0 - 0.8 * seam), 0.0, 1.0), clamp(0.75 + 0.25 * ring - 0.7 * pore - seam, 0.0, 1.0));
+float pn(vec2 u, vec2 k, float z){ k = max(floor(k + 0.5), 1.0); vec2 q = u * k, i = floor(q), f = fract(q); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  return mix(mix(h1(mod(i, k) + z), h1(mod(i + vec2(1.0, 0.0), k) + z), f.x), mix(h1(mod(i + vec2(0.0, 1.0), k) + z), h1(mod(i + 1.0, k) + z), f.x), f.y); }
+float fb(vec2 u, float k, float z){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * pn(u, vec2(k), z + float(i) * 7.3); k *= 2.0; a *= 0.5; } return s; }
+float height(vec2 u){
+  float T = uTile; vec2 w = u + 0.085 * vec2(fb(u, 3.0, 1.0) - 0.5, fb(u, 3.0, 9.0) - 0.5);           // ruka s hladítkem nikdy nejede rovně, tahy jsou oblouky
+  float big = fb(w, T / 520.0, 3.0) * 30.0 + fb(w, T / 150.0, 21.0) * 4.6, kde = smoothstep(0.38, 0.62, fb(u, T / 400.0, 33.0));
+  float tah = mix(pn(vec2(w.x + w.y, w.y), vec2(T / 420.0, T / 34.0), 40.0), pn(vec2(w.x, w.y - 2.0 * w.x), vec2(T / 300.0, T / 24.0), 51.0), kde) * 1.5;
+  return big + tah + (pn(u, vec2(T / 5.3), 70.0) + pn(vec2(u.x + u.y, u.x - u.y), vec2(T / 7.9), 74.0)) * 0.20;
 }
 void main(){
-  vec2 p = uv * uTile; vec3 a = wood(p); float x = wood(p + vec2(1.0, 0.0)).x, y = wood(p + vec2(0.0, 1.0)).x;
-  o = vec4(0.5 + 0.5 * clamp(vec2(a.x - x, a.x - y), -1.0, 1.0), a.y, a.z);
+  float e = 1.0 / uTile, a = height(uv), x = height(uv + vec2(e, 0.0)), y = height(uv + vec2(0.0, e)), l = 0.5 + 0.55 * (fb(uv, uTile / 380.0, 80.0) - 0.48) + 0.16 * (pn(uv, vec2(uTile / 6.0), 88.0) - 0.5);
+  o = vec4(0.5 + 2.0 * clamp(vec2(a - x, a - y), -0.25, 0.25), clamp(l, 0.0, 1.0), 0.5 * (pn(uv, vec2(uTile / 2.9), 95.0) + pn(vec2(uv.x + uv.y, uv.x - uv.y), vec2(uTile / 4.3), 97.0)));
 }`;
-// Světlo z displeje na desce se počítá, ne maluje: displej je svítící plocha a každé místo na dřevě ví, jak velký její kus vidí. Když telefon leží, zbude jen škvíra kolem hran a světlo klouže po létech.
+// Světlo z displeje na desce se počítá, ne maluje: displej je svítící plocha a každé místo na stole ví, jak velký její kus vidí. Když telefon leží, zbude jen škvíra kolem hran a světlo klouže po štuku.
+// Ve dne svítí slunce a obloha: co je ve stínu, to má barvu oblohy. Skrz sklenici s pitím projde světlo tak, jak ho skutečně láme sklo a led (uDrink: osvětlení desky vůči volnému slunci).
 const TFS = `${HEAD}in vec2 vQ; out vec4 o;
-uniform float uF, uK, uTile, uGap; uniform vec3 uT, uU, uV, uN, uP, uInk, uL[4]; uniform vec4 uAmb; uniform mat3 uR; uniform sampler2D uWood; // stůl: bod, osy, kolmice; telefon: poloha a otočení; uL: rohy displeje; uInk: barva a síla světla; uAmb: noční světlo a jak je široké
+uniform float uF, uK, uTile, uGap, uDay; uniform vec3 uT, uU, uV, uN, uP, uInk, uL[4], uSun3; uniform vec4 uAmb, uBeam, uGlas; uniform mat3 uR; uniform sampler2D uWood, uDrink; // stůl: bod, osy, kolmice; telefon: poloha a otočení; uL: rohy displeje; uInk: barva a síla světla; uAmb: noční světlo a jak je široké; uBeam: světlo z tlačítka (střed, poloměr, okraj v bodech plátna); uSun3: směr ke slunci v osách stolu; uGlas: kde stojí sklenice, kam padá její stín, měřítko
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec3 edge(vec3 a, vec3 b){ float x = dot(a, b), y = abs(x), v = (0.8543985 + (0.4965155 + 0.0145206 * y) * y) / (3.4175940 + (4.1616724 + y) * y); return cross(a, b) * (x > 0.0 ? v : 0.5 * inversesqrt(max(1.0 - x * x, 1e-7)) - v); }
 float rr(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 const vec3 B = vec3(${(W / 2).toFixed(1)}, ${(H / 2).toFixed(1)}, ${(D0 / 2).toFixed(1)});
+${PALMA}
+// kolik slunce projde kolem telefonu: paprsek od desky ke slunci buď tělo mine, nebo ne
+float mimo(vec3 l, vec3 s){
+  float z = abs(s.z) < 1e-3 ? 1e-3 : s.z, a = (-B.z - l.z) / z, b = (B.z - l.z) / z, t0 = max(min(a, b), 0.0), t1 = min(max(a, b), t0 + 1100.0), d = 1e4; if (t1 <= t0) return 1.0;
+  for (int i = 0; i < 6; i++) { float t = mix(t0, t1, (float(i) + 0.5) / 6.0); d = min(d, rr(l.xy + s.xy * t, B.xy - 1.0, 77.0) / (1.4 + t * 0.012)); }
+  return smoothstep(-1.0, 1.0, d);
+}
+const vec3 NEBE = vec3(0.190, 0.555, 0.800), SLUNCE = vec3(0.985, 0.972, 0.948);
+vec3 den(vec2 p, vec3 l, vec4 t, float near){
+  vec3 s = uSun3; vec2 k = (t.xy - 0.5) * 0.5; float sun = max(1.0 + dot(k, s.xy) / s.z * 1.15, 0.0) * mimo(l, normalize((uU * s.x + uV * s.y + uN * s.z) * uR)) * palmy(p);
+  vec3 pit = vec3(1.0); float mlha = 0.0; vec2 q = (p - uGlas.xy) / uGlas.w, dir = vec2(cos(uGlas.z), sin(uGlas.z)); q = vec2(dot(q, vec2(dir.y, -dir.x)) / uVitr.w, dot(q, dir) * s.z / length(s.xy) / 1.19175); q = (q * 0.0188 + vec2(6.6, 1.2)) / vec2(13.6, 19.125);
+  q += vec2(sin(q.y * 34.0 + uVitr.z * 1.1), cos(q.x * 37.0 + uVitr.z * 1.5)) * 0.0042 * smoothstep(0.262, 0.36, q.x) * smoothstep(0.71, 0.61, q.x) * smoothstep(0.25, 0.33, q.y) * smoothstep(0.62, 0.50, q.y);
+  if (uPalmy > 0.0 && q.x > 0.0 && q.x < 1.0 && q.y < 1.0) { vec3 d = texture(uDrink, vec2(q.x, max(q.y, 0.002))).rgb; float e = smoothstep(0.0, 0.05, q.x) * smoothstep(1.0, 0.95, q.x) * smoothstep(-0.005, 0.004, q.y) * smoothstep(1.0, 0.97, q.y); pit = mix(vec3(1.0), d * d * 4.0, e * uPalmy); d = textureLod(uDrink, q, 4.6).rgb; mlha = clamp((d.b - d.r) * 1.9, 0.0, 1.0) * e * uPalmy * (1.0 - smoothstep(0.55, 0.9, pit.r)); }
+  float modra = max(clamp(pit.b - pit.r, 0.0, 1.0), mlha * 0.72), ao = 1.0 - 0.55 * exp(-near / 9.0) - 0.17 * exp(-near / 70.0);
+  vec3 c = NEBE * (1.0 - modra * vec3(0.90, 0.06, -0.12)) + (SLUNCE - NEBE) * sun * pit;
+  c *= ao * (0.968 + 0.064 * (t.z - 0.5) + 0.05 * (t.w - 0.5));
+  return mix(c, 1.0 - 0.2 * exp((0.8 - c) * 2.4), step(0.8, c));
+}
 void main(){
   vec3 C = vec3(0.0, 0.0, uF), d = vec3(vQ, -uF), h = C + d * (dot(uT - C, uN) / dot(d, uN)), w = h - uT, v = normalize(-d), Z = uR[2];
   vec2 p = vec2(dot(w, uU), dot(w, uV)) / uK; vec4 t = texture(uWood, p / uTile);
-  vec3 n = normalize(uN + (uU * (t.x - 0.5) + uV * (t.y - 0.5)) * 1.5), l = (h - uP) * uR / uK, P = vec3(0.0);
-  float flatly = smoothstep(0.978, 0.9976, -dot(Z, uN)), E = 0.0, S = 0.0;
-  if (uInk.b > 0.0) {
-    if (flatly > 0.0) { // leží: nekonečně dlouhá škvíra podél nejbližší hrany
-      vec2 q = abs(l.xy) - B.xy + 3.0 + 78.0, g = (q.x > 0.0 && q.y > 0.0 ? normalize(q) : q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * sign(l.xy);
-      float s = rr(l.xy, B.xy - 3.0, 78.0), gap = max(l.z - B.z + uGap, 1.0), far = s + 2.0 * mix(B.y, B.x, abs(g.x)), a = inversesqrt(gap * gap + s * s), b = inversesqrt(gap * gap + far * far);
-      P = 0.5 * flatly * ((uR[0] * g.x + uR[1] * g.y) * -gap * (a - b) + uN * (far * b - s * a));
+  vec3 l = (h - uP) * uR / uK, c = vec3(0.0); float near = length(vec2(max(rr(l.xy, B.xy, 78.0), 0.0), max(abs(l.z) - B.z, 0.0))), F = uBeam.z > 0.0 ? 1.0 - smoothstep(uBeam.z - uBeam.w, uBeam.z, length(gl_FragCoord.xy - uBeam.xy)) : 0.0, G = max(uDay, smoothstep(0.34, 1.0, F));
+  if (G < 1.0) {
+    vec3 n = normalize(uN + (uU * (t.x - 0.5) + uV * (t.y - 0.5)) * 1.1), P = vec3(0.0); float flatly = smoothstep(0.978, 0.9976, -dot(Z, uN)), E = 0.0, S = 0.0;
+    if (uInk.b > 0.0) {
+      if (flatly > 0.0) { // leží: nekonečně dlouhá škvíra podél nejbližší hrany
+        vec2 q = abs(l.xy) - B.xy + 3.0 + 78.0, g = (q.x > 0.0 && q.y > 0.0 ? normalize(q) : q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * sign(l.xy);
+        float s = rr(l.xy, B.xy - 3.0, 78.0), gap = max(l.z - B.z + uGap, 1.0), far = s + 2.0 * mix(B.y, B.x, abs(g.x)), a = inversesqrt(gap * gap + s * s), b = inversesqrt(gap * gap + far * far);
+        P = 0.5 * flatly * mix(0.34, 1.35, smoothstep(-0.75, 0.80, l.y / B.y)) * ((uR[0] * g.x + uR[1] * g.y) * -gap * (a - b) + uN * (far * b - s * a));
+      }
+      if (flatly < 1.0 && dot(h - uL[0], Z) > 0.0) { // je ve vzduchu: přesně to, co z displeje na tohle místo dopadne
+        vec3 a = normalize(uL[0] - h), b = normalize(uL[1] - h), c = normalize(uL[2] - h), e = normalize(uL[3] - h), q = edge(a, b) + edge(b, c) + edge(c, e) + edge(e, a);
+        P += (1.0 - flatly) * q * (dot(q, a + b + c + e) < 0.0 ? -1.0 : 1.0);
+      }
+      E = max(dot(P, n), 0.0);
     }
-    if (flatly < 1.0 && dot(h - uL[0], Z) > 0.0) { // je ve vzduchu: přesně to, co z displeje na tohle místo dopadne
-      vec3 a = normalize(uL[0] - h), b = normalize(uL[1] - h), c = normalize(uL[2] - h), e = normalize(uL[3] - h), q = edge(a, b) + edge(b, c) + edge(c, e) + edge(e, a);
-      P += (1.0 - flatly) * q * (dot(q, a + b + c + e) < 0.0 ? -1.0 : 1.0);
-    }
-    E = max(dot(P, n), 0.0);
-    // lak: displej se v desce zrcadlí
-    vec3 r = reflect(-v, normalize(mix(uN, n, 0.22))), m = (uL[0] + uL[2]) * 0.5; float dn = dot(r, Z);
-    if (dn < 0.0) { float q = dot(m - h, Z) / dn; if (q > 0.0) { vec3 x = (h + r * q - m) * uR / uK; float b = q / uK * 0.16 + 1.5; S = smoothstep(b, -b, rr(x.xy, B.xy - 9.5, 62.0)) * min(1.0, 40.0 / b); } }
+    float tone = 0.86 + 0.16 * (t.z - 0.5) + 0.10 * (t.w - 0.5);
+    c = tone * (uInk * E + uAmb.rgb * exp(-dot(p, p) / (uAmb.w * uAmb.w)) * (0.86 + 1.3 * dot(t.xy - 0.5, vec2(-0.5, -0.8))) * (1.0 - 0.80 * exp(-near / 40.0)));
+    c = 1.0 - exp(-c * 1.35);
   }
-  float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0), tone = 0.016 + 0.20 * t.z * t.z + 0.05 * t.z, near = length(max(abs(l) - B, 0.0));
-  vec3 c = uInk * (tone * E + fr * S * 0.10 * t.a);
-  c += uAmb.rgb * tone * exp(-dot(p, p) / (uAmb.w * uAmb.w)) * (1.0 - 0.78 * exp(-near / 46.0));
-  c = 1.0 - exp(-c * 1.35); c = pow(c, vec3(1.0 / 2.2));
-  o = vec4(c + (hash(gl_FragCoord.xy) + hash(gl_FragCoord.yx + 7.1) - 1.0) / 255.0, 1.0);
+  if (F > 0.0 || uDay > 0.0) { // světlo se rozlévá: nejdřív modré, za ním den
+    vec3 blue = vec3(0.0, 0.543, 0.913) * (0.92 + 0.2 * dot(t.xy - 0.5, vec2(-1.0, -1.6)));
+    c = mix(mix(c, blue, smoothstep(0.0, 0.42, F) * step(uDay, 0.999)), G > 0.0 ? den(p, l, t, near) : c, G);
+  }
+  o = vec4(pow(c, vec3(1.0 / 2.2)) + (hash(gl_FragCoord.xy) + hash(gl_FragCoord.yx + 7.1) - 1.0) / 255.0, 1.0);
 }`;
 
 // ---------- matice ----------
@@ -518,7 +570,7 @@ export function createStudio(canvas) {
       return { p, u };
     });
   };
-  let table = null, wood = null; // stůl ve tmě se připraví, až když se k němu blíží
+  let table = null, wood = null, palm = null, drink = null, venku = false, lom = 0; // stůl se připraví, až když se k němu blíží; palm a drink: stíny palmy a sklenice, venku: jsou stažené
   let room, letter, cast, drum, shade, glass, main, half, blur, blend, mesh, vao, empty, mask, under, small, bokeh, floor, dark, rich, view = null, lost = false, maskClean = false;
   const soft = { on: false, ok: 0, f: null, w: 0, h: 0 }; // plátno s vyhlazenými hranami, viz softer(); ok: 0 ještě nezkoušeno, 1 umí, -1 neumí
   const abc = { E: 0, tex: null, g: new Map(), rows: [], img: null, size: [1, 1], h: 1, base: 0, ctx: document.createElement('canvas').getContext('2d') };
@@ -533,8 +585,8 @@ export function createStudio(canvas) {
     empty = gl.createVertexArray(); gl.bindVertexArray(null);
     mask = { t: null, f: gl.createFramebuffer(), w: 0, h: 0 }; under = { ...mask, f: gl.createFramebuffer() }; small = { ...mask, f: gl.createFramebuffer() }; bokeh = { ...mask, f: gl.createFramebuffer() }; floor = { ...mask, f: gl.createFramebuffer(), top: 0 }; maskClean = false;
     dark = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, dark); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // když displej kreslí stránka
-    gl.useProgram(main.p); ['uScr', 'uTile', 'uPop'].forEach((n, k) => gl.uniform1i(main.u[n], k + 1)); gl.useProgram(blend.p); gl.uniform1i(blend.u.uSoft, 1); gl.useProgram(room.p); gl.uniform1i(room.u.uFloor, 1);
-    table = wood = null;
+    gl.useProgram(main.p); ['uScr', 'uTile', 'uPop', 'uPalm'].forEach((n, k) => gl.uniform1i(main.u[n], k + 1)); gl.uniform1f(main.u.uDay, -1); gl.useProgram(blend.p); gl.uniform1i(blend.u.uSoft, 1); gl.useProgram(room.p); gl.uniform1i(room.u.uFloor, 1);
+    table = wood = palm = drink = null; venku = false; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, dark); gl.activeTexture(gl.TEXTURE0);
     if (view) { const { src } = view; view = null; show(src); } // po ztrátě grafiky: staré obrazy zmizely s ní, nahrát znovu
     Object.assign(soft, { f: null, b: null, w: 0, h: 0 });
     if (abc.rows.length) upload();
@@ -680,15 +732,26 @@ export function createStudio(canvas) {
     gl.activeTexture(gl.TEXTURE0);
     view = { src, all: load(src.all), tile: load(src.tile[0]), pop: load(src.pop[0]), tileB: src.tile.slice(1), popB: src.pop.slice(1) };
   }
-  function carpenter(tile, size) { // přeloží program stolu a jednou nakreslí dřevo
+  function outdoors() { // stíny palmy a sklenice: dva malé obrázky, stáhnou se až u stolu
+    if (venku) return; venku = true;
+    const grab = async (src, format, internal, put) => {
+      const i = new Image(); i.src = src; try { await i.decode(); } catch { return; } if (lost) { venku = false; return; }
+      const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, internal, format, gl.UNSIGNED_BYTE, i); gl.generateMipmap(gl.TEXTURE_2D);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      put(t);
+    };
+    grab('img/stin-palma.webp', gl.RED, gl.R8, (t) => { palm = t; }); grab('img/stin-drink.webp', gl.RGB, gl.RGB8, (t) => { drink = t; });
+  }
+  function carpenter(tile, size) { // přeloží program stolu a jednou nakreslí štuk
     if (table && wood.tile === tile) return;
-    let saw; [table, saw] = table ? [table, compile([[EVS, WFS]])[0]] : compile([[RVS, TFS], [EVS, WFS]]);
+    let saw; outdoors(); [table, saw] = table ? [table, compile([[EVS, WFS]])[0]] : compile([[RVS, TFS], [EVS, WFS]]);
+    gl.useProgram(table.p); gl.uniform1i(table.u.uPalm, 4); gl.uniform1i(table.u.uDrink, 5);
     if (wood) gl.deleteTexture(wood.t);
     wood = { t: null, f: gl.createFramebuffer(), w: 0, h: 0, tile };
     sized(wood, size, size, gl.RGBA8, 1 + Math.log2(size)); gl.viewport(0, 0, size, size); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     gl.useProgram(saw.p); gl.uniform1f(saw.u.uTile, tile); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
     gl.bindTexture(gl.TEXTURE_2D, wood.t); gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic'); if (aniso) gl.texParameteri(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     gl.deleteProgram(saw.p); gl.deleteFramebuffer(wood.f); gl.bindFramebuffer(gl.FRAMEBUFFER, null); maskClean = false;
   }
@@ -696,8 +759,11 @@ export function createStudio(canvas) {
     show, get ready() { return Boolean(view); },
     /** Připraví stůl předem, ať první záběr neškubne. */
     prep(tile, size) { if (!lost) carpenter(tile, size); },
+    /** Nakreslí jen jeden bod: grafika si při tom připraví všechno, co by jinak brzdilo první snímek. */
+    dot(draw) { if (lost) return; gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); draw(); gl.disable(gl.SCISSOR_TEST); },
     /**
-     * Telefon na stole ve tmě. t = { at, u, v, n: bod, osy a kolmice desky, k: měřítko, tile, size: dlaždice dřeva, ink: světlo displeje, gap: škvíra pod ležícím telefonem, amb: noční světlo, spill: co z desky svítí telefonu na boky, dim }, s = poloha telefonu
+     * Telefon na stole. t = { at, u, v, n: bod, osy a kolmice desky, tile, size: dlaždice štuku, ink: světlo displeje, gap: škvíra pod ležícím telefonem, amb: noční světlo, spill: co z desky svítí telefonu na boky, dim,
+     *   beam: [x, y, poloměr, okraj] světlo z tlačítka v bodech obrazovky nebo null, day: 0–1 kolik je dne, sun: směr ke slunci v osách stolu, listy: [[x, y, úhel, velikost], …], vitr: [ohyb, ohyb, čas, jak je sklenice úzká], glas: [x, y, úhel, měřítko] }, s = poloha telefonu (k: měřítko, press: tlačítko)
      */
     table(t, s) {
       if (lost) return;
@@ -706,15 +772,20 @@ export function createStudio(canvas) {
       const fine = soft.on && soft.ok >= 0; if (fine) softer(canvas.width, canvas.height); else gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.activeTexture(gl.TEXTURE0);
       let { u } = table; gl.useProgram(table.p); gl.bindVertexArray(empty); gl.bindTexture(gl.TEXTURE_2D, wood.t);
-      gl.uniform2f(u.uHalf, ...half); gl.uniform1f(u.uZoom, 1); gl.uniform1f(u.uF, s.f); gl.uniform1f(u.uK, t.k); gl.uniform1f(u.uTile, t.tile); gl.uniform1f(u.uGap, t.gap);
+      gl.uniform2f(u.uHalf, ...half); gl.uniform1f(u.uZoom, 1); gl.uniform1f(u.uF, s.f); gl.uniform1f(u.uK, s.k); gl.uniform1f(u.uTile, t.tile); gl.uniform1f(u.uGap, t.gap);
       gl.uniform3f(u.uT, ...t.at); gl.uniform3f(u.uU, ...t.u); gl.uniform3f(u.uV, ...t.v); gl.uniform3f(u.uN, ...t.n); gl.uniform3f(u.uP, ...P); gl.uniform3f(u.uInk, ...t.ink); gl.uniform4f(u.uAmb, ...t.amb); gl.uniformMatrix3fv(u.uR, true, R);
+      const dw = canvas.width / vw, bm = t.beam ? [t.beam[0] * dw, canvas.height - t.beam[1] * dw, t.beam[2] * dw, t.beam[3] * dw] : [0, 0, 0, 1], out = lom = palm && drink ? Math.min(1, lom + (t.day || t.beam ? 0.05 : 1)) : 0;
+      const palms = (w) => { gl.uniform1f(w.uPalmy, out); gl.uniform4fv(w['uList[0]'], t.listy.flat()); gl.uniform4f(w.uVitr, ...t.vitr); gl.uniform1f(w.uDay, t.day); };
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, palm || dark); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, drink || dark); gl.activeTexture(gl.TEXTURE0);
+      palms(u); gl.uniform4f(u.uBeam, ...bm); gl.uniform3f(u.uSun3, ...t.sun); gl.uniform4f(u.uGlas, ...t.glas);
       const [x, y, z] = [SCREEN.w / 2, SCREEN.h / 2, D0 / 2]; gl.uniform3fv(u['uL[0]'], [at(-x, -y, z), at(x, -y, z), at(x, y, z), at(-x, y, z)].flat());
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       ({ u } = main); gl.useProgram(main.p); gl.bindVertexArray(vao); gl.enable(gl.DEPTH_TEST);
-      gl.uniformMatrix3fv(u.uR, true, R); gl.uniform3f(u.uT, ...P); gl.uniform1f(u.uK, s.k); gl.uniform1f(u.uF, s.f); gl.uniform2f(u.uHalf, ...half); gl.uniform1f(u.uPress, 0); gl.uniform1f(u.uLit, 1); gl.uniform2f(u.uSun, ...(t.sun || [0, 0])); gl.uniform1f(u.uDeep, 1); gl.uniform4f(u.uWave, 0, 0, 0, 1);
+      gl.uniformMatrix3fv(u.uR, true, R); gl.uniform3f(u.uT, ...P); gl.uniform1f(u.uK, s.k); gl.uniform1f(u.uF, s.f); gl.uniform2f(u.uHalf, ...half); gl.uniform1f(u.uPress, s.press || 0); gl.uniform1f(u.uLit, 1); gl.uniform2f(u.uSun, 0, 0); gl.uniform1f(u.uDeep, 1); gl.uniform4f(u.uWave, ...bm);
+      palms(u); { const o = [0, 1, 2].map((i) => t.u[i] * t.sun[0] + t.v[i] * t.sun[1] + t.n[i] * t.sun[2]); gl.uniform3f(u.uSol, o[0], -o[1], o[2]); } gl.uniform3f(u.uTU, ...t.u); gl.uniform3f(u.uTV, ...t.v); gl.uniform3f(u.uT0, ...t.at); gl.uniform1f(u.uTK, s.k);
       gl.uniform1f(u.uY, 0); gl.uniform1f(u.uUnder, 0); gl.uniform1f(u.uWhite, 0); gl.uniform1f(u.uPaper, 0); gl.uniform1f(u.uNight, 1); gl.uniform1f(u.uSheen, s.sheen ?? 1); gl.uniform1f(u.uDim, t.dim); gl.uniform3f(u.uSpill, ...t.spill); gl.uniform4f(u.uTab, ...t.n, t.n[0] * t.at[0] + t.n[1] * t.at[1] + t.n[2] * t.at[2]);
       for (let k = 1; k < 4; k++) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, dark); } gl.activeTexture(gl.TEXTURE0); gl.uniform4f(u.uShow, 0, 0, 0, 1); gl.uniform2f(u.uDof, 0, 1);
-      gl.drawElements(gl.TRIANGLES, mesh.i.length, gl.UNSIGNED_SHORT, 0); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null);
+      gl.drawElements(gl.TRIANGLES, mesh.i.length, gl.UNSIGNED_SHORT, 0); gl.uniform1f(u.uDay, -1); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null);
       if (fine) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, soft.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, soft.w, soft.h, 0, 0, soft.w, soft.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (!soft.ok) { soft.ok = gl.getError() ? -1 : 1; if (soft.ok < 0) this.table(t, s); } }
     },
     alphabet,
