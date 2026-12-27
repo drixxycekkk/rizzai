@@ -259,7 +259,7 @@ ok('webhook se špatným podpisem → 400 a je to vidět v logu', res.status ===
 res = await hook(A, { type: 'checkout.session.completed', data: { object: { id: 'cs_test_1', object: 'checkout.session', mode: 'subscription', subscription: 'sub_1', client_reference_id: sha(id1), metadata: { phone: sha(id1) } } } });
 ok('webhook: zaplaceno', res.status === 200);
 r = await a(id1);
-ok('s předplatným → odpověď bez počítání', !!r.reply && /^(Zkopírováno|Jiná odpověď), stačí vložit$/.test(r.title) && !r.error, r);
+ok('s předplatným → odpověď bez počítání', !!r.reply && /^(Zkopírováno|Jiná odpověď), stačí vložit$|^Víš to líp/.test(r.title) && !r.error, r);
 acc = await postJSON(A, '/api/account', { t: token });
 ok('účet s předplatným: aktivní, obnovení, správa', acc.status === 200 && acc.body.plus === true && acc.body.status === 'active' && acc.body.ending === false
   && Math.abs(new Date(acc.body.until) - end30 * 1000) < 1000 && acc.body.canManage === true, acc);
@@ -276,7 +276,7 @@ subCancel = false;
 
 res = await hook(A, { type: 'customer.subscription.updated', data: { object: { id: 'sub_1', object: 'subscription', status: 'past_due', customer: 'cus_1', metadata: {}, items: { data: [{ current_period_end: end30 }] } } } });
 r = await a(id1);
-ok('platba se zpozdila (past_due, bez metadat) → pořád předplatné', res.status === 200 && !!r.reply && /^(Zkopírováno|Jiná odpověď), stačí vložit$/.test(r.title), r);
+ok('platba se zpozdila (past_due, bez metadat) → pořád předplatné', res.status === 200 && !!r.reply && /^(Zkopírováno|Jiná odpověď), stačí vložit$|^Víš to líp/.test(r.title), r);
 res = await hook(A, { type: 'customer.subscription.deleted', data: { object: { id: 'sub_1', object: 'subscription', status: 'canceled', customer: 'cus_1', metadata: { phone: sha(id1) }, items: { data: [{ current_period_end: end30 }] } } } });
 r = await a(id1);
 ok('předplatné zrušené → zase odkaz na účet', res.status === 200 && r.error === 'paywall' && String(r.url).includes('/ucet#t='), r);
@@ -395,7 +395,7 @@ res = await hook(C, { type: 'checkout.session.completed', data: { object: { id: 
 const up = supaSeen.findLast((x) => x.path === '/rest/v1/codepsat_phones?on_conflict=id');
 ok('webhook → zápis předplatného do Supabase', res.status === 200 && up && up.body.id === sha(idC) && up.body.stripe_subscription === 'sub_1' && new Date(up.body.plus_until) > new Date() && /merge-duplicates/.test(up.prefer || ''), up);
 r = await c(idC);
-ok('s předplatným přes Supabase', !!r.reply && /^(Zkopírováno|Jiná odpověď), stačí vložit$/.test(r.title), r);
+ok('s předplatným přes Supabase', !!r.reply && /^(Zkopírováno|Jiná odpověď), stačí vložit$|^Víš to líp/.test(r.title), r);
 acc = await postJSON(C, '/api/account', { t: tokenC });
 ok('účet přes Supabase s předplatným', acc.body.plus === true && acc.body.canManage === true && acc.body.tone === 'humor', acc.body);
 res = await hook(C, { type: 'customer.subscription.deleted', data: { object: { id: 'sub_1', object: 'subscription', status: 'canceled', customer: 'cus_1', metadata: {}, items: { data: [] } } } });
@@ -578,7 +578,7 @@ ok('přepis: nízké úsilí, stejný snímek, v zadání je i navržená odpov�
   c = claudeSeen.length;
   let x = await e3(id, 'ok', chat);
   let two = claudeSeen.slice(c).filter((y) => y.task !== 'read');
-  ok('stejný chat znovu: přijde jiný nápad, napsaný z textu', x.reply === 'uplne jiny napad' && /^Jiná odpověď/.test(x.title) && two.at(-1).task === 'text' && two.at(-1).roles.at(-1).includes('prvni navrh') && !two.some((y) => y.media && y.text.includes('prvni navrh')), { x, two: two.map((y) => [y.task, y.text]) });
+  ok('stejný chat znovu: přijde jiný nápad, napsaný z textu', x.reply === 'uplne jiny napad' && /^(Jiná odpověď|Víš to líp)/.test(x.title) && two.at(-1).task === 'text' && two.at(-1).roles.at(-1).includes('prvni navrh') && !two.some((y) => y.media && y.text.includes('prvni navrh')), { x, two: two.map((y) => [y.task, y.text]) });
   ok('…a počítá se jako jedna odpověď', (await phoneOf(id)).free_used === 2);
   c = claudeSeen.length;
   await e3(id, 'ok', chat);
@@ -818,7 +818,7 @@ ok('odpověď s krátkým rozmyšlením a vedle ní rychlé čtení, zadání se
     const m = claudeSeen.length;
     const p2 = await ask(p1.id, 'ok', { tah: 'odpovez', vztah: 'kamarad', last: L('co delas vecer?'), rozepsano: 'asi nic, proc?', reply: 'asi nic, proc?' });
     const text = claudeSeen.slice(m).filter((x) => x.task === 'text');
-    ok('vložený minulý návrh v poli není rozepsaná zpráva: další podržení napíše jiný', p2.reply && p2.reply !== 'asi nic, proc?' && /^Jiná odpověď/.test(p2.title)
+    ok('vložený minulý návrh v poli není rozepsaná zpráva: další podržení napíše jiný', p2.reply && p2.reply !== 'asi nic, proc?' && /^(Jiná odpověď|Víš to líp)/.test(p2.title)
       && text.length > 0 && !text.some((x) => x.roles.some((r) => r.includes('Uživatel už začal psát'))), [p2, text.map((x) => x.roles)]);
     const own = await ask(p1.id, 'ok', { tah: 'odpovez', vztah: 'kamarad', last: L('a zitra?'), rozepsano: 'zitra mozna', reply: 'zitra mozna jo' });
     ok('…vlastní rozepsaný text se pořád dokončí', own.reply === 'zitra mozna jo', own);
@@ -834,7 +834,7 @@ ok('odpověď s krátkým rozmyšlením a vedle ní rychlé čtení, zadání se
     let q = await calls(a.out.id, { last: chat('tak v osm?', '>jasne v osm', 'super a kde se sejdem?'), reply: 'treba u kina', other: 'SMES' });
     ok('…přibyla zpráva: zase jen jedno volání a starý návrh se AI neposílá', q.out.reply === 'treba u kina' && /^Zkopírováno/.test(q.out.title) && shape(q) === 'reply snimek' && !known(q), [q.out, shape(q)]);
     q = await calls(a.out.id, { last: chat('tak v osm?', '>jasne v osm', 'super a kde se sejdem?'), reply: 'SPATNE', other: 'dej vedet kde budes' });
-    ok('…nepřibylo nic: přečte se snímek a jiný nápad se napíše z textu', q.out.reply === 'dej vedet kde budes' && /^Jiná odpověď/.test(q.out.title) && shape(q) === 'reply snimek,text' && q.asked[1].roles.at(-1).includes('treba u kina'), [q.out, shape(q), q.asked[1]?.roles]);
+    ok('…nepřibylo nic: přečte se snímek a jiný nápad se napíše z textu', q.out.reply === 'dej vedet kde budes' && /^(Jiná odpověď|Víš to líp)/.test(q.out.title) && shape(q) === 'reply snimek,text' && q.asked[1].roles.at(-1).includes('treba u kina'), [q.out, shape(q), q.asked[1]?.roles]);
     q = await calls(a.out.id, { last: chat('tak v osm?', '>jasne v osm', 'super a kde se sejdem?'), rozepsano: 'u vchodu nebo', reply: 'u vchodu nebo uvnitr?', other: 'SPATNE' });
     ok('…nepřibylo nic, ale píše sám: jeho text se dokončí', q.out.reply === 'u vchodu nebo uvnitr?' && shape(q) === 'reply snimek', [q.out, shape(q)]);
     q = await calls(a.out.id, { last: chat('super a kde se sejdem?', '>u vchodu nebo uvnitr?', 'u vchodu'), rozepsano: 'u vchodu nebo uvnitr?', reply: 'SPATNE', smartReply: 'x' });
@@ -844,7 +844,7 @@ ok('odpověď s krátkým rozmyšlením a vedle ní rychlé čtení, zadání se
     const post = { kind: 'email', last: chat('Dobrý den, posíláme smlouvu k podpisu. Děkujeme'), reply: 'Dobrý den,\n\nděkuji, projdu ji.\n\nS pozdravem', other: 'Dobrý den,\n\npodívám se na ni.\n\nS pozdravem' };
     await calls(a.out.id, post);
     q = await calls(a.out.id, post);
-    ok('…e-mail podruhé: jiný nápad znovu ze snímku', /podívám se/.test(q.out.reply) && /^Jiná odpověď/.test(q.out.title) && shape(q) === 'reply snimek,reply snimek' && q.asked[1].text.includes('projdu ji'), [q.out, shape(q)]);
+    ok('…e-mail podruhé: jiný nápad znovu ze snímku', /podívám se/.test(q.out.reply) && /^(Jiná odpověď|Víš to líp)/.test(q.out.title) && shape(q) === 'reply snimek,reply snimek' && q.asked[1].text.includes('projdu ji'), [q.out, shape(q)]);
   }
   {
     const d1 = await ask(null, 'ok', { tah: 'odpovez', vztah: 'kamarad', last: L('jdes zitra?'), reply: 'jo' });
@@ -868,11 +868,22 @@ ok('odpověď s krátkým rozmyšlením a vedle ní rychlé čtení, zadání se
     const id = fresh.id;
     const plain = await ask(id, 'ok', { last: L('kam pojedes'), vztah: 'kamarad', tah: 'odpovez', reply: 'na hory', jina: 'k mori' });
     const yes = await ask(id, 'ok', { last: L('mas doma stan?'), vztah: 'kamarad', tah: 'ano_ne', reply: 'jo mam ho', jina: 'ne nemam ho' });
-    const field = await ask(id, 'ok', { last: L('v kolik prijdes?'), vztah: 'kamarad', tah: 'odpovez', rozepsano: '7', reply: 'prijdu v 7' });
-    ok('slovo v poli: odpověď z něj a oznámení řekne, že se vkládá místo něj', field.reply === 'prijdu v 7' && field.title === 'Zkopírováno · vlož místo textu v poli', field);
     const knows = await ask(id, 'ok', { last: L('kdy ti to konci?'), vztah: 'kamarad', tah: 'nech_na_nich', odkud: 'vi_jen_uzivatel', reply: 'jeste nevim' });
     const later = await ask(id, 'ok', { last: L('a co mas k obedu?'), vztah: 'kamarad', tah: 'nech_na_nich', odkud: 'vi_jen_uzivatel', reply: 'nic moc' });
     ok('otázka na něco, co ví jen on: jednou denně tip, že stačí napsat slovo a podržet', knows.title === 'Víš to líp? Napiš slovo a podrž znovu' && later.title !== knows.title && /^Zkopírováno/.test(later.title), [knows, later]);
+    const field = await ask(id, 'ok', { last: L('v kolik prijdes?'), vztah: 'kamarad', tah: 'odpovez', rozepsano: '7', reply: 'prijdu v 7' });
+    ok('slovo v poli: odpověď z něj a oznámení řekne, že se vkládá místo něj', field.reply === 'prijdu v 7' && field.title === 'Zkopírováno · vlož místo textu v poli', field);
+    // první návrh neseděl a drží znovu: jednou denně rada napsat slovo do pole, podruhé ten den už jen jiná odpověď
+    const n1 = await ask(null, 'ok', { last: L('co delas zitra?'), vztah: 'kamarad', tah: 'odpovez', reply: 'nic moc', jina: 'jedu na kolo' });
+    const n2 = await ask(n1.id, 'ok', { last: L('co delas zitra?'), vztah: 'kamarad', tah: 'odpovez', reply: 'nic moc', jina: 'jedu na kolo' });
+    const n3 = await ask(n1.id, 'ok', { last: L('a co v patek?'), vztah: 'kamarad', tah: 'odpovez', reply: 'jdu ven', jina: 'budu doma' });
+    const n4 = await ask(n1.id, 'ok', { last: L('a co v patek?'), vztah: 'kamarad', tah: 'odpovez', reply: 'jdu ven', jina: 'budu doma' });
+    ok('druhé podržení poradí napsat slovo do pole, ale jen jednou denně', n2.reply === 'jedu na kolo' && n2.title === 'Víš to líp? Napiš slovo a podrž znovu' && n3.reply === 'jdu ven' && /^Zkopírováno/.test(n3.title) && n4.reply === 'budu doma' && /^Jiná odpověď/.test(n4.title), [n1, n2, n3, n4]);
+    const u1 = await ask(null, 'ok', { last: L('v kolik zacinas?'), vztah: 'kamarad', tah: 'odpovez', rozepsano: '9', reply: 'zacinam v 9' });
+    const u2 = await ask(u1.id, 'ok', { last: L('a kde presne?'), vztah: 'kamarad', tah: 'odpovez', rozepsano: 'brno', reply: 'v brne' });
+    const u3 = await ask(u1.id, 'ok', { last: L('a co budes delat pak?'), vztah: 'kamarad', tah: 'odpovez', reply: 'nic', jina: 'pojedu domu' });
+    const u4 = await ask(u1.id, 'ok', { last: L('a co budes delat pak?'), vztah: 'kamarad', tah: 'odpovez', reply: 'nic', jina: 'pojedu domu' });
+    ok('…a kdo to dnes sám použil, tomu se to neradí', u2.title === 'Zkopírováno · vlož místo textu v poli' && u3.reply === 'nic' && u4.reply === 'pojedu domu' && /^Jiná odpověď/.test(u4.title), [u1, u2, u3, u4]);
     ok('otázka na ano, nebo ne: přijde ano a oznámení připomene, že jde podržet znovu', !/Podrž znovu/.test(plain.title) && yes.reply === 'jo mam ho' && yes.title === 'Zkopírováno · nesedí? Podrž znovu', [plain, yes]);
   }
   {
@@ -921,7 +932,7 @@ ok('odpověď s krátkým rozmyšlením a vedle ní rychlé čtení, zadání se
 r = await timed(idR, 'ok', { messages: M('uplne jiny chat tady'), reply: 'nova odpoved', otherDelay: 2000 });
 ok('jiný chat hned potom: na nic navíc se nečeká', r.reply === 'nova odpoved' && r.ms < 1000, r);
 r = await timed(idR, 'ok', { messages: M('uplne jiny chat tady'), reply: 'nova odpoved', other: 'jiny napad' });
-ok('stejný chat znovu → jiný nápad', r.reply === 'jiny napad' && /^Jiná odpověď/.test(r.title), r);
+ok('stejný chat znovu → jiný nápad', r.reply === 'jiny napad' && /^(Jiná odpověď|Víš to líp)/.test(r.title), r);
 r = await timed(idR, 'unreadable');
 ok('známá zkratka mimo chat → nastavení a odpověď se vrátí', r.error === 'unreadable' && !!r.url, r);
 const tR = r.url && tokenOf(r.url);
@@ -1224,7 +1235,7 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   const c1 = await press(null, chatJpeg(rows, 'ok', chat));
   n = claudeSeen.length;
   const c2 = await press(c1.id, chatJpeg(rows, 'ok', later, 60));
-  ok('druhé podržení: nápad napsaný předem přijde bez jediného volání AI a počítá se jako jedna odpověď', c1.reply === 'tak vem jeste nekoho' && c2.reply === 'ja se nebojim prohry' && /^Jiná odpověď/.test(c2.title) && c2.left === c1.left - 1 && !asked(n).length, [c1, c2, asked(n).map((x) => x.task)]);
+  ok('druhé podržení: nápad napsaný předem přijde bez jediného volání AI a počítá se jako jedna odpověď', c1.reply === 'tak vem jeste nekoho' && c2.reply === 'ja se nebojim prohry' && /^(Jiná odpověď|Víš to líp)/.test(c2.title) && c2.left === c1.left - 1 && !asked(n).length, [c1, c2, asked(n).map((x) => x.task)]);
   n = claudeSeen.length;
   const c3 = await press(c1.id, chatJpeg(rows, 'ok', later, 70));
   ok('…třetí napíše AI z textu a ví o obou, které nesedly', c3.reply === 'treti napad' && asked(n).map((x) => x.task).join() === 'text' && asked(n)[0].roles.at(-1).includes('tak vem jeste nekoho') && asked(n)[0].roles.at(-1).includes('ja se nebojim prohry'), [c3, asked(n).map((x) => x.roles)]);

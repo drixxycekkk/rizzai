@@ -734,6 +734,7 @@ async function reply(req, res) {
       // cena až po chvilce: zastavená volání se dopočítají, až doběhnou
       if (r.spent) setTimeout(() => r.spent.length && log(`cena odpovědi: ${(stats.replyCost(r.spent) * 100).toFixed(2)} centu`), 2000).unref();
       log(`odpověď ok ${Date.now() - started} ms, cesta ${r.route}${r.trimmed ? ', překlad oříznut' : ''}, ${Math.round(image.length / 1024)} kB → ${Math.round(small.data.length / 1024)} kB, tokeny ${r.usage?.input_tokens ?? '?'}/${r.usage?.output_tokens ?? '?'}${who}${how}`);
+      let wordy = false; // v titulku je rada napsat slovo do pole
       let title = r.foreign ? okTitle(plan.left, 'Ať kamarád odepíše', ':') : okTitle(plan.left, before.length ? 'Jiná odpověď' : 'Zkopírováno');
       if (r.foreign) stats.hit('pro_kamarada');
       // úplně první odpověď: ať každý ví, že jiný návrh je jen o podržení dál
@@ -743,14 +744,15 @@ async function reply(req, res) {
       // odpověď řekla ano za něj: připomenout, že při dalším podržení přijde ne. Když zdarma skoro nic nezbývá, je důležitější počet.
       else if (r.either && !before.length && !r.foreign && !(Number.isFinite(plan.left) && plan.left <= 1)) title = 'Zkopírováno · nesedí? Podrž znovu';
       // odpověď vznikla z toho, co má v poli („7“, „odmitni to slusne“): text tam zůstal, vložit se má místo něj, ne za něj
-      else if (r.info?.rozepsano && !r.foreign && !(Number.isFinite(plan.left) && plan.left <= 1)) title = 'Zkopírováno · vlož místo textu v poli';
-      // ptali se na něco, co ví jen on: jednou denně mu poradíme, že stačí napsat do pole to slovo a podržet, podruhé ten den, že o sobě může něco napsat napořád
-      else if (r.personal && !r.foreign && wordTip.get(phone) !== today() && !(Number.isFinite(plan.left) && plan.left <= 1)) { wordTip.set(phone, today()); title = 'Víš to líp? Napiš slovo a podrž znovu'; }
+      else if (r.info?.rozepsano && !r.foreign && !(Number.isFinite(plan.left) && plan.left <= 1)) { wordTip.set(phone, today()); title = 'Zkopírováno · vlož místo textu v poli'; } // kdo to umí, tomu se to dnes už neradí
+      // ptali se na něco, co ví jen on, nebo první návrh neseděl a drží znovu: jednou denně mu poradíme, že stačí napsat do pole slovo a podržet.
+      // Podruhé ten den u osobní otázky, že o sobě může něco napsat napořád.
+      else if ((r.personal || before.length) && !r.foreign && wordTip.get(phone) !== today() && !(Number.isFinite(plan.left) && plan.left <= 1)) { wordTip.set(phone, today()); wordy = true; title = 'Víš to líp? Napiš slovo a podrž znovu'; }
       else if (r.personal && !r.foreign && !plan.about && billing.enabled && aboutTip.get(phone) !== today()) { aboutTip.set(phone, today()); title = 'Zkopírováno · tip: v nastavení si napiš pár věcí o sobě'; }
       const sentAt = Date.now();
       const clock = AGAIN_SEC > 0 && !req.headers.origin && version >= 5 ? phoneClock(req.headers['x-codepsat-cas']) : null;
-      // ptali se na něco, co ví jen on: než podrží znovu, může si do pole napsat slovo, a to je vidět jen na novém snímku
-      const again = clock ? againTimes(clock, started, sentAt, r.personal && !r.either ? Math.min(AGAIN_SEC, 3) : AGAIN_SEC) : null;
+      // ptali se na něco, co ví jen on, nebo jsme mu to právě poradili: než podrží znovu, může si do pole napsat slovo, a to je vidět jen na novém snímku
+      const again = clock ? againTimes(clock, started, sentAt, wordy || (r.personal && !r.either) ? Math.min(AGAIN_SEC, 3) : AGAIN_SEC) : null;
       if (gone()) { if (r.route === 'predem' && r.free) booked?.undo(); await giveBack(); return undefined; }
       sendJSON(res, 200, { ...extra, title, reply: r.reply, left: plan.left, ...(again ? { again } : {}) });
       if (AGAIN_SEC > 0 && !req.headers.origin && version >= 5) shots.put(phone, image, type, sentAt);

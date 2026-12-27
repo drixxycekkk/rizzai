@@ -217,7 +217,7 @@ const freeUsedOf = async (card) => {
   const o2 = await press(shotB); // kdyby fotil, poslal by shotB
   await sleep(150);
   ok('2. podržení do 5 s: žádný takescreenshot, tělo „znovu“, jiná odpověď a žádné volání AI navíc (zdarma)', !o2.done.includes('takescreenshot')
-    && sentBodies[b0].body === 'znovu' && o2.clipboard === 'nebo az v devet' && /^Jiná odpověď/.test(o2.notes[0]?.[0] || '')
+    && sentBodies[b0].body === 'znovu' && o2.clipboard === 'nebo az v devet' && /^(Jiná odpověď|Víš to líp)/.test(o2.notes[0]?.[0] || '')
     && asked(c1).length === 0 && calls.filter((x) => x.task === 'read').length <= r0 + 1
     && phoneTime(sentBodies[b0].cas) === null && Boolean(phoneClock(sentBodies[b0].cas)), [o2, sentBodies[b0], asked(c1)]);
 

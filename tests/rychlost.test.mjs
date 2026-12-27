@@ -216,7 +216,7 @@ const ticketOf = async (id) => (await postJSON('/api/link', {}, { 'x-codepsat-id
   const c0 = calls.length;
   const r2 = await press(id, s2);
   const asked = calls.slice(c0).filter((x) => x.task !== 'read');
-  ok('bod 1 (server): klávesnice posunula chat + vložený návrh → pošle next na 1 volání AI', r1.reply === 'jo, kam?' && r2.reply === 'a co treba kino' && /^Jiná odpověď/.test(r2.title) && asked.length === 1 && asked[0].task === 'reply', [r1, r2, asked]);
+  ok('bod 1 (server): klávesnice posunula chat + vložený návrh → pošle next na 1 volání AI', r1.reply === 'jo, kam?' && r2.reply === 'a co treba kino' && /^(Jiná odpověď|Víš to líp)/.test(r2.title) && asked.length === 1 && asked[0].task === 'reply', [r1, r2, asked]);
 
   // změna tónu mezi podrženími → writeFor nepovolí starý next
   await press(id, s1);

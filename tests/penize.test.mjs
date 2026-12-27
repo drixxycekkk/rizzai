@@ -650,13 +650,13 @@ console.log('\n— dva podobné chaty a návod —');
   const again = await press(s, { id, body: screen('marek n', { reply: 'cau marku', last: [['L', 'ahoj jak se mas']] }) });
   const from = asked.length;
   const two = await press(s, { id, body: screen('petra z', { reply: 'cau petro', last: [['L', 'cau zlato, ozvi se mi vecer']] }) });
-  ok('krátký chat podruhé: jiný nápad', one.reply === 'cau marku' && /^Jiná odpověď/.test(again.title), [one, again]);
-  ok('…stejně krátký chat s někým jiným se přečte znovu a dostane vlastní odpověď', two.reply === 'cau petro' && !/^Jiná odpověď/.test(two.title) && asked.slice(from).some((x) => x.image), two);
+  ok('krátký chat podruhé: jiný nápad', one.reply === 'cau marku' && /^(Jiná odpověď|Víš to líp)/.test(again.title), [one, again]);
+  ok('…stejně krátký chat s někým jiným se přečte znovu a dostane vlastní odpověď', two.reply === 'cau petro' && !/^(Jiná odpověď|Víš to líp)/.test(two.title) && asked.slice(from).some((x) => x.image), two);
   const idSame = idFor('chaty-stejna');
   const m1 = await press(s, { id: idSame, body: screen('marek n', { reply: 'cau marku', jina: 'jak je marku?', last: [['L', 'ahoj, jak se máš?']] }) });
   const fromSame = asked.length;
   const p1 = await press(s, { id: idSame, body: screen('petra z', { reply: 'cau petro', last: [['L', 'ahoj, jak se máš?']] }) });
-  ok('…i když má jiný krátký chat úplně stejnou běžnou zprávu', m1.reply === 'cau marku' && p1.reply === 'cau petro' && !/^Jiná odpověď/.test(p1.title) && asked.slice(fromSame).some((x) => x.image), [m1, p1]);
+  ok('…i když má jiný krátký chat úplně stejnou běžnou zprávu', m1.reply === 'cau marku' && p1.reply === 'cau petro' && !/^(Jiná odpověď|Víš to líp)/.test(p1.title) && asked.slice(fromSame).some((x) => x.image), [m1, p1]);
 
   const n = reads.length;
   const guide = [['L', 'jak se dneska máš?'], ['P', 'dneska uz toho mam fakt dost xd'], ['L', 'to znám 😅 a co víkend, máš něco v plánu?']];
