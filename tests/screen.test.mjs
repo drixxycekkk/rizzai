@@ -2,7 +2,7 @@
 // jiný chat, nová zpráva nebo posun se nikdy nesmí splést se stejným.
 import jpeg from 'jpeg-js';
 import sharp from 'sharp';
-import { fingerprint, sameScreen, sameChat, screenOf, continues } from '../lib/screen.mjs';
+import { fingerprint, sameScreen, sameChat, screenOf, continues, typedOwn } from '../lib/screen.mjs';
 import { jpegHeader, prepare, shrink, smaller } from '../lib/image.mjs';
 import { chatScreen } from './obrazovka.mjs';
 
@@ -97,6 +97,15 @@ ok('chybějící otisk → jiný (radši znovu přečíst)', !sameScreen(base, n
   const quiet = await shot([], { extra: talk });
   ok('nová krátká zpráva těsně nad polem pro psaní → jiný', !sameScreen(quiet, await shot([], { extra: both(talk, bubble(700)) })) && !sameScreen(quiet, await shot([], { extra: both(talk, bubble(722)) })));
   ok('nová zpráva hned pod jménem (chat, který začíná nahoře) → jiný', !sameScreen(await shot([]), await shot([], { extra: bubble(120) })) && !sameScreen(await shot([], { extra: bubble(110) }), await shot([], { extra: both(bubble(110), bubble(150)) })));
+  // text v poli pro psaní, když je klávesnice schovaná: náš vložený návrh = chce jiný, vlastní slovo („7“) = chce říct tohle
+  const field = (letters, v = 20) => (put) => { for (let n = 0; n < letters; n += 1) for (let y = 790; y < 804; y += 1) for (let x = 0; x < 6; x += 1) put(40 + n * 8 + x, y, v); };
+  const OURS = ['jeste nevim, v kolik jdete?']; // 23 písmen bez mezer
+  const typed = await shot(hi, { extra: field(1) });
+  ok('jedno číslo napsané do pole: obrazovka je stejná, ale je v ní vlastní text', sameScreen(one, typed) && typedOwn(one, typed, OURS));
+  ok('…i delší vlastní text', typedOwn(one, await shot(hi, { extra: field(8) }), OURS));
+  ok('…vložený náš návrh vlastní text není', !typedOwn(one, await shot(hi, { extra: field(23) }), OURS) && !typedOwn(one, await shot(hi, { extra: field(20) }), OURS));
+  ok('…prázdné pole, stejný text v obou snímcích a smazaný text taky ne', !typedOwn(one, one, OURS) && !typedOwn(typed, typed, OURS) && !typedOwn(typed, one, OURS));
+  ok('…šedý zástupný text se nepočítá a bez otisku se nic netvrdí', !typedOwn(one, await shot(hi, { extra: field(14, 145) }), OURS) && !typedOwn(null, typed, OURS) && !typedOwn(one, { ...typed, w: 1 }, OURS));
   // oznámení blynkru z minulého podržení překryje jméno
   const banner = (put) => { for (let y = 40; y < 118; y += 1) for (let x = 8; x < 392; x += 1) put(x, y, 70); };
   const long = ['hele mam dotaz', '>povidej', 'pujcis mi stan', '>jasne v garazi je', 'cau co vecer delas', '>asi nic moc zatim', 'my jedem na chatu', '>jo a kdo vsechno', 'marek petr a ja', '>to zni dobre', 'jedem v patek odpo', '>prijedu az v sobotu'];

@@ -8,7 +8,7 @@ process.env.ANTHROPIC_API_KEY = 'sk-test-nic';
 process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${PORT}`;
 delete process.env.ANTHROPIC_AUTH_TOKEN;
 
-const { createAI, wholeEnd, warmNow, widen } = await import('../lib/ai.mjs');
+const { createAI, wholeEnd, warmNow, widen, tidyReply, tidyMail, sameLast } = await import('../lib/ai.mjs');
 const { REPLY, REPLY_TEXT, REPLY_MINE, READ, laterShape, textTurns, MOVES, WHOM } = await import('../lib/prompt.mjs');
 const { shortly } = await import('./tvar.mjs');
 
@@ -16,6 +16,15 @@ let bad = 0;
 const ok = (label, cond, extra) => { if (!cond) bad += 1; console.log(cond ? 'ok   ' : 'CHYBA', label, cond ? '' : JSON.stringify(extra)?.slice(0, 700)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const NEW = 'claude-sonnet-5-6'; const OLD = 'claude-sonnet-5-5'; const HAIKU = 'claude-haiku-5-5';
+
+ok('písmeno z azbuky uvnitř českého slova se přepíše, slovo celé v azbuce zůstane', tidyReply('po\u0441\u043bu ti to') === 'poslu ti to' && tidyReply('Snese\u0161? b\u0435res') === 'Sneseš? beres'
+  && tidyReply('ok, \u043f\u0440\u0438\u0432\u0435\u0442') === 'ok, \u043f\u0440\u0438\u0432\u0435\u0442' && tidyMail('Dobr\u00fd den,\n\nd\u0435kuji') === 'Dobrý den,\n\ndekuji', [tidyReply('po\u0441\u043bu ti to'), tidyMail('d\u0435kuji')]);
+
+{
+  const one = (text, from = 'them') => [{ from, text }]; const long = 'super a do kolika tam muzes zustat, my se vratime asi az po jedenacty';
+  ok('stejná poslední zpráva se pozná, i když ji čtení pokaždé zkrátí jinde', sameLast(one(long), one('super a do kolika tam muzes zustat, my se…')) && sameLast(one('super a do kolika tam muzes…'), one('super a do kolika tam muzes zustat, my se…'))
+    && !sameLast(one('super a do kolika tam muzes zustat'), one(long)) && !sameLast(one('a kde…'), one('a kde bydlis?')) && !sameLast(one(long), one('super a do kolika tam muzes…', 'me')) && !sameLast(one(long), one('uz jste na ceste nebo jeste doma…')));
+}
 
 // ---------- napodobenina ----------
 let scene = {}; // co je „na snímku“ a jak se který model zachová
@@ -261,6 +270,16 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   ok('…při jiné poslední zprávě se starý next nepošle (dnešní cesta)', !r.out.same && r.out.reply === 'tak v kolik' && tasks(r) === 'reply,text', [r.out, tasks(r)]);
   r = await hold(ai, { ...two, last: shortChat, rozepsano: 'jasne ale az vecer', reply: 'jasne, ale az vecer' }, seenShort());
   ok('…při vlastním rozepsaném textu se starý next nepošle', !r.out.same && r.out.reply === 'jasne, ale az vecer' && tasks(r) === 'reply', [r.out, tasks(r)]);
+  const word = (await hold(ai, { ...two, last: L('v kolik muzes?'), rozepsano: '7', reply: 'muzu v 7' })).out;
+  ok('slovo v poli: přijde z něj odpověď a druhý nápad se neschovává', word.reply === 'muzu v 7' && word.next === null && word.info?.rozepsano === '7', word);
+  r = await hold(ai, { ...two, rozepsano: '7' }, { seen: { last: word.last, texts: [word.reply], info: word.info, next: null, same: true } });
+  const wish = JSON.stringify(r.asked[0]?.body.messages);
+  ok('…další podržení to řekne jinak, ale pořád totéž', tasks(r) === 'text' && wish.includes('Uživatel už začal psát: „7“') && wish.includes('Řekni totéž jinými slovy') && !wish.includes('Přijď s jiným nápadem') && r.out.info?.rozepsano === '7', [tasks(r), wish]);
+  r = await hold(ai, { ...two, last: L('v kolik muzes?'), rozepsano: 'muzu v 7' }, { seen: { last: word.last, texts: [word.reply], info: word.info, next: null, same: false } });
+  const kept = JSON.stringify(r.asked.at(-1)?.body.messages);
+  ok('…i když si ten návrh mezitím vložil do pole', tasks(r) === 'reply,text' && kept.includes('Uživatel už začal psát: „7“') && kept.includes('Řekni totéž jinými slovy') && r.out.info?.rozepsano === '7', [tasks(r), kept, r.out]);
+  r = await hold(ai, { ...two, last: L('v kolik muzes?', 'a kde?'), rozepsano: 'muzu v 7' }, { seen: { last: word.last, texts: [word.reply], info: word.info, next: null, same: false } });
+  ok('…ale ne, když se mezitím zeptali na něco dalšího', !JSON.stringify(r.asked.at(-1)?.body.messages).includes('„7“') && !r.out.info?.rozepsano, [tasks(r), r.out]);
   r = await hold(ai, { ...two, last: L('jdem nekam?', '>jo, kam?', 'do kina'), reply: 'a na co?' }, again({ same: false }));
   ok('…když v chatu něco přibylo, starý nápad se nepošle', !r.out.same && r.out.reply === 'a na co?', r.out);
   r = await hold(ai, two, again({ next: null, texts: ['jo, kam?', 'a co treba kino'] }));

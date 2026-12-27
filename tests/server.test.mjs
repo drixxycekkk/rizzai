@@ -797,8 +797,9 @@ ok('odpověď s krátkým rozmyšlením a vedle ní rychlé čtení, zadání se
   {
     const first = await ask(null, 'ok', { last: L('ahoj'), vztah: 'kamarad', tah: 'odpovez', reply: 'cau' });
     const tkA = await tokenFor(ask, first.id);
+    const word = await ask(first.id, 'ok', { last: L('mas kolo?'), vztah: 'kamarad', tah: 'uhni', odkud: 'vi_jen_uzivatel', reply: 'mozna' });
     const tip = await ask(first.id, 'ok', { last: L('mas auto?'), vztah: 'kamarad', tah: 'uhni', odkud: 'vi_jen_uzivatel', reply: 'to se uvidi' });
-    ok('tip na „Pár věcí o mně“, když se ptali na něco osobního', /pár věcí o sobě/.test(tip.title || ''), tip);
+    ok('ptali se na něco osobního: nejdřív rada napsat slovo, podruhé ten den tip na „Pár věcí o mně“', word.title === 'Víš to líp? Napiš slovo a podrž znovu' && /pár věcí o sobě/.test(tip.title || ''), [word, tip]);
     const ab = await postJSON(4187, '/api/about', { t: tkA, about: '  mam auto,\n nepiju kafe ' });
     ok('o mně: uloží se bez zbytečných mezer', ab.status === 200 && ab.body.about === 'mam auto, nepiju kafe', ab);
     const m = claudeSeen.length;
@@ -867,6 +868,11 @@ ok('odpověď s krátkým rozmyšlením a vedle ní rychlé čtení, zadání se
     const id = fresh.id;
     const plain = await ask(id, 'ok', { last: L('kam pojedes'), vztah: 'kamarad', tah: 'odpovez', reply: 'na hory', jina: 'k mori' });
     const yes = await ask(id, 'ok', { last: L('mas doma stan?'), vztah: 'kamarad', tah: 'ano_ne', reply: 'jo mam ho', jina: 'ne nemam ho' });
+    const field = await ask(id, 'ok', { last: L('v kolik prijdes?'), vztah: 'kamarad', tah: 'odpovez', rozepsano: '7', reply: 'prijdu v 7' });
+    ok('slovo v poli: odpověď z něj a oznámení řekne, že se vkládá místo něj', field.reply === 'prijdu v 7' && field.title === 'Zkopírováno · vlož místo textu v poli', field);
+    const knows = await ask(id, 'ok', { last: L('kdy ti to konci?'), vztah: 'kamarad', tah: 'nech_na_nich', odkud: 'vi_jen_uzivatel', reply: 'jeste nevim' });
+    const later = await ask(id, 'ok', { last: L('a co mas k obedu?'), vztah: 'kamarad', tah: 'nech_na_nich', odkud: 'vi_jen_uzivatel', reply: 'nic moc' });
+    ok('otázka na něco, co ví jen on: jednou denně tip, že stačí napsat slovo a podržet', knows.title === 'Víš to líp? Napiš slovo a podrž znovu' && later.title !== knows.title && /^Zkopírováno/.test(later.title), [knows, later]);
     ok('otázka na ano, nebo ne: přijde ano a oznámení připomene, že jde podržet znovu', !/Podrž znovu/.test(plain.title) && yes.reply === 'jo mam ho' && yes.title === 'Zkopírováno · nesedí? Podrž znovu', [plain, yes]);
   }
   {

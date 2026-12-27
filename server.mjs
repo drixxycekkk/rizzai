@@ -28,7 +28,7 @@ const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
 const { createLearning, isGuide } = await import('./lib/learning.mjs');
 const { reactsOf } = await import('./lib/prompt.mjs');
-const { sameScreen, sameChat, continues } = await import('./lib/screen.mjs');
+const { sameScreen, sameChat, continues, typedOwn } = await import('./lib/screen.mjs');
 const { joinTalk } = await import('./lib/talk.mjs');
 const { SCENES, sceneOf } = await import('./public/ukazky.js');
 const { tryText, readyReply } = await import('./lib/try.mjs');
@@ -82,6 +82,7 @@ const LATEST = num(process.env.CODEPSAT_SHORTCUT_LATEST, 5);
 const OLDEST = num(process.env.CODEPSAT_SHORTCUT_OLDEST, 0);
 const reminded = new Map(); // otisk zkratky → den poslední připomínky
 const aboutTip = new Map(); // otisk zkratky → den, kdy dostal tip na „Pár věcí o mně“
+const wordTip = new Map(); // otisk zkratky → den, kdy dostal tip, že stačí napsat do pole slovo a podržet
 const rewarded = new Map(); // otisk zkratky s předplatným → den, kdy se naposledy počítaly odměny za pozvané kamarády
 // Po kolika dnech se přepisy chatů samy smažou (0 = nikdy).
 const CHAT_DAYS = num(process.env.CODEPSAT_CHAT_DAYS, 365);
@@ -222,7 +223,7 @@ function resetIfNewDay() {
   const d = today();
   if (d !== usage.day) {
     usage.day = d; usage.total = 0; usage.byIp.clear(); usage.byPhone.clear(); usage.tries = 0; usage.triesByIp.clear(); usage.newByIp.clear(); usage.fresh.clear();
-    reminded.clear(); aboutTip.clear(); rewarded.clear(); // pamatují si jen dnešek: bez úklidu by rostly s každou zkratkou donekonečna
+    reminded.clear(); aboutTip.clear(); wordTip.clear(); rewarded.clear(); // pamatují si jen dnešek: bez úklidu by rostly s každou zkratkou donekonečna
   }
   const h = Math.floor(Date.now() / 3600000);
   if (h !== usage.hour) { usage.hour = h; usage.hourTotal = 0; }
@@ -313,9 +314,9 @@ setInterval(() => {
 async function writeFor(phone, write, fp, mood) {
   const prev = shown.get(phone);
   if (!prev || Date.now() - prev.at > SHOWN_FOR || (prev.fp && fp && !sameChat(prev.fp, fp))) return { r: await write(null), before: [] };
-  // same: obrazovka je stejná jako minule (porovnání obrázků bez AI), takže se snímek nečte vůbec
+  // same: obrazovka je stejná jako minule (porovnání obrázků bez AI) a v poli není nic vlastního, takže se snímek nečte vůbec
   // next: druhý nápad napsala AI už minule, pošle se hned. Neplatí, když si člověk mezitím změnil tón, co o sobě napsal, nebo vypnul učení.
-  const r = await write({ last: prev.last, texts: prev.texts, info: prev.info, full: prev.full, next: sameMood(prev.mood, mood) ? prev.next : null, same: sameScreen(prev.fp, fp) });
+  const r = await write({ last: prev.last, texts: prev.texts, info: prev.info, full: prev.full, next: sameMood(prev.mood, mood) ? prev.next : null, same: sameScreen(prev.fp, fp) && !typedOwn(prev.fp, fp, prev.texts) });
   return r.same ? { r, before: prev.texts, nth: prev.nth + 1, read: prev.read } : { r, before: [] };
 }
 
@@ -741,11 +742,15 @@ async function reply(req, res) {
       else if (old && !r.foreign && reminded.get(phone) !== today()) { reminded.set(phone, today()); title = 'Zkopírováno · nová verze v nastavení'; } // „Ať kamarád odepíše“ má přednost, připomene se příště
       // odpověď řekla ano za něj: připomenout, že při dalším podržení přijde ne. Když zdarma skoro nic nezbývá, je důležitější počet.
       else if (r.either && !before.length && !r.foreign && !(Number.isFinite(plan.left) && plan.left <= 1)) title = 'Zkopírováno · nesedí? Podrž znovu';
-      // ptali se na něco, co ví jen on, a v nastavení o sobě nic nemá: jednou denně mu poradíme, že to jde napsat
+      // odpověď vznikla z toho, co má v poli („7“, „odmitni to slusne“): text tam zůstal, vložit se má místo něj, ne za něj
+      else if (r.info?.rozepsano && !r.foreign && !(Number.isFinite(plan.left) && plan.left <= 1)) title = 'Zkopírováno · vlož místo textu v poli';
+      // ptali se na něco, co ví jen on: jednou denně mu poradíme, že stačí napsat do pole to slovo a podržet, podruhé ten den, že o sobě může něco napsat napořád
+      else if (r.personal && !r.foreign && wordTip.get(phone) !== today() && !(Number.isFinite(plan.left) && plan.left <= 1)) { wordTip.set(phone, today()); title = 'Víš to líp? Napiš slovo a podrž znovu'; }
       else if (r.personal && !r.foreign && !plan.about && billing.enabled && aboutTip.get(phone) !== today()) { aboutTip.set(phone, today()); title = 'Zkopírováno · tip: v nastavení si napiš pár věcí o sobě'; }
       const sentAt = Date.now();
       const clock = AGAIN_SEC > 0 && !req.headers.origin && version >= 5 ? phoneClock(req.headers['x-codepsat-cas']) : null;
-      const again = clock ? againTimes(clock, started, sentAt, AGAIN_SEC) : null;
+      // ptali se na něco, co ví jen on: než podrží znovu, může si do pole napsat slovo, a to je vidět jen na novém snímku
+      const again = clock ? againTimes(clock, started, sentAt, r.personal && !r.either ? Math.min(AGAIN_SEC, 3) : AGAIN_SEC) : null;
       if (gone()) { if (r.route === 'predem' && r.free) booked?.undo(); await giveBack(); return undefined; }
       sendJSON(res, 200, { ...extra, title, reply: r.reply, left: plan.left, ...(again ? { again } : {}) });
       if (AGAIN_SEC > 0 && !req.headers.origin && version >= 5) shots.put(phone, image, type, sentAt);
