@@ -242,6 +242,7 @@ function draw() {
     ['Navázalo na starší zprávy v chatu', num(data.memory || 0)],
     ...(data.ready ? [['Jiný nápad byl hotový předem', `${num(data.ready)}×`]] : []),
     ...(data.rozbor?.n || data.rozbor?.failed ? [['Rozbory chatu', `${num(data.rozbor.n)}×${data.rozbor.n ? `, jeden za ${kc(data.rozbor.usd / data.rozbor.n)}, průměrně ${num(Math.round(data.rozbor.zprav / data.rozbor.n))} zpráv` : ''}${data.rozbor.failed ? `, nepovedlo se ${num(data.rozbor.failed)}×` : ''}`]] : []),
+    ...(data.rozbor?.otazek ? [['Otázky po rozboru', `${num(data.rozbor.otazek)}×, jedna za ${kc(data.rozbor.otazkyUsd / data.rozbor.otazek)}${data.rozbor.vlastnich ? `, vlastních ${num(data.rozbor.vlastnich)}` : ''}`]] : []),
     ['Zastavily limity', limitsText(data.limits)],
     ['Přišli na pozvánku', `${num(invites.prislo)}${invites.prislo ? `, odměněno ${num(invites.odmeneno)}` : ''}`],
   ];

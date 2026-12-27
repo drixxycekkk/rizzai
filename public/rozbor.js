@@ -1,15 +1,17 @@
 // /rozbor: člověk vybere nahrávku obrazovky, pár screenshotů nebo export z WhatsAppu, telefon z toho složí celý chat a AI ho rozebere.
 // Video ani export telefon neopustí. Na server jdou jen kusy chatu jako obrázky a nakonec přepis, server si nenechá nic.
+// Po rozboru se člověk ptá sám, jednu otázku po druhé. Každá je vlastní rozbor téhož chatu, telefon si ho proto do zavření okna drží.
 import { readMovie, readStills, sidesOf } from './rozbor-film.js';
 import { textZ, exportZ, konecZ, cisla } from './rozbor-wa.js';
 import { souboj } from './rozbor-souboj.js';
-import { OTAZKY } from './rozbor-otazky.js';
+import { tvar, kresliOci } from './rozbor-oci.js';
+import { obrazek } from './rozbor-obrazek.js';
 import { sfx } from './tech3-audio.js';
 
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement;
 const page = $('page');
-const bubliny = souboj({ vyhra: () => sfx.click(true) });
+const bubliny = souboj({ vyhra: () => sfx.click(true), ptej: zeptej, posli });
 const KEY = 'blynkr_rozbor';
 const kept = {
   get: () => { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } },
@@ -42,7 +44,6 @@ function stav(name, { head, lead = '' } = {}) {
   $('upload').hidden = name !== 'start' && name !== 'chyba';
   $('kdo').hidden = name !== 'kdo';
   $('cesta').hidden = name !== 'hotovo';
-  $('vysledek').hidden = name !== 'hotovo';
   $('again').hidden = name === 'start';
 }
 const nahoru = () => scrollTo({ top: 0, behavior: 'instant' });
@@ -310,7 +311,7 @@ async function rozeber(chat, signal) {
   const premyslej = () => {
     if (signal.aborted || page.dataset.stav === 'mysli') return;
     okno.stop();
-    stav('mysli', { lead: `${zprav(ja + oni)} přečteno. ${chat.left ? `Rozebírám posledních ${cislo(v.P + v.L)}.` : 'Porota se radí.'}` });
+    stav('mysli', { head: 'Kdo z\u00a0vás to\u00a0kazí?', lead: `${zprav(ja + oni)} přečteno. ${chat.left ? `Rozebírám posledních ${cislo(v.P + v.L)}.` : 'Porota se radí.'}` });
     bubliny.mysli(kratke(chat.jmeno));
   };
   // export je přečtený hned, chat má ale chvilku proletět oknem
@@ -346,9 +347,68 @@ async function rozeber(chat, signal) {
     chyba(e.code || 'offline', PROBLEM[e.code] && e.code !== 'offline' ? null : () => { beh = new AbortController(); rozeber({ ...chat, okno: 0 }, beh.signal); });
     return;
   }
-  kept.set({ v: done, info });
+  ptame = { id: chat.id, radky: chat.radky, jmeno: chat.jmeno, left: chat.left, cisla: chat.cisla };
+  hotovo = { v: done, info };
   ukaz(done, info, true);
+  uloz();
   sfx.chime();
+}
+
+// ---------- otázky po rozboru: každá je vlastní rozbor ----------
+let ptame = null; // chat, nad kterým se člověk ptá: přesně to, co šlo na rozbor
+let hotovo = null;
+let fronta = Promise.resolve(); // AI řeší jednu otázku po druhé
+const uloz = () => kept.set({ ...hotovo, chat: ptame, padlo: bubliny.padlo });
+const NEJDE = {
+  dnes_dost: 'Na dnešek je otázek dost. Zkus to zítra.',
+  dost_otazek: 'Na tenhle chat už je otázek dost.',
+  refusal: 'Na tohle AI odpovědět nechce. Zkus to jinak.',
+  prazdna: 'Tomuhle nerozumím. Zkus to napsat celou větou.',
+  offline: 'Nejde se připojit. Zkontroluj internet.',
+  vypnuto: 'Otázky jsou teď vypnuté. Zkus to později.',
+};
+
+function zeptej(k) {
+  const { signal } = (beh ||= new AbortController());
+  fronta = fronta.then(async () => {
+    if (signal.aborted) return;
+    const dotaz = () => post('api/rozbor/otazka', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...ptame, otazka: k.id || k.otazka, padlo: bubliny.padlo.map((x) => ({ otazka: x.otazka, proc: x.v.proc })) }) }, signal);
+    try {
+      let r;
+      try { r = await dotaz(); } catch (e) {
+        if (e.code !== 'stary_listek') throw e;
+        ptame.id = (await (await post('api/rozbor/zacatek', {}, signal)).json()).id; // lístek platí půl hodiny od poslední otázky
+        r = await dotaz();
+      }
+      const v = await r.json();
+      if (v.kdo === 'vazne') { hotovo.v = { ...hotovo.v, vazne: v }; page.dataset.stav = ''; ukaz(hotovo.v, hotovo.info, true); uloz(); return; } // tady už nejde o souboj
+      bubliny.verdikt(k, { ...v, proc: vlnka(v.proc) });
+      uloz();
+      setTimeout(() => verdiktObrazek(k).catch(() => {}), 2600); // ať je po ťuknutí na Poslat dál hned
+    } catch (e) { if (!signal.aborted) bubliny.nejde(k, NEJDE[e.code] || 'Tohle se nepovedlo. Zkus to ještě jednou.'); }
+  });
+}
+
+/** Obrázek verdiktu, každý se kreslí jen jednou. Součet se mění s každou otázkou, ten vždycky znovu. */
+function verdiktObrazek(k) {
+  const novy = () => obrazek({ otazka: k.otazka, id: k.id, v: k.v, jmena: bubliny.jmena, tituly: bubliny.tituly, oci: bubliny.oci, logo: document.querySelector('.brand-link img') });
+  if (!k.v) return novy();
+  if (k.obrazV !== k.v) { k.obrazV = k.v; k.obraz = novy(); k.obraz.catch(() => { k.obrazV = null; }); }
+  return k.obraz;
+}
+/** Pošle verdikt dál jako obrázek. Kde systém sdílet neumí, tam se stáhne. */
+async function posli(k, tlacitko) {
+  const napis = (t) => { tlacitko.textContent = t; setTimeout(() => { tlacitko.textContent = 'Poslat dál'; }, 2400); };
+  try {
+    const blob = await verdiktObrazek(k);
+    const soubor = new File([blob], 'blynkr.jpg', { type: 'image/jpeg' });
+    if (navigator.canShare?.({ files: [soubor] })) {
+      try { await navigator.share({ files: [soubor] }); return; } catch (e) { if (e.name === 'AbortError') return; if (e.name === 'NotAllowedError' && k.v) { napis('Ještě jednou'); return; } } // Safari chce čerstvé ťuknutí, obrázek už je hotový
+    }
+    const a = el('a'); a.href = URL.createObjectURL(blob); a.download = 'blynkr.jpg'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    napis('Staženo');
+  } catch { napis('Nejde to, udělej screen'); }
 }
 
 // ---------- výsledek ----------
@@ -390,11 +450,41 @@ function pomoc({ rekni, linky }) {
   return box;
 }
 
+/** Tvář bubliny i nad jejím rozborem: kouká do toho, co je pod ní, občas na tebe. */
+const tvare = [];
+function oci(barva) {
+  const c = el('canvas', 'oci'); c.setAttribute('aria-hidden', 'true');
+  tvare.push({ c, g: c.getContext('2d'), tv: tvar(), barva, od: Math.random() * 4, vidno: false });
+  oci.hlidej ||= new IntersectionObserver((list) => { for (const e of list) { const t = tvare.find((x) => x.c === e.target); if (t) t.vidno = e.isIntersecting; } oci.jede ||= requestAnimationFrame(oci.krok); });
+  oci.hlidej.observe(c);
+  return c;
+}
+oci.krok = (now) => {
+  oci.jede = 0;
+  const dt = Math.min(0.05, (now - (oci.last || now)) / 1000); oci.last = now;
+  for (let i = tvare.length - 1; i >= 0; i -= 1) if (!tvare[i].c.isConnected && tvare[i].byl) { oci.hlidej.unobserve(tvare[i].c); tvare.splice(i, 1); }
+  let nekdo = false;
+  for (const t of tvare) {
+    t.byl ||= t.c.isConnected;
+    if (!t.vidno) continue;
+    nekdo = true;
+    const d = Math.min(3, devicePixelRatio || 1); const w = t.c.clientWidth; const h = t.c.clientHeight;
+    if (t.c.width !== Math.round(w * d)) { t.c.width = Math.round(w * d); t.c.height = Math.round(h * d); }
+    const s = now / 1000 + t.od; const naTebe = s % 6.5 < 1.5; const rada = t.rad && now < t.rad;
+    t.tv.nalada(rada ? 'radost' : naTebe ? 'litost' : 'klid');
+    if (naTebe || rada) t.tv.kouka(0, 0); else t.tv.kouka(-0.55 + 0.35 * Math.sin(s * 2.2), 0.85);
+    t.tv.krok(dt);
+    t.g.setTransform(d, 0, 0, d, 0, 0); t.g.clearRect(0, 0, w, h);
+    kresliOci(t.g, t.tv, w / 2, h / 2, h * 0.3, t.barva);
+  }
+  if (nekdo) oci.jede = requestAnimationFrame(oci.krok); else oci.last = 0;
+};
+
 /** Části pod soubojem v pořadí, v jakém mají být pod sebou. Každá má klíč, ať se při dopisování přidávají jen nové. */
 function casti(v, info) {
   const out = [];
   const zle = v.vazne?.druh === 'nasili';
-  const deska = (id, barva, nadpis) => () => { const d = el('section', `deska ${barva}`); d.id = id; d.append(el('h2', '', nadpis)); return d; };
+  const deska = (id, barva, nadpis) => () => { const d = el('section', `deska ${barva}`); d.id = id; if (!v.vazne) d.append(oci(barva === 'bila' ? '#000' : '#fff')); d.append(el('h2', '', nadpis)); return d; };
   if (v.vazne) out.push(['pomoc', () => pomoc(v.vazne)]);
   if (v.ty?.length) { out.push(['ty', deska('d-ty', 'cerna', 'Tady to kazíš ty')]); v.ty.forEach((x, i) => out.push([`ty${i}`, () => vec(x, 'ty'), 'd-ty'])); }
   if (v.druhy?.length) { out.push(['druhy', deska('d-druhy', 'bila', `${zle ? 'Tohle dělá' : 'Tady to kazí'} ${info.jmeno ? kratke(info.jmeno) : 'druhá strana'}`)]); v.druhy.forEach((x, i) => out.push([`druhy${i}`, () => vec(x, 'druhy'), 'd-druhy'])); }
@@ -407,12 +497,14 @@ function casti(v, info) {
 function zaver(v, info) {
   const dnes = $('dnes');
   dnes.replaceChildren();
+  let mrkne = null;
+  if (!v.vazne && v.udelej) { dnes.append(oci('#fff')); mrkne = tvare.at(-1).tv; }
   if (v.udelej) dnes.append(el('h2', '', 'Co s\u00a0tím dneska'), el('p', 'udelej', vlnka(v.udelej)));
   if (v.zprava && v.vazne?.druh !== 'nasili') {
     const b = el('button', 'nahrat', 'Zkopírovat zprávu');
     b.type = 'button';
     b.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(v.zprava); b.textContent = 'Zkopírováno, stačí vložit'; sfx.chime(); setTimeout(() => { b.textContent = 'Zkopírovat zprávu'; }, 2600); } catch { b.textContent = 'Podrž zprávu a zkopíruj ji'; }
+      try { await navigator.clipboard.writeText(v.zprava); b.textContent = 'Zkopírováno, stačí vložit'; sfx.chime(); mrkne?.spiklenec(900); setTimeout(() => { b.textContent = 'Zkopírovat zprávu'; }, 2600); } catch { b.textContent = 'Podrž zprávu a zkopíruj ji'; }
     });
     dnes.append(bublina('P', v.zprava, ' made'), b);
   }
@@ -424,7 +516,7 @@ function zaver(v, info) {
 }
 
 let videt = new Set();
-function ukaz(v, info, whole) {
+function ukaz(v, info, whole, padlo = []) {
   const zmenit = (id, t) => { const x = $(id); if (x.textContent === t) return false; x.textContent = t; x.hidden = !t; return true; };
   const zacatek = page.dataset.stav !== 'hotovo';
   if (zacatek) {
@@ -442,7 +534,6 @@ function ukaz(v, info, whole) {
     if (v.vazne) bubliny.ticho(); else { bubliny.vysledek({ jm: kratke(info.jmeno), cisla: pocitane(info) }); html.classList.add('snap'); }
     $('veta').focus({ preventScroll: true });
   } else if (jine) bubliny.prepocti({ hned: false });
-  if (!v.vazne) for (const o of OTAZKY) if (v[o.id]) bubliny.verdikt(o.id, { ...v[o.id], proc: vlnka(v[o.id].proc) });
 
   const parts = casti(v, info);
   const keys = parts.map((p) => p[0]);
@@ -457,17 +548,19 @@ function ukaz(v, info, whole) {
     const [a, b] = [$('d-ty'), $('d-druhy')];
     if (!a !== !b) (a || b).classList.add('sama');
     zaver(v, info);
-    if (!v.vazne) bubliny.hotovo();
   }
   $('pise').hidden = whole;
   $('zaver').hidden = !whole;
+  $('ptej').hidden = !whole || Boolean(v.vazne);
+  if (whole && !v.vazne) bubliny.otazky(padlo);
 }
-// pod soubojem se na počítači posouvá volně, u otázek se drží zastávek
-addEventListener('scroll', () => { if (html.classList.contains('snap')) html.classList.toggle('volne', $('vysledek').getBoundingClientRect().top < -40); }, { passive: true });
+// v listu s rozborem se na počítači posouvá volně, u otázek se drží zastávek
+addEventListener('scroll', () => { if (!html.classList.contains('snap')) return; const r = $('vysledek').getBoundingClientRect(); html.classList.toggle('volne', r.top < -40 && r.bottom > innerHeight + 40); }, { passive: true });
 
 // ---------- ovládání ----------
 function znova() {
   beh?.abort();
+  beh = null;
   okno.stop();
   kept.set(null);
   zkusit = null;
@@ -481,7 +574,7 @@ $('file').addEventListener('change', (e) => { const files = [...e.target.files];
 $('znovu').addEventListener('click', () => zkusit?.());
 $('again').addEventListener('click', znova);
 $('slib').querySelector('a').addEventListener('click', (e) => { e.preventDefault(); $('jak').scrollIntoView({ behavior: 'smooth' }); });
-$('dalsi').addEventListener('click', znova);
+$('ptej').addEventListener('click', () => $('otazky').firstElementChild?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 let deep = 0;
 addEventListener('dragenter', (e) => { e.preventDefault(); deep += 1; });
 addEventListener('dragover', (e) => e.preventDefault());
@@ -489,7 +582,10 @@ addEventListener('dragleave', () => { deep -= 1; });
 addEventListener('drop', (e) => { e.preventDefault(); deep = 0; if (!['cte', 'mysli'].includes(page.dataset.stav)) take(e.dataTransfer?.files); });
 
 const last = kept.get();
-if (last?.v?.jednou_vetou) ukaz(last.v, last.info, true); else bubliny.hadka(); // prohlížeč stránku mezitím zavřel, rozbor zůstal v tomhle okně
+if (last?.v?.jednou_vetou && last.chat) { // prohlížeč stránku mezitím zavřel, rozbor i s otázkami zůstal v tomhle okně
+  ptame = last.chat; hotovo = { v: last.v, info: last.info };
+  ukaz(last.v, last.info, true, last.padlo);
+} else bubliny.otevri();
 
 // ---------- ukázka nahrávání: krok vedle telefonu svítí, když se zrovna děje ----------
 (() => {

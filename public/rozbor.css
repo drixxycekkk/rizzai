@@ -1,5 +1,5 @@
-/* /rozbor: dvě obří bubliny se přetlačují, kdo z vás to kazí. Bubliny, stíny a světlo kreslí rozbor-scena.js, tady jsou texty nad nimi
-   a rozbor pod soubojem. Bílá je druhá strana, černá jsi ty, modrá je prostor kolem a to, co navrhl blynkr. */
+/* /rozbor: dvě obří bubliny s očima se přetlačují, kdo z vás to kazí. Bubliny, oči, stíny a světlo kreslí rozbor-scena.js, tady jsou texty
+   nad nimi a list s celým rozborem, který přes ně přejede. Bílá je druhá strana, černá jsi ty, modrá je prostor kolem a to, co navrhl blynkr. */
 :root {
   --nejmin: 540px;                             /* níž se bubliny nezmáčknou, nízké okno je prostě uřízne */
   --blue: #00C2F5;
@@ -25,6 +25,13 @@ h1:focus { outline: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
+/* ---------- otevření potmě: než se rozsvítí, jsou vidět jen oči (rozbor-souboj.js). Kdyby se skript nenačetl, rozsvítí se samo. ---------- */
+.potme, .potme .scena { background: #020304; animation: den 0.01s 3s forwards; }
+.potme .plocha { clip-path: circle(0); animation: svit 0.01s 3s forwards; }
+.potme .jak { visibility: hidden; }
+@keyframes den { to { background: var(--blue); } }
+@keyframes svit { to { clip-path: none; } }
+
 /* ---------- scéna: drží na místě, otázky pod ní projíždějí ---------- */
 .zapas { position: relative; }
 .scena { position: sticky; top: 0; height: 100vh; height: 100lvh; min-height: var(--nejmin); overflow: hidden; overflow: clip; background: var(--blue); }
@@ -41,7 +48,9 @@ h1:focus { outline: none; }
 .titul { padding-top: 6px; }
 #head { transition: opacity 0.13s; }
 #head.pryc { opacity: 0; }
-[data-stav='start'] #head, [data-stav='mysli'] #head { display: grid; align-items: end; min-height: 1.98em; } /* otázky mají jeden i dva řádky, pod nimi se nesmí nic hýbat */
+#head.delsi { font-size: calc(var(--h) * 0.82); }
+#head.dlouha { font-size: calc(var(--h) * 0.62); line-height: 1.06; }
+[data-stav='start'] #head { display: grid; align-items: end; min-height: 1.98em; } /* otázky mají jeden i dva řádky, pod nimi se nesmí nic hýbat */
 .lead { max-width: 26em; margin: 12px 0 0; font-size: var(--l); line-height: 1.3; text-wrap: pretty; font-variant-numeric: tabular-nums; }
 .arena { position: relative; min-height: 0; margin: 18px calc(var(--okraj) - var(--side)) 0; }
 [data-stav='cte'] .arena, [data-stav='mysli'] .arena, [data-stav='kdo'] .arena { margin-bottom: 14px; }
@@ -64,12 +73,13 @@ h1:focus { outline: none; }
 .bub.je .co { opacity: var(--jas, 1); transition: opacity 0.26s; }
 .bub.S b { opacity: 0; transition: opacity 0.1s; }
 .bub.S.je b { opacity: var(--jas, 1); transition: opacity 0.2s; }
+.bub.P b, .bub.P .co > :not(.talk) { transition: color 0.25s; }
+.bub.P.duch b, .bub.P.duch .co > :not(.talk) { color: #000; } /* zmizelá černá: na modré je čitelná černá */
 .proc, .kolik, .cizi { margin: 0; }
 .proc { max-width: 25em; font-size: 21px; font-weight: 600; line-height: 1.24; letter-spacing: -0.02em; text-wrap: pretty; }
 .kolik { font: 800 34px/1.05 var(--font-d); font-stretch: 125%; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .kolik small { display: block; margin-top: 5px; font: 500 var(--m)/1.3 var(--font); font-stretch: normal; letter-spacing: -0.01em; }
 .cizi { font-size: var(--m); font-weight: 600; white-space: nowrap; }
-.kolik, .bub .tituly { margin-top: auto; }
 .tituly { margin: 0; padding: 0; list-style: none; font: 600 21px/1.24 var(--font-d); letter-spacing: -0.02em; }
 .tituly.husta { font-size: var(--m); line-height: 1.22; }
 .scena:not(.siroka) .tituly.husta { columns: 2; column-gap: 12px; font-size: min(var(--m), 4.7vw); white-space: nowrap; } /* malý telefon: ve dvou sloupcích */
@@ -82,7 +92,20 @@ h1:focus { outline: none; }
 .bila .say.them, .bub.L .say.them { background: #E4EBF0; }
 .cerna .say.me:not(.made), .bub.P .say.me { background: #2C2F35; }
 
-.dal { display: block; width: fit-content; height: 48px; padding: 0 14px 4px 2px; border: 0; background: none; font-size: var(--m); font-weight: 600; text-align: left; white-space: nowrap; }
+/* ---------- pod bublinami a mezi nimi ---------- */
+.spodek { display: none; align-items: center; justify-content: space-between; gap: 10px; height: 64px; }
+[data-stav='hotovo'] .spodek { display: flex; }
+.dal { height: 48px; padding: 0 2px; border: 0; background: none; font-size: var(--m); font-weight: 600; white-space: nowrap; }
+.poslat { height: 46px; padding: 0 22px 1px; border: 0; border-radius: 23px; background: #fff; color: #000; font: 700 var(--m)/1 var(--font-d); letter-spacing: -0.02em; white-space: nowrap; box-shadow: 0 1px 2px rgba(0, 58, 92, 0.4), 0 10px 18px -8px rgba(0, 66, 102, 0.5); transition: transform 0.4s var(--spring); }
+.poslat:active { transform: scale(0.96); }
+/* „Rozsuď to“ nemá pozadí: je to otvor, který do obou bublin vykrojí rozbor-scena.js podle rozměrů tohohle tlačítka */
+.rozsud { position: absolute; left: 50%; top: 50%; width: 208px; height: 66px; padding: 0 0 3px; border: 0; border-radius: 33px; background: none; color: #000; font: 800 24px/1 var(--font-d); font-stretch: 125%; letter-spacing: -0.04em; white-space: nowrap; opacity: 0; transform: translate(-50%, -50%); -webkit-tap-highlight-color: transparent; }
+.dotaz { position: absolute; inset: 0 calc(var(--side) - var(--okraj)) auto; height: 60px; }
+.dotaz input { width: 100%; height: 100%; padding: 0 66px 2px 22px; border: 0; border-radius: 30px; background: #fff; color: #000; font: 600 var(--l)/1 var(--font); letter-spacing: -0.015em; outline-offset: 3px; -webkit-appearance: none; appearance: none; box-shadow: 0 1px 2px rgba(0, 58, 92, 0.4), 0 14px 24px -8px rgba(0, 66, 102, 0.5); }
+.dotaz input::placeholder { color: #646A73; opacity: 1; }
+.dotaz button { position: absolute; right: 7px; top: 7px; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: #fff; transition: transform 0.4s var(--spring); }
+.dotaz button:active { transform: scale(0.9); }
+.scena { -webkit-tap-highlight-color: transparent; }
 
 /* ---------- čtení: v okně letí skutečný chat ---------- */
 .okno { position: absolute; inset: 0 0 128px; overflow: hidden; border-radius: 40px; background: var(--ink); box-shadow: 0 2px 5px rgba(0, 58, 92, 0.5), 0 26px 44px -10px rgba(0, 66, 102, 0.6); }
@@ -96,14 +119,16 @@ h1:focus { outline: none; }
 .cesta { position: relative; z-index: 1; margin-top: calc(-1 * max(var(--nejmin), 100vh)); margin-top: calc(-1 * max(var(--nejmin), 100lvh)); pointer-events: none; }
 .uvod, .krok { height: 100vh; height: 100svh; min-height: var(--nejmin); scroll-snap-align: start; scroll-snap-stop: always; }
 .uvod { height: auto; min-height: max(var(--nejmin), 100svh); padding: calc(env(safe-area-inset-top) + 68px) var(--side) 260px; }
-.krok:last-child { height: 100vh; height: 100lvh; }
+#otazky > .krok:last-child { height: 100vh; height: 100lvh; }
 #veta { font-size: clamp(30px, 9.2vw, 40px); line-height: 1; text-wrap: pretty; animation: ukaz 0.5s backwards; }
 #vzorec { max-width: 34em; margin: 14px 0 0; font-size: 18px; line-height: 1.34; text-wrap: pretty; animation: ukaz 0.5s 0.12s backwards; }
 @keyframes ukaz { from { opacity: 0; } }
 [data-stav='hotovo'] .arena { margin-top: 16px; }
 
-/* ---------- kde přesně to vázne ---------- */
-.vysledek { position: relative; padding-top: 24px; scroll-snap-align: start; }
+/* ---------- kde přesně to vázne: list, který přejede přes bubliny ---------- */
+.vysledek { position: relative; min-height: max(var(--nejmin), 100vh); min-height: max(var(--nejmin), 100lvh); padding: calc(env(safe-area-inset-top) + 26px) 0 calc(env(safe-area-inset-bottom) + 22px); border-radius: 46px; background: var(--blue); box-shadow: 0 0 5px rgba(0, 58, 92, 0.45), 0 0 54px rgba(0, 66, 102, 0.6); pointer-events: auto; scroll-snap-align: start; }
+.oci { display: block; width: 104px; height: 48px; margin: -4px -8px 18px auto; }
+#ptej { width: auto; margin: 22px var(--side) 0; min-width: calc(100% - 2 * var(--side)); }
 .vysledek h2 { padding: 0; }
 .deska { margin: 0 var(--okraj) 10px; padding: 34px 24px 36px; border-radius: 46px; }
 .bila { border-bottom-left-radius: 13px; background: #fff; color: #000; }
@@ -123,8 +148,7 @@ h1:focus { outline: none; }
 .nikdo { padding: 30px var(--side) 0; }
 .pise { margin: 0; padding: 40px var(--side) 120px; font-size: var(--l); font-weight: 600; }
 
-.zaver { border-radius: 46px 46px 0 0; background: var(--ink); color: #fff; }
-.zaver-in { padding: 44px var(--side) calc(env(safe-area-inset-bottom) + 60px); }
+.zaver { margin: 0 var(--okraj); padding: 34px 24px 32px; border-radius: 46px; background: var(--ink); color: #fff; }
 .udelej { margin: 18px 0 0; font-size: var(--l); line-height: 1.34; text-wrap: pretty; }
 #dnes .say { max-width: 100%; margin: 26px 0 0 auto; padding: 15px 20px 16px; border-radius: 28px 28px 9px; font-size: 22px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
 #dnes .nahrat { margin-top: 16px; }
@@ -132,15 +156,16 @@ h1:focus { outline: none; }
 .poznamky p { margin: 0; color: #B4B8C0; font-size: var(--s); line-height: 1.42; text-wrap: pretty; }
 .poznamky p + p { margin-top: 14px; }
 .poznamky b { display: block; color: #fff; font-weight: 600; }
-#dnes + .poznamky { margin-top: 52px; }
-.poznamky + .nahrat { margin-top: 34px; background: #2C2F35; color: #fff; }
-.zaver .note { color: #B4B8C0; }
+#dnes + .poznamky { margin-top: 40px; }
+.zaver .note { margin-top: 34px; color: #B4B8C0; }
 .zaver :focus-visible { outline-color: #fff; }
 
 /* vážné věci: žádný souboj, jen klid a kam zavolat */
 .bez .scena { position: absolute; inset: 0; height: auto; min-height: 0; }
 .bez .cesta { margin: 0; }
-.bez .uvod { min-height: 0; padding-bottom: 26px; scroll-snap-align: none; }
+.bez .uvod { min-height: 0; padding-bottom: 6px; scroll-snap-align: none; }
+.bez .vysledek { min-height: 0; padding-top: 20px; box-shadow: none; }
+.bez .spodek { display: none; }
 .bez .platno, .bez .bub, .bez .titul { display: none; }
 .pomoc p { margin: 0; font: 600 21px/1.28 var(--font-d); letter-spacing: -0.02em; text-wrap: pretty; }
 .pomoc a { display: block; padding: 18px 0 0; color: inherit; text-decoration: none; }
@@ -209,7 +234,7 @@ h1:focus { outline: none; }
 @media (min-width: 700px) and (min-aspect-ratio: 11/10), (min-width: 560px) and (max-height: 500px) {
   :root { --side: clamp(28px, 3.4vw, 64px); --okraj: clamp(20px, 2.4vw, 44px); --s: 16px; --m: 18px; --l: 21px; --xl: 38px; --h: clamp(40px, min(5.7vw, 10.4vh), 108px); }
   .plocha { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 40px; padding-bottom: 0; }
-  .brand, .arena, .dal { grid-column: 1 / -1; }
+  .brand, .arena, .spodek { grid-column: 1 / -1; }
   .brand { height: 72px; }
   .titul { padding-top: 4px; }
   h1, h2 { line-height: 0.95; }
@@ -239,11 +264,19 @@ h1:focus { outline: none; }
   #veta { max-width: 15em; font-size: clamp(40px, min(5.4vw, 9.4vh), 92px); line-height: 0.97; text-wrap: balance; }
   #vzorec { max-width: 32em; margin-top: 22px; font-size: var(--l); }
   #page[data-stav='hotovo'] .arena { margin-top: 26px; margin-bottom: 0; }
-  .dal { height: 58px; margin-left: 0; padding-bottom: 0; }
+  .spodek { justify-content: flex-start; gap: 34px; height: 70px; }
+  .poslat:hover { transform: translateY(-1px); }
+  .rozsud { width: 262px; height: 88px; border-radius: 44px; font-size: 31px; }
+  .dotaz { right: auto; width: min(760px, calc(100% - 2 * (var(--side) - var(--okraj)))); height: 68px; }
+  .dotaz input { padding-left: 28px; border-radius: 34px; font-size: 22px; }
+  .dotaz button { top: 9px; right: 9px; width: 50px; height: 50px; }
+  .dotaz button:hover { transform: scale(1.06); }
   .dal:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 
   .snap.volne { scroll-snap-type: y proximity; }
-  .vysledek { padding-top: 40px; }
+  .vysledek { padding: 40px 0 36px; border-radius: 64px; }
+  .oci { width: 150px; height: 70px; margin: -6px -8px 26px auto; }
+  #ptej { width: auto; min-width: 0; margin: 30px var(--okraj) 0; padding: 0 38px; }
   #casti { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; margin: 0 var(--okraj); }
   .deska { margin: 0; padding: 48px 46px 50px; border-radius: 64px; }
   .bila { grid-column: 1; border-bottom-left-radius: 18px; }
@@ -261,14 +294,13 @@ h1:focus { outline: none; }
   .jde p { max-width: 24em; line-height: 1.1; }
   .jde p + p { margin-top: 26px; }
   .nikdo { padding: 60px calc(var(--side) - var(--okraj)) 0; }
-  .zaver { border-radius: 64px 64px 0 0; }
-  .zaver-in { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto; gap: 20px 90px; align-items: end; padding: 90px var(--side) 80px; }
-  #dnes { grid-row: 1 / span 3; }
+  .zaver { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 20px 90px; align-items: end; padding: 60px 46px 54px; border-radius: 64px; }
+  #dnes { grid-row: 1 / span 2; }
+  .zaver .note { margin-top: 0; }
   .udelej { max-width: 28em; margin-top: 26px; }
   #dnes .say { max-width: 90%; margin: 40px 0 0; padding: 22px 30px 24px; border-radius: 40px 40px 12px; font-size: clamp(26px, 2.6vw, 40px); }
   #dnes .nahrat { width: auto; margin-top: 24px; }
   #dnes + .poznamky { margin: 0; }
-  .poznamky + .nahrat { margin-top: 14px; }
   .pomoc { padding: 56px 46px; }
   .pomoc p { max-width: 30em; font-size: 28px; }
   .pomoc a b { font-size: 60px; }
@@ -294,7 +326,13 @@ h1:focus { outline: none; }
   .akce .nahrat { height: 46px; }
   #page .arena { margin-top: 12px; }
   #page[data-stav='hotovo'] .arena { margin-top: 10px; }
-  .dal { height: 36px; }
+  .spodek { height: 44px; }
+  .dal { height: 40px; }
+  .poslat { height: 36px; padding: 0 18px 1px; }
+  .rozsud { width: 178px; height: 54px; font-size: 20px; }
+  .dotaz { height: 48px; }
+  .dotaz input { font-size: 17px; }
+  .dotaz button { top: 5px; right: 5px; width: 38px; height: 38px; }
   .uvod { padding-top: 54px; padding-bottom: 150px; }
   #veta { font-size: 31px; }
   #vzorec { margin-top: 10px; }
@@ -303,3 +341,6 @@ h1:focus { outline: none; }
   .tituly.husta { columns: 2; column-gap: 14px; font-size: 14px; white-space: nowrap; }
   .co { gap: 24px; }
 }
+
+/* měřítko širokého písma pro obrázek na poslání (rozbor-obrazek.js) */
+.metr{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;white-space:pre;font-weight:800;font-stretch:125%;letter-spacing:-0.04em}

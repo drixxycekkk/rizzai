@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { radkyZ, srovnejStrany, dukazZ, cast, hotove, chatZ, cislaZ, rozborRequest, createRuns, ROZBOR } from '../lib/rozbor.mjs';
+import { radkyZ, srovnejStrany, dukazZ, cast, hotove, chatZ, cislaZ, rozborRequest, createRuns, ROZBOR, verdiktZ, otazkaZ, otazkaRequest, jenRozbor, otisk } from '../lib/rozbor.mjs';
 import { OTAZKY } from '../public/rozbor-otazky.js';
 import { textZ, exportZ, konecZ, cisla } from '../public/rozbor-wa.js';
 
@@ -37,12 +37,18 @@ ok('část: hotová zpráva je bez uvozovek a pozná se od rady', dobra.zprava =
 ok('část: telefon na pomoc doplní kód, ne AI', cast('vazne', 'nasili', chat).linky[0].cislo === '116 006' && cast('vazne', 'nic', chat) === null && cast('vazne', 'constructor', chat) === null);
 ok('část: seznam toho, co jde, má nejvýš tři věci', same(cast('funguje', '- jedna\n\n• dvě\ntři\nčtyři', chat), ['jedna', 'dvě', 'tři']) && cast('funguje', '', chat) === null);
 ok('otázky: všech deset v pořadí ze zadání', same(OTAZKY.map((o) => o.text), ['Kdo je víc toxic?', 'Kdo je víc loyal?', 'Kdo má častěji pravdu?', 'Kdo je lepší partner?', 'Kdo víc miluje?', 'Kdo víc manipuluje?', 'Kdo je víc drama queen?', 'Kdo je emočně vyspělejší?', 'Kdo víc ghostuje?', 'Kdo má víc redflagů?']));
-const pole = Object.keys(ROZBOR.schema.properties);
-ok('otázky: AI na ně odpovídá po úvodu a před podrobnostmi, vážné věci hlásí úplně první', pole[0] === 'vazne' && same(pole.slice(3, 13), OTAZKY.map((o) => o.id)) && pole[13] === 'ty', pole);
-const duel = (kdo, more = {}) => ({ dukaz: 'hele dneska to nestihnu\naha\nv pohodě', proc: 'Rušíš na poslední chvíli.', kdo, o_kolik: 'hodne', ...more });
-ok('otázky: verdikt má vítěze, důvod a nejvýš dvě zprávy z chatu', same(cast('toxic', duel('uzivatel'), chat), { kdo: 'P', hodne: true, proc: 'Rušíš na poslední chvíli.', dukaz: [{ k: 'P', t: 'hele dneska to nestihnu, mám toho fakt hodně' }, { k: 'L', t: 'aha' }] }) && cast('loyal', duel('druhy', { o_kolik: 'trochu' }), chat).kdo === 'L' && cast('drama', duel('oba'), chat).kdo === 'oba', cast('toxic', duel('uzivatel'), chat));
-ok('otázky: vymyšlený důkaz zmizí, verdikt zůstane', same(cast('drama', duel('druhy', { dukaz: 'tohle nikdo nenapsal' }), chat).dukaz, []));
-ok('otázky: „nejde“ smí jen pravda, partner a miluje, jinde je z toho nikdo', ['pravda', 'partner', 'miluje'].every((id) => cast(id, duel('nejde'), chat).kdo === 'nejde' && cast(id, null, chat).kdo === 'nejde') && ['toxic', 'loyal', 'manipuluje', 'drama', 'vyspelost', 'ghosting', 'redflagy'].every((id) => cast(id, duel('nejde', { proc: '' }), chat).kdo === 'nikdo' && cast(id, null, chat).proc === 'Nic takového v tom chatu není.' && !ROZBOR.schema.properties[id].properties.kdo.enum.includes('nejde')));
+const pole = Object.keys(ROZBOR.schema.properties.rozbor.items.properties);
+ok('rozbor: vážné věci hlásí AI úplně první a deset otázek v něm není', same(Object.keys(ROZBOR.schema.properties), ['otazka', 'rozbor']) && pole[0] === 'vazne' && !OTAZKY.some((o) => pole.includes(o.id)) && pole.includes('ty'), pole);
+const duel = (kdo, more = {}) => ({ vazne: 'nic', dukaz: 'hele dneska to nestihnu\naha\nv pohodě', proc: 'Rušíš na poslední chvíli.', kdo, odpoved: '', o_kolik: 'hodne', ...more });
+ok('otázka: verdikt má vítěze, důvod a nejvýš dvě zprávy z chatu', same(verdiktZ('toxic', duel('uzivatel'), chat), { kdo: 'P', hodne: true, proc: 'Rušíš na poslední chvíli.', dukaz: [{ k: 'P', t: 'hele dneska to nestihnu, mám toho fakt hodně' }, { k: 'L', t: 'aha' }] }) && verdiktZ('loyal', duel('druhy', { o_kolik: 'trochu' }), chat).kdo === 'L' && verdiktZ('loyal', duel('oba'), chat).hodne === false && verdiktZ('toxic', duel('nikdo'), chat).dukaz.length === 0);
+ok('otázka: vymyšlený důkaz zmizí, verdikt zůstane', same(verdiktZ('drama', duel('druhy', { dukaz: 'tohle nikdo nenapsal' }), chat).dukaz, []));
+ok('otázka: „nejde“ smí jen pravda, partner a miluje, jinde je z toho nikdo', ['pravda', 'partner', 'miluje'].every((id) => verdiktZ(id, duel('nejde'), chat).kdo === 'nejde' && verdiktZ(id, null, chat).kdo === 'nejde') && ['toxic', 'loyal', 'manipuluje', 'drama', 'vyspelost', 'ghosting', 'redflagy'].every((id) => verdiktZ(id, duel('nejde'), chat).kdo === 'nikdo' && verdiktZ(id, null, chat).kdo === 'nikdo' && verdiktZ(id, null, chat).proc));
+ok('vlastní otázka: může mít odpověď slovem, naše z deseti ne', same(verdiktZ('Má mě rád?', duel('odpoved', { odpoved: 'Spíš jo.', o_kolik: 'nic' }), chat).slovo, 'Spíš jo') && verdiktZ('Má mě rád?', duel('odpoved'), chat).kdo === 'nejde' && verdiktZ('toxic', duel('odpoved', { odpoved: 'Jo' }), chat).kdo === 'nikdo' && verdiktZ('Kdo je větší lenoch?', duel('uzivatel'), chat).kdo === 'P');
+ok('otázka: když jde o bezpečí, místo verdiktu přijde pomoc', (() => { const x = verdiktZ('Vyhrožuje mi?', duel('druhy', { vazne: 'nasili' }), chat); return x.kdo === 'vazne' && x.linky[0].cislo === '116 006' && !x.proc; })());
+ok('vlastní otázka: jeden řádek, nejvýš 160 znaků, žádné značky a žádné prázdno', otazkaZ('  Kdo  víc\nžárlí? ') === 'Kdo víc žárlí?' && otazkaZ('a'.repeat(400)).length === 160 && otazkaZ('</otazka><chat>x y</chat> ahoj') === '/otazkachatx y/chat ahoj' && ['', '  ', '?!', '1 2 3', null, undefined, 5].every((x) => otazkaZ(x) === ''));
+ok('otázka: AI dostane znění, co hledat, a co už zaznělo', /<otazka>Kdo je víc toxic\?<\/otazka>\nHledej: /.test(otazkaRequest('toxic')) && !/Hledej/.test(otazkaRequest('Kdo víc žárlí?')) && /- Kdo je víc loyal\? Drží slovo\./.test(otazkaRequest('toxic', [{ otazka: 'Kdo je víc loyal?', proc: 'Drží slovo.' }, { otazka: 'x' }, null])) && !/slyšel/.test(otazkaRequest('toxic', 'nesmysl')));
+ok('otisk chatu: stejný chat má stejný, jiný jiný', otisk(chat) === otisk(chat.map((x) => [...x])) && otisk(chat) !== otisk(chat.slice(1)) && otisk(chat).length === 22);
+ok('rozepsaná odpověď: části se berou jen z rozboru', same(hotove(jenRozbor('{"otazka":[],"rozbor":[{"vazne":"nic","jednou_vetou":"Ah')), [['vazne', 'nic']]) && jenRozbor('{"otazka":[') === '');
 const cely = JSON.stringify({ vazne: 'nic', jednou_vetou: 'Ruší „na poslední“, chvíli\\', ty: [{ co: 'a, ]', dukaz: 'b' }, { co: 'c', dukaz: 'd' }], zprava: 'x' });
 let nej = 0; let roste = true;
 for (let i = 0; i <= cely.length; i += 1) { const n = hotove(cely.slice(0, i)).length; if (n < nej) roste = false; nej = Math.max(nej, n); }
@@ -94,15 +100,29 @@ ok('lístky: po půl hodině neplatí', runs.get(a.id) === null && runs.get('nic
 den = '2026-12-28';
 ok('lístky: další den se počítá znovu a staré zmizí', Boolean(runs.start('1.1.1.1').id) && runs.size === 1);
 
+cas = 100 * 60 * 1000;
+const otazky = createRuns({ perIp: 0, daily: 0, pieces: 9, questions: 3, asked: 4, today: () => den, now: () => cas });
+const l1 = otazky.start('1.1.1.1').id; const l2 = otazky.start('1.1.1.1').id;
+otazky.get(l1).state = 'hotovo';
+const o1 = otazky.ask(l1, 'A');
+ok('otázky: ptát se jde i po hotovém rozboru, ale jen jedna otázka naráz a k tomu samému chatu', Boolean(o1.run) && otazky.ask(l1, 'A').code === 'uz_bezi' && (otazky.answered(o1.run, true), otazky.ask(l1, 'B').code) === 'jiny_chat' && otazky.ask('nic', 'A').code === 'stary_listek');
+cas += 25 * 60 * 1000; const o2 = otazky.ask(l1, 'A'); otazky.answered(o2.run, true);
+cas += 25 * 60 * 1000; const o3 = otazky.ask(l1, 'A'); otazky.answered(o3.run, false);
+ok('otázky: lístek platí půl hodiny od poslední a nepovedená se nepočítá', Boolean(o2.run && o3.run) && o1.run.asked === 2);
+otazky.answered(otazky.ask(l1, 'A').run, true);
+ok('otázky: strop na jeden chat i na celý den', otazky.ask(l1, 'A').code === 'dost_otazek');
+const l3 = otazky.start('1.1.1.1').id; otazky.answered(otazky.ask(l3, 'C').run, true);
+ok('otázky: po dnešním stropu už ne, u vážných věcí taky ne', otazky.ask(l3, 'C').code === 'dnes_dost' && (otazky.get(l3).vazne = true, otazky.ask(l3, 'C').code) === 'vazne' && l2 !== l3);
+
 // ---------- napodobenina Claude ----------
 const seen = []; let fail = null; let pomalu = 0;
 const vysledek = {
   vazne: 'nic', jednou_vetou: 'Slibuješ rychle a rušíš na poslední chvíli.', vzorec: 'Kývneš, pak to zrušíš a Bára napíše v pohodě.',
-  ...Object.fromEntries(OTAZKY.map((o, i) => [o.id, { dukaz: i % 2 ? 'aha' : 'jo jasně', proc: `Důvod číslo ${i}.`, kdo: ['uzivatel', 'druhy', 'oba', 'nikdo'][i % 4], o_kolik: i % 3 ? 'trochu' : 'hodne' }])),
   ty: [{ co: 'Rušíš na poslední chvíli.', dukaz: 'hele dneska to nestihnu', jinak: 'dneska to nestíhám, dáme čtvrtek v sedm?', druh: 'zprava' }, { co: 'Tohle v chatu není.', dukaz: 'vymyšlená věta', jinak: 'x', druh: 'cin' }],
   druhy: [{ co: 'Píše v pohodě, i když není.', dukaz: 'v pohodě', jinak: 'Zeptej se jí rovnou.', druh: 'cin' }],
   funguje: 'Smějete se stejným věcem', udelej: 'Navrhni nový termín.', zprava: 'promiň za včerejšek, dáme čtvrtek?', nevim: 'Jestli to řešíte i naživo.',
 };
+const odpoved = { vazne: 'nic', dukaz: 'hele dneska to nestihnu\ntohle nikdo nenapsal', proc: 'Rušíš na poslední chvíli.', kdo: 'uzivatel', odpoved: '', o_kolik: 'hodne' };
 const claude = http.createServer((req, res) => {
   let b = ''; req.on('data', (c) => { b += c; });
   req.on('end', async () => {
@@ -110,9 +130,9 @@ const claude = http.createServer((req, res) => {
     const props = body.output_config?.format?.schema?.properties || {};
     const cte = Boolean(props.radky);
     const first = body.messages.at(-1).content;
-    seen.push({ cte, model: body.model, effort: body.output_config?.effort, thinking: body.thinking?.type, max: body.max_tokens, system: JSON.stringify(body.system), said: Array.isArray(first) ? first.filter((p) => p.type === 'text').map((p) => p.text).join('\n') : String(first), image: Array.isArray(first) && first.some((p) => p.type === 'image') });
+    seen.push({ cte, model: body.model, effort: body.output_config?.effort, thinking: body.thinking?.type, max: body.max_tokens, system: JSON.stringify(body.system), schema: JSON.stringify(body.output_config?.format?.schema), casti: Array.isArray(first) ? first : [], said: Array.isArray(first) ? first.filter((p) => p.type === 'text').map((p) => p.text).join('\n') : String(first), image: Array.isArray(first) && first.some((p) => p.type === 'image') });
     if (fail) { res.writeHead(fail, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ type: 'error', error: { type: fail === 529 ? 'overloaded_error' : 'api_error', message: 'nejde' } })); }
-    const text = JSON.stringify(cte ? { chat: true, jmeno: 'Bára', skupina: false, radky: [{ kde: 'vlevo', text: 'dorazíš zítra?' }, { kde: 'vpravo', text: 'jo jasně' }, { kde: 'vlevo', text: 'aha' }] } : vysledek);
+    const text = JSON.stringify(cte ? { chat: true, jmeno: 'Bára', skupina: false, radky: [{ kde: 'vlevo', text: 'dorazíš zítra?' }, { kde: 'vpravo', text: 'jo jasně' }, { kde: 'vlevo', text: 'aha' }] } : /Úkol: OTÁZKA/.test(JSON.stringify(first)) ? { otazka: [odpoved], rozbor: [] } : { otazka: [], rozbor: [vysledek] });
     const message = { id: 'm', type: 'message', role: 'assistant', model: body.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1000, output_tokens: 1 } };
     const usage = { input_tokens: 1000, output_tokens: 500 };
     if (!body.stream) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ...message, content: [{ type: 'text', text }], stop_reason: 'end_turn', usage })); }
@@ -147,6 +167,7 @@ const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]), Buffer
 const kus = async (id, body = jpeg, strany = '') => { const x = await fetch(url('/api/rozbor/kus'), { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-rozbor': id, 'x-strany': strany }, body }); return { status: x.status, ...(await x.json()) }; };
 const rozeber = async (id, radky, jmeno = 'Bára', more = {}) => { const x = await fetch(url('/api/rozbor/vysledek'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, radky, jmeno, ...more }) }); const t = await x.text(); return { status: x.status, type: x.headers.get('content-type'), lines: t.trim().split('\n').map((l) => JSON.parse(l)) }; };
 const velky = Array.from({ length: 4 }, () => chat).flat();
+const zeptej = async (id, radky, otazka, more = {}, port = PORT) => { const x = await fetch(url('/api/rozbor/otazka', port), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, radky, jmeno: 'Bára', otazka, ...more }) }); return { status: x.status, ...(await x.json()) }; };
 
 const page = await fetch(url('/rozbor'));
 const html = await page.text();
@@ -164,18 +185,44 @@ ok('kus: moc velký se odmítne', (await kus(run.id, Buffer.concat([jpeg, Buffer
 ok('rozbor: z pár zpráv se nedělá a lístek zůstane', (await rozeber(run.id, chat)).lines[0].code === 'malo' && (await rozeber(run.id, Array.from({ length: 20 }, () => ['L', 'haló']))).lines[0].code === 'malo');
 const v = await rozeber(run.id, velky);
 const klice = v.lines.map((l) => l.cast);
-ok('rozbor: chodí po částech, pokaždé v pořadí, a na konci celý', v.status === 200 && /ndjson/.test(v.type) && klice[0] === 'zacatek' && klice.at(-1) === 'konec' && klice.indexOf('jednou_vetou') < klice.indexOf('toxic') && same(klice.filter((x) => OTAZKY.some((o) => o.id === x)), OTAZKY.map((o) => o.id)) && klice.indexOf('redflagy') < klice.indexOf('ty') && klice.indexOf('ty') < klice.indexOf('zprava'), klice);
+ok('rozbor: chodí po částech, pokaždé v pořadí, a na konci celý', v.status === 200 && /ndjson/.test(v.type) && klice[0] === 'zacatek' && klice.at(-1) === 'konec' && klice.indexOf('jednou_vetou') < klice.indexOf('ty') && !klice.some((x) => OTAZKY.some((o) => o.id === x)) && klice.indexOf('ty') < klice.indexOf('zprava'), klice);
 const konec = v.lines.at(-1).v;
 ok('rozbor: co nemá důkaz v chatu, se neukáže ani průběžně, ani na konci', konec.ty.length === 1 && konec.druhy.length === 1 && v.lines.filter((l) => l.cast === 'ty').length === 1 && !JSON.stringify(v.lines).includes('Tohle v chatu není') && !('vazne' in konec), konec);
-ok('rozbor: na konci je i všech deset verdiktů', OTAZKY.every((o) => konec[o.id]?.proc) && konec.toxic.kdo === 'P' && konec.loyal.kdo === 'L', konec);
 const ask = seen.at(-1);
 ok('rozbor: píše ho hlavní model a dostane celý přepis se jménem', !ask.cte && ask.model === 'claude-sonnet-5-6' && ask.effort === 'medium' && ask.said.includes('Druhá strana je v chatu jako: Bára') && ask.said.includes('P: jo jasně'), ask);
 ok('rozbor: hotový lístek podruhé neplatí', (await rozeber(run.id, velky)).lines[0].code === 'stary_listek' && (await kus(run.id)).code === 'stary_listek');
 
+// otázky po jedné
+const rozborCasti = ask.casti;
+const q1 = await zeptej(run.id, velky, 'toxic');
+const qa = seen.at(-1);
+ok('otázka: po rozboru jde položit a vrátí verdikt s důkazem, který v chatu opravdu je', q1.status === 200 && q1.kdo === 'P' && q1.hodne === true && same(q1.dukaz, [{ k: 'P', t: 'hele dneska to nestihnu, mám toho fakt hodně' }]), q1);
+ok('otázka: zadání, tvar odpovědi, přemýšlení i chat jsou stejné jako u rozboru, takže se chat neplatí znovu', qa.model === ask.model && qa.system === ask.system && qa.schema === ask.schema && qa.effort === ask.effort && qa.thinking === ask.thinking && same(qa.casti[0], rozborCasti[0]) && qa.casti[0].cache_control?.type === 'ephemeral' && qa.casti.length === 2 && /Úkol: OTÁZKA\n<otazka>Kdo je víc toxic/.test(qa.casti[1].text) && rozborCasti[1].text === 'Úkol: ROZBOR', qa.casti[1]);
+const pred = odpoved.kdo;
+Object.assign(odpoved, { kdo: 'odpoved', odpoved: 'Spíš jo' });
+const q2 = await zeptej(run.id, velky, '  Má mě ještě\nráda?  ', { padlo: [{ otazka: 'Kdo je víc toxic?', proc: 'Rušíš na poslední chvíli.' }] });
+ok('vlastní otázka: odpoví slovem a AI ví, co už zaznělo', q2.kdo === 'odpoved' && q2.slovo === 'Spíš jo' && /<otazka>Má mě ještě ráda\?<\/otazka>/.test(seen.at(-1).said) && /- Kdo je víc toxic\? Rušíš/.test(seen.at(-1).said), q2);
+Object.assign(odpoved, { kdo: pred, odpoved: '' });
+ok('otázka: prázdná, k jinému chatu, bez lístku a z pár zpráv nejde', (await zeptej(run.id, velky, ' ?')).code === 'prazdna' && (await zeptej(run.id, velky.slice(0, 20), 'toxic')).code === 'jiny_chat' && (await zeptej('nic', velky, 'toxic')).status === 410 && (await zeptej(run.id, chat, 'toxic')).code === 'malo' && (await zeptej(run.id, null, 'toxic')).code === 'malo');
+odpoved.vazne = 'ublizit_si';
+const novy = (await zacni()).id;
+const q3 = await zeptej(novy, velky, 'Co s tím?');
+odpoved.vazne = 'nic';
+ok('otázka: jde i s novým lístkem (starý už vypršel) a u vážné věci přijde místo verdiktu pomoc', q3.kdo === 'vazne' && q3.linky.some((x) => x.cislo === '116 123') && (await zeptej(novy, velky, 'toxic')).code === 'vazne', q3);
+fail = 500;
+const q4 = await zeptej(run.id, velky, 'loyal');
+fail = null;
+ok('otázka: při výpadku řekne, že to nejde, a hned se dá zkusit znovu', q4.status >= 500 && (await zeptej(run.id, velky, 'loyal')).kdo === 'P', q4);
+pomalu = 60;
+const naraz = zeptej(run.id, velky, 'drama'); await wait(150);
+ok('otázka: dvě naráz nejdou', (await zeptej(run.id, velky, 'pravda')).code === 'uz_bezi' && (await naraz).kdo === 'P');
+pomalu = 0;
+
 vysledek.vazne = 'nasili';
-const vazny = await rozeber((await zacni()).id, velky);
+const vaznyId = (await zacni()).id;
+const vazny = await rozeber(vaznyId, velky);
 vysledek.vazne = 'nic';
-ok('rozbor: ve vážném případě přijde nejdřív pomoc a o ničem se nesoutěží', vazny.lines[1].cast === 'vazne' && vazny.lines.at(-1).v.vazne.linky[0].cislo === '116 006' && !vazny.lines.some((l) => OTAZKY.some((o) => o.id === l.cast)) && !OTAZKY.some((o) => o.id in vazny.lines.at(-1).v), vazny.lines.map((l) => l.cast));
+ok('rozbor: ve vážném případě přijde nejdřív pomoc a ptát se pak nejde', vazny.lines[1].cast === 'vazne' && vazny.lines.at(-1).v.vazne.linky[0].cislo === '116 006' && (await zeptej(vaznyId, velky, 'toxic')).code === 'vazne', vazny.lines.map((l) => l.cast));
 
 const druhy = await zacni();
 fail = 500;
@@ -199,15 +246,15 @@ stop.abort();
 await zavreno; pomalu = 0; await wait(250);
 ok('zavřená stránka: AI se přeruší a lístek jde použít znovu', (await rozeber(treti.id, velky)).lines.at(-1).cast === 'konec');
 
-ok('vypnuté: CODEPSAT_ROZBOR=0 všechno zavře', (await zacni(OFF)).code === 'vypnuto' && (await fetch(url('/api/rozbor/kus', OFF), { method: 'POST', body: jpeg })).status === 503 && (await fetch(url('/api/rozbor/vysledek', OFF), { method: 'POST', body: '{}' })).status === 503);
+ok('vypnuté: CODEPSAT_ROZBOR=0 všechno zavře', (await zacni(OFF)).code === 'vypnuto' && (await fetch(url('/api/rozbor/kus', OFF), { method: 'POST', body: jpeg })).status === 503 && (await fetch(url('/api/rozbor/vysledek', OFF), { method: 'POST', body: '{}' })).status === 503 && (await zeptej('x', velky, 'toxic', {}, OFF)).code === 'vypnuto');
 const prvni = await zacni(CAP); const dalsi = await zacni(CAP);
 ok('strop: druhý rozbor z jedné sítě ten den už ne', prvni.status === 200 && dalsi.status === 429 && dalsi.code === 'dnes_dost', [prvni, dalsi]);
 
 // z obsahu nesmí nikde nic zůstat: ani v logu, ani ve složce s daty
 await wait(400);
-const vety = ['dorazíš', 'nestihnu', 'pohodě', 'Bára', 'Rušíš', 'čtvrtek'];
+const vety = ['dorazíš', 'nestihnu', 'pohodě', 'Bára', 'Rušíš', 'čtvrtek', 'ráda', 'Spíš jo'];
 const soubory = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? soubory(path.join(d, f.name)) : [fs.readFileSync(path.join(d, f.name), 'utf8')]));
 const ulozeno = soubory(dir).join('\n');
-ok('soukromí: v logu ani v datech není nic z chatu', vety.every((x) => !logs[PORT].includes(x) && !ulozeno.includes(x)) && /rozbor hotový za \d+ s, zpráv 20/.test(logs[PORT]), logs[PORT].slice(-500));
+ok('soukromí: v logu ani v datech není nic z chatu', vety.every((x) => !logs[PORT].includes(x) && !ulozeno.includes(x)) && /rozbor hotový za \d+ s, zpráv 20/.test(logs[PORT]) && /rozbor, otázka \(toxic\)/.test(logs[PORT]) && /rozbor, otázka \(vlastní\)/.test(logs[PORT]), logs[PORT].slice(-500));
 console.log(bad ? `\nneshod ${bad}` : '\nneshod 0');
 end(bad ? 1 : 0);

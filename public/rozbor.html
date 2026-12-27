@@ -1,18 +1,20 @@
 <!doctype html>
-<html lang="cs">
+<html lang="cs" class="potme">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>blynkr: kdo z vás to kazí?</title>
 <meta name="description" content="Nahraj celý chat a blynkr vás rozsoudí. I s důkazy.">
-<meta name="theme-color" content="#00C2F5">
+<meta name="theme-color" content="#020304">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="icons/blynkr.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/blynkr-180.png">
 <link rel="stylesheet" href="rozbor.css">
 <link rel="modulepreload" href="rozbor-scena.js">
 <link rel="modulepreload" href="rozbor-souboj.js">
+<link rel="modulepreload" href="rozbor-oci.js">
+<link rel="modulepreload" href="rozbor-scenky.js">
 <link rel="modulepreload" href="rozbor-film.js">
 <script src="rozbor.js" type="module"></script>
 </head>
@@ -24,7 +26,7 @@
       <div class="bub L" id="bL" aria-hidden="true"><b></b><div class="co"></div></div>
       <div class="bub P" id="bP" aria-hidden="true"><b></b><div class="co"></div></div>
       <div class="bub S" id="bS" aria-hidden="true"><b></b><div class="co"></div></div>
-      <div class="plocha">
+      <div class="plocha" id="plocha">
         <header class="brand">
           <a class="brand-link" href="/"><img src="img/logo.webp" width="320" height="320" alt=""><span class="word">blynkr</span></a>
           <button class="jiny" id="again" type="button" hidden>Jiný chat</button>
@@ -36,6 +38,11 @@
         <div class="arena" id="arena">
           <div class="okno" id="okno" hidden><canvas id="pas" width="600" height="1302" aria-hidden="true"></canvas></div>
           <div class="kdo" id="kdo" hidden><button type="button"></button><button type="button"></button></div>
+          <button class="rozsud" id="rozsud" type="button" hidden>Rozsuď to</button>
+          <form class="dotaz" id="dotaz" autocomplete="off" hidden>
+            <input id="dotaz-text" type="text" maxlength="160" placeholder="Kdo z&nbsp;nás víc žárlí?" aria-label="Tvoje otázka" enterkeyhint="send" autocomplete="off">
+            <button type="submit" aria-label="Zeptat se"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 19.5V5M5.5 11.2 12 4.7l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </form>
         </div>
         <div class="akce" id="upload">
           <label class="nahrat">
@@ -45,12 +52,27 @@
           <button class="nahrat" id="znovu" type="button" hidden>Zkusit znovu</button>
           <p class="note" id="slib">Stačí nahrávka obrazovky, screenshoty nebo export z&nbsp;WhatsAppu. Chat přečte AI a&nbsp;my si z&nbsp;něj neuložíme nic. <a href="#jak">Ukaž mi, jak na to</a></p>
         </div>
-        <button class="dal" id="dal" type="button" hidden></button>
+        <div class="spodek" id="spodek">
+          <button class="poslat" id="poslat" type="button" hidden>Poslat dál</button>
+          <button class="dal" id="dal" type="button" hidden></button>
+          <button class="dal" id="vlastni" type="button" hidden>Vlastní otázka</button>
+        </div>
       </div>
     </div>
     <div class="cesta" id="cesta" hidden>
       <section class="uvod" id="uvod"><h1 id="veta" tabindex="-1"></h1><p id="vzorec"></p></section>
-      <div id="kroky"></div>
+      <div id="pocty"></div>
+      <section class="vysledek" id="vysledek">
+        <div id="casti"></div>
+        <p class="pise" id="pise" role="status">Ještě píšu, kde přesně to vázne.</p>
+        <div class="zaver" id="zaver" hidden>
+          <div id="dnes"></div>
+          <div class="poznamky" id="poznamky"></div>
+          <p class="note">Rozbor píše AI z&nbsp;jednoho chatu a&nbsp;může se splést. O&nbsp;vás dvou víš nejvíc ty. Nikam se neukládá, po zavření stránky zmizí.</p>
+        </div>
+        <button class="nahrat" id="ptej" type="button" hidden>Kdo je víc toxic?</button>
+      </section>
+      <div id="otazky"></div>
     </div>
   </div>
 
@@ -86,19 +108,6 @@
     <div class="wa">
       <h2>WhatsApp jde i&nbsp;bez nahrávání</h2>
       <p>Otevři chat a&nbsp;klepni nahoře na jméno. Dole dej <b>Exportovat chat</b>, <b>Bez médií</b> a&nbsp;<b>Uložit do souborů</b>. Ten soubor pak nahraj tady.</p>
-    </div>
-  </section>
-
-  <section class="vysledek" id="vysledek" hidden>
-    <div id="casti"></div>
-    <p class="pise" id="pise" role="status">Ještě píšu, kde přesně to vázne.</p>
-    <div class="zaver" id="zaver" hidden>
-      <div class="zaver-in">
-        <div id="dnes"></div>
-        <div class="poznamky" id="poznamky"></div>
-        <button class="nahrat" id="dalsi" type="button">Rozebrat jiný chat</button>
-        <p class="note">Rozbor píše AI z&nbsp;jednoho chatu a&nbsp;může se splést. O&nbsp;vás dvou víš nejvíc ty. Nikam se neukládá, po zavření stránky zmizí.</p>
-      </div>
     </div>
   </section>
 </main>

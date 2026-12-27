@@ -18,7 +18,7 @@ const { imageFrom, imageType, prepare } = await import('./lib/image.mjs');
 const { netOf } = await import('./lib/net.mjs');
 const { newPhoneId, validPhoneId, phoneKey, cardFor, idFrom, createTokens } = await import('./lib/ids.mjs');
 const { createStats, usdOf, phoneTime } = await import('./lib/stats.mjs');
-const { createRuns, chatZ, cislaZ, hotove, cast: castRozboru, srovnejStrany, MALO, DUELY } = await import('./lib/rozbor.mjs');
+const { createRuns, chatZ, cislaZ, hotove, cast: castRozboru, srovnejStrany, verdiktZ, otazkaZ, otisk, MALO, DUELY } = await import('./lib/rozbor.mjs');
 const { createAdmin } = await import('./lib/admin.mjs');
 const { createData } = await import('./lib/data.mjs');
 const { createCleanup } = await import('./lib/uklid.mjs');
@@ -69,11 +69,13 @@ const BUSY_IP = num(process.env.CODEPSAT_BUSY_IP, 8);
 // Strop pro vyzkoušení na úvodní stránce: na jednu IP adresu a celkem za den. Nad ním přijde připravená ukázka.
 const TRY_PER_IP = num(process.env.CODEPSAT_TRY_PER_IP, 60);
 const TRY_DAILY = num(process.env.CODEPSAT_TRY_DAILY, 1500); // vyzkoušení píše Sonnet, strop hlídá cenu
-// Rozbor chatu (/rozbor): jeden stojí asi korunu až dvě, proto strop z jedné sítě i celkem za den. CODEPSAT_ROZBOR=0 ho vypne.
+// Rozbor chatu (/rozbor): jeden stojí asi korunu, otázka po něm desetník až dva. Proto strop z jedné sítě i celkem za den. CODEPSAT_ROZBOR=0 ho vypne.
 const ROZBOR_ON = process.env.CODEPSAT_ROZBOR !== '0';
 const ROZBOR_PER_IP = num(process.env.CODEPSAT_ROZBOR_PER_IP, 20);
 const ROZBOR_DAILY = num(process.env.CODEPSAT_ROZBOR_DAILY, 40);
 const ROZBOR_KUSU = num(process.env.CODEPSAT_ROZBOR_KUSU, 70); // kus = asi obrazovka a půl chatu
+const ROZBOR_OTAZEK = num(process.env.CODEPSAT_ROZBOR_OTAZEK, 25); // otázek k jednomu chatu: deset našich a zbytek vlastní
+const ROZBOR_OTAZEK_DENNE = num(process.env.CODEPSAT_ROZBOR_OTAZEK_DENNE, 500); // otázek od všech za den
 // Kolik odpovědí má každá zkratka zdarma, než ji tlačítko pošle na předplatné. Platí jen se zapnutým placením.
 const FREE = num(process.env.CODEPSAT_FREE, 5);
 // Kolik sekund po odpovědi smí další podržení ze zkratky přijít bez nového snímku (0 = vypnuto).
@@ -853,7 +855,7 @@ async function tryOut(req, res) {
 // ---------- Rozbor chatu ----------
 // Telefon si nahrávku složí do obrázků sám a posílá je po jednom, přepis drží u sebe a nakonec ho pošle k rozboru.
 // Server nic z obsahu neukládá ani nepíše do logu, počítá jen kolik rozborů bylo a co stály.
-const runs = createRuns({ perIp: ROZBOR_PER_IP, daily: ROZBOR_DAILY, pieces: ROZBOR_KUSU, today });
+const runs = createRuns({ perIp: ROZBOR_PER_IP, daily: ROZBOR_DAILY, pieces: ROZBOR_KUSU, questions: ROZBOR_OTAZEK, asked: ROZBOR_OTAZEK_DENNE, today });
 const rozborOff = () => !ROZBOR_ON || !ai.available;
 
 function rozborStart(req, res) {
@@ -904,7 +906,7 @@ async function rozborResult(req, res) {
   const sent = new Map();
   const part = (key, value, n) => {
     const id = n === undefined ? key : `${key}${n}`;
-    if (sent.has(id) || (sent.get('vazne') && DUELY.has(key))) return; // kde jde o bezpečí, tam se nesoutěží
+    if (sent.has(id)) return;
     const v = castRozboru(key, value, chat.rows);
     sent.set(id, v);
     if (v) send({ cast: key, v });
@@ -918,9 +920,10 @@ async function rozborResult(req, res) {
       const v = Array.isArray(value) ? value.slice(0, 3).map((x) => castRozboru(key, x, chat.rows)).filter(Boolean) : castRozboru(key, value, chat.rows);
       if (v) whole[key] = v;
     }
-    if (whole.vazne) for (const key of DUELY) delete whole[key];
     send({ cast: 'konec', v: whole });
     run.state = 'hotovo';
+    run.chat = otisk(chat.rows);
+    run.vazne = Boolean(whole.vazne); // kde jde o bezpečí, tam se nesoutěží
     run.usd += usdOf(r.usage, r.by);
     stats.hit('rozbor');
     stats.hit('rozbor_usd6', Math.round(run.usd * 1e6)); // miliontiny dolaru, ať jde v přehledu spočítat průměr
@@ -935,6 +938,47 @@ async function rozborResult(req, res) {
       send({ cast: 'chyba', code: e.code || 'chyba' });
     }
   } finally { clearInterval(beat); res.end(); }
+}
+
+/**
+ * Jedna otázka k chatu: „Kdo je víc toxic?“ nebo vlastní. Každá je samostatné volání a samostatný verdikt.
+ * Telefon posílá stejný přepis jako k rozboru, API si ho pět minut pamatuje, takže se znovu neplatí.
+ */
+async function rozborQuestion(req, res) {
+  if (rozborOff()) return sendJSON(res, 503, { code: 'vypnuto' });
+  let body = null;
+  try { body = JSON.parse((await readRaw(req, 2 * 1024 * 1024)).toString('utf8')); } catch { /* níž */ }
+  const nase = DUELY.has(body?.otazka);
+  const otazka = nase ? body.otazka : otazkaZ(body?.otazka);
+  if (!otazka) return sendJSON(res, 400, { code: 'prazdna' });
+  const chat = chatZ(body.radky);
+  if (chat.me + chat.them < MALO || !chat.me || !chat.them) return sendJSON(res, 422, { code: 'malo' });
+  const { run, code } = runs.ask(body.id, otisk(chat.rows));
+  if (!run) {
+    if (code === 'dnes_dost') stats.hit('rozbor_strop');
+    return sendJSON(res, { stary_listek: 410, uz_bezi: 409, dost_otazek: 429, dnes_dost: 429 }[code] || 422, { code });
+  }
+  const stop = new AbortController();
+  res.on('close', () => stop.abort());
+  const started = Date.now();
+  let ok = false;
+  try {
+    const r = await ai.question({ ...chat, left: chat.left || body.left > 0, jmeno: body.jmeno, cisla: cislaZ(body.cisla) }, otazka, body.padlo, { signal: AbortSignal.any([stop.signal, AbortSignal.timeout(60000)]) });
+    ok = true;
+    const usd = usdOf(r.usage, r.by);
+    const v = verdiktZ(otazka, r.data, chat.rows);
+    if (v.kdo === 'vazne') run.vazne = true;
+    stats.hit('rozbor_otazka');
+    if (!nase) stats.hit('rozbor_otazka_vlastni');
+    stats.hit('rozbor_otazka_usd6', Math.round(usd * 1e6));
+    log(`rozbor, otázka (${nase ? otazka : 'vlastní'}) za ${((Date.now() - started) / 1000).toFixed(1)} s, $${usd.toFixed(4)}`); // text vlastní otázky do logu nepatří
+    return sendJSON(res, 200, v);
+  } catch (e) {
+    if (stop.signal.aborted) return undefined;
+    log(`rozbor, otázka: ${e.code || ''} ${e.message}`);
+    stats.hit('rozbor_chyba');
+    return sendJSON(res, e.code === 'refusal' ? 422 : e.status || 503, { code: e.code || 'chyba' });
+  } finally { runs.answered(run, ok); }
 }
 
 // ---------- Nastavení ----------
@@ -1130,6 +1174,7 @@ async function api(req, res, url) {
   if (p === '/api/rozbor/zacatek' && req.method === 'POST') return rozborStart(req, res);
   if (p === '/api/rozbor/kus' && req.method === 'POST') return rozborPiece(req, res);
   if (p === '/api/rozbor/vysledek' && req.method === 'POST') return rozborResult(req, res);
+  if (p === '/api/rozbor/otazka' && req.method === 'POST') return rozborQuestion(req, res);
 
   // lístek do nastavení pro stránku /napsat: prokáže se číslem, které dostala při prvním použití
   if (p === '/api/link' && req.method === 'POST') {
