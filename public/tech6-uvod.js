@@ -3,6 +3,7 @@
 import { film } from './tech6.js';
 import { SCENES } from './ukazky.js';
 import { dav } from './tech6-dav.js';
+import { ziva } from './ziva.js';
 
 const { L, R, END, calm, curve, isl, sfx } = film;
 const $ = (id) => document.getElementById(id);
@@ -803,74 +804,64 @@ film.onSettle = () => { if (K.on) { pinLight(); K.wake(); } };
 film.after = () => { tryLayout(); studioLayout(); part = null; scrolled(); };
 film.begun.then(() => { tryLayout(); studioLayout(); scrolled(); });
 
-// ---------- otázky: chat, ve kterém odpovídá blynkr sám za sebe ----------
+// ---------- otázky: odpovídá blynkr, živá modrá bublina (ziva.js) ----------
 {
-  const list = [...$('qas').children].map((d) => ({ q: d.querySelector('summary .b').textContent, a: d.querySelector('.qa-a .b') })), log = $('askL'), pills = $('askQ');
-  /** Otázka, odpověď a kdo odpovídá. */
-  const talk = (x) => {
-    const d = el('div'), a = el('div', 'b them');
-    a.append(...[...x.a.children].map((p) => p.cloneNode(true)));
-    d.append(el('p', 'b me', x.q), a, Object.assign(new Image(), { src: 'img/logo.webp', alt: '', className: 'ask-av' }));
-    return d;
-  };
-  list.forEach((x, k) => { x.b = el('button', 'b me', x.q); x.b.type = 'button'; x.b.addEventListener('click', () => { sfx.tick(); ask(k); }); });
-  pills.append(...list.map((x) => x.b)); // otázky drží přesné pořadí na počítači i na mobilu
-  /** Co se do chatu nevejde, nahoře zmizí, jako když se odroluje. Bubliny, které v něm zrovna jsou, zešednou. */
-  function trim() {
-    const gap = parseFloat(getComputedStyle(log).rowGap) || 0, one = innerWidth <= 900, room = log.clientHeight + 2;
-    let h = 0;
-    for (const d of [...log.children].filter((e) => !e.classList.contains('out')).reverse()) {
-      h += d.offsetHeight;
-      if ((one || h > room) && d !== log.lastElementChild) {
-        if (calm) d.remove(); else {
-          d.style.top = px(d.offsetTop); d.classList.add('out');
-          d.animate([{ opacity: 1 }, { transform: 'translateY(-36px)', opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).finished.then(() => d.remove(), () => d.remove());
-        }
-      }
-      h += gap;
-    }
-    for (const x of list) x.b.setAttribute('aria-pressed', String(!!x.d?.isConnected && !x.d.classList.contains('out')));
+  const list = [...$('qas').children].map((d) => ({ q: d.querySelector('summary .b').textContent, a: d.querySelector('.qa-a .b'), jak: d.dataset.t })), kdo = $('kdo'), T = $('kdoT'), q = $('kdoQ'), pills = $('askQ'), h2 = $('faq-h');
+  const B = ziva($('kdoP')), tv = B.tv, klid = () => tv.nalada('klid'), rovne = () => tv.kouka(0, 0), mrk = () => { klid(); rovne(); tv.spiklenec(720); };
+  let tok = 0, ted = null, slysi = false;
+  /** Bublina má velikost podle stránky. Oči dostanou místo, které nad textem zbude. */
+  function mer(hned) {
+    const m = innerWidth <= 900, t = slysi ? null : ted ? T : m ? h2 : null, a = kdo.getBoundingClientRect(), b = t?.getBoundingClientRect(), o = m ? 34 : 64;
+    const roh = m ? 76 : clamp(kdo.offsetWidth * 0.22, 100, 176); kdo.style.setProperty('--o', px(o)); kdo.style.setProperty('--r', px(roh));
+    B.rozmer({ sirka: kdo.offsetWidth, vyska: kdo.offsetHeight, roh, okraj: o, dpr: Math.min(devicePixelRatio || 1, 3), pod: b ? { x: parseFloat(getComputedStyle(t).paddingLeft), y: b.top - a.top } : null, hned });
   }
-  let tok = 0, finish = null, asked = false;
+  const text = (x) => { T.replaceChildren(...[...x.a.children].map((p) => p.cloneNode(true))); T.classList.toggle('dl', T.innerText.length > 300); };
+  /** Jak se u které odpovědi zatváří. */
+  const TVARE = {
+    klid() { klid(); tv.kouka(-0.9, 0.1); B.potom(330, () => tv.kouka(0.9, 0.1)); B.potom(760, rovne); },
+    radost() { tv.nalada('radost'); rovne(); B.poskoc(); B.potom(1200, klid); },
+    nuda() { tv.nalada('nuda'); tv.kouka(0.3, 0.1); B.potom(2000, mrk); },
+    litost() { tv.nalada('litost'); tv.kouka(0, 0.4); B.potom(1200, mrk); },
+    lest() { tv.nalada('lest'); tv.kouka(-1, 0); B.potom(700, () => tv.kouka(1, 0)); B.potom(1450, rovne); B.potom(2300, mrk); },
+    dvakrat() { klid(); rovne(); for (const t of [240, 470]) B.potom(t, () => { sfx.tick(); B.uder(kdo.offsetWidth / 2, 0, 1100, kdo.offsetWidth * 0.3); B.zmackni(0.9); tv.mrkni(); }); B.potom(1200, () => tv.nalada('radost')); B.potom(2200, klid); },
+    pycha() { tv.nalada('pycha'); tv.kouka(0, -0.5); B.potom(2200, mrk); },
+    vzpomina() { klid(); tv.kouka(-0.7, -1); B.potom(900, () => { tv.nalada('radost'); rovne(); B.poskoc(0.6); }); B.potom(2100, klid); },
+    strach() { tv.nalada('strach'); tv.kouka(1, 0.2); B.potom(800, () => tv.kouka(-1, 0.2)); B.potom(1500, mrk); },
+    kyve() { klid(); for (const t of [0, 320]) { B.potom(t, () => { tv.kouka(0, 0.95); B.zmackni(0.7); }); B.potom(t + 160, () => tv.kouka(0, -0.3)); } B.potom(760, () => { tv.nalada('radost'); rovne(); }); B.potom(1800, klid); },
+    spal() { rovne(); tv.zavri(true); B.potom(900, () => { tv.zavri(false); tv.nalada('sok'); B.poskoc(1.2); }); B.potom(1450, () => tv.nalada('radost')); B.potom(2500, klid); },
+    psi() { tv.nalada('uprimne'); rovne(); B.potom(2400, klid); },
+  };
   async function ask(k) {
-    const my = ++tok, x = list[k], d = talk(x), [q, a, av] = d.children, from = x.b.getBoundingClientRect();
-    finish?.(); // rozepsaná odpověď se ukáže hned
-    asked = true;
-    // odpověď má svoje místo rovnou, takže se chat posune jen jednou
-    shift(log.children, () => { x.d?.remove(); x.d = d; log.append(d); trim(); });
-    if (calm) return;
-    fly(q, from);
-    const dots = el('div', 'b them dots'), hide = (on) => { a.style.visibility = av.style.visibility = on ? 'hidden' : ''; };
-    dots.append(el('i'), el('i'), el('i'));
-    dots.style.top = px(a.offsetTop);
-    hide(true);
-    finish = () => { finish = null; dots.remove(); hide(false); av.style.transform = ''; };
-    await wait(420); if (my !== tok) return;
-    d.append(dots); pop(dots);
-    av.style.visibility = ''; av.style.transform = `translateY(${px(dots.offsetTop + dots.offsetHeight - d.offsetHeight)})`; // obličej sedí u té bubliny, která je zrovna vidět
-    await wait(680); if (my !== tok) return;
-    finish(); pop(a);
+    const my = ++tok, x = list[k], from = x.b.getBoundingClientRect();
+    ted = x; slysi = true; faq.classList.add('pta');
+    for (const y of list) y.b.setAttribute('aria-pressed', String(y === x));
+    B.zapomen(); const spal = tv.jaka === 'sok' || B.vzbud(true); B.zapomen(); if (!spal) { tv.zavri(false); klid(); } B.koukni(from.left + from.width / 2, from.top);
+    T.style.opacity = 0; q.textContent = x.q; q.hidden = false; fly(q, from); // otázka letí nahoru, blynkr ji sleduje
+    await wait(140); if (my !== tok) return;
+    mer(); // poslouchá: oči vyrostou
+    const kde = () => { const r = q.getBoundingClientRect(); return [r, r.top + r.height / 2]; };
+    await wait(150); if (my !== tok) return;
+    klid(); B.uder(kdo.offsetWidth - q.offsetWidth * 0.5 - 14, 0, 700, q.offsetWidth * 0.62); B.zmackni(0.55); // náraz
+    { const [r, y] = kde(); B.koukni(r.left, y); } await wait(130); if (my !== tok) return; // čte
+    { const [r, y] = kde(); B.koukni(r.right, y); } await wait(210); if (my !== tok) return;
+    tv.kouka(-0.6, -0.95); await wait(190); if (my !== tok) return; // přemýšlí
+    slysi = false; shift([pills], () => text(x)); mer();
+    T.style.opacity = ''; T.animate([{ opacity: 0 }, { opacity: 1 }], 170); TVARE[x.jak](); sfx.pop?.();
   }
-  /** Výška chatu je podle nejdelší odpovědi a vejdou se do něj aspoň první dvě. Na mobilu stačí jedna, aby se pod ni vešla všechna tlačítka. */
-  film.asked = () => {
-    const one = innerWidth <= 900;
-    const two = el('div', 'two');
-    two.append(...list.slice(0, 2).map(talk));
-    $('askS').replaceChildren(...(one ? [] : [...list.map(talk), two]));
-    if (asked) { trim(); return; }
-    log.replaceChildren();
-    if (one) {
-      const x = list[0]; x.d = talk(x); log.append(x.d);
-      trim();
-      return;
-    }
-    for (const x of list) { x.d = talk(x); log.append(x.d); if (log.childElementCount > 1 && x.d.offsetTop + x.d.offsetHeight - log.firstElementChild.offsetTop > log.clientHeight + 2) { x.d.remove(); break; } }
-    trim();
-  };
-  $('ask').hidden = false; $('qas').hidden = true;
-  film.styled.then(() => film.asked()); // měří bubliny, bez stylů by se jich do chatu vešly všechny
-  let wide = innerWidth;
-  addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; film.asked(); } });
+  list.forEach((x, k) => { x.b = el('button', 'b', x.q); x.b.type = 'button'; x.b.setAttribute('aria-pressed', 'false'); x.b.addEventListener('click', () => { sfx.tick(); ask(k); }); });
+  pills.append(...list.map((x) => x.b)); // otázky drží přesné pořadí na počítači i na mobilu
+  B.napoveda = () => { const r = list[Math.floor(Math.random() * list.length)].b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }; // když se nikdo neptá, pokukuje po otázkách
+  faq.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') B.kurzor(e.clientX, e.clientY); }, { passive: true });
+  faq.addEventListener('pointerdown', (e) => B.kurzor(e.clientX, e.clientY), { passive: true });
+  faq.addEventListener('touchmove', (e) => B.kurzor(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+  kdo.addEventListener('pointerdown', (e) => { const r = kdo.getBoundingClientRect(); B.uder(e.clientX - r.left, e.clientY - r.top, 700, r.width * 0.3); B.zmackni(0.35); }, { passive: true });
+  kdo.addEventListener('click', () => { if (slysi || !String(getSelection())) { B.zapomen(); tv.nalada('tlak'); B.poskoc(0.7); B.potom(380, () => tv.nalada('radost')); B.potom(1300, klid); } });
+  new IntersectionObserver(([e]) => { B.bez(e.isIntersecting); if (e.intersectionRatio > 0.45 && B.spi) setTimeout(() => B.vzbud(), 260); }, { threshold: [0, 0.5] }).observe(kdo);
+  film.asked = () => { if (ted && !slysi) text(ted); mer(true); };
+  faq.classList.add('ziva'); $('ask').hidden = false; $('qas').hidden = true;
+  film.styled.then(() => film.asked());
+  let bylo = '';
+  addEventListener('resize', () => { const je = `${innerWidth} ${kdo.offsetHeight}`; if (je !== bylo) { bylo = je; film.asked(); } });
 }
 
 // ---------- pozvánka ----------

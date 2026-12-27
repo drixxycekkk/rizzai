@@ -1,0 +1,20 @@
+/* 404: potmě koukají jen oči. Po chvíli se rozsvítí a je vidět, že tu opravdu nic není. Obě vrstvy mají stejný obsah, jen jiné barvy. */
+html { background: #000; }
+html.sviti { background: #fff; }
+body { background: none; }
+.nic { display: grid; overflow: hidden; overflow: clip; grid-template-columns: minmax(0, 1fr); min-height: 100vh; min-height: 100svh; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+.vrstva { --k: max(20px, 4.4vw); --v: clamp(22px, 3.4vw, 60px); grid-area: 1 / 1; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: clamp(14px, 2.4vh, 26px); padding: max(16px, env(safe-area-inset-top)) max(var(--k), env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(var(--k), env(safe-area-inset-left)); background: #000; color: #fff; }
+.den { z-index: 1; background: linear-gradient(rgba(255, 255, 255, 0) 82%, rgba(255, 255, 255, 0.92) 97%), radial-gradient(105% 96% at 20% 10%, #FFFFFF 0, #FBFEFF 36%, #E9F2F7 74%, #D8E5ED 100%); color: #000; clip-path: circle(0 at 50% 40%); pointer-events: none; }
+.znak { display: inline-flex; align-items: center; justify-self: start; gap: 9px; color: inherit; font: 600 22px/1 var(--font-d); letter-spacing: -0.035em; text-decoration: none; }
+.znak img { width: 40px; height: 40px; }
+.nic-b { position: relative; display: grid; align-content: end; justify-items: start; min-height: 290px; padding: 96px var(--v) var(--v); }
+.den .nic-b::before { content: ''; position: absolute; inset: 6px 3px 1px 5px; border-radius: var(--r, 60px) var(--r, 60px) var(--r, 60px) calc(var(--r, 60px) * 0.27); background: linear-gradient(rgba(60, 122, 150, 0) calc(100% - 30px), rgba(60, 122, 150, 0.7) calc(100% - 8px)); box-shadow: 22px 40px 64px -24px rgba(0, 52, 82, 0.48), 5px 11px 20px -8px rgba(0, 52, 82, 0.26); }
+.nic-b canvas { position: absolute; left: calc(var(--o, 34px) * -1); top: calc(var(--o, 34px) * -1); pointer-events: none; }
+.nic-b h1, .nic-b p, .nic-d { position: relative; }
+.nic-b h1 { font: 800 clamp(30px, min(11.2vw, 12.5svh), 132px)/0.97 var(--font-d); font-stretch: 125%; letter-spacing: -0.04em; margin-left: -0.05em; }
+.nic-b p { margin: 0.6em 0 0; font-size: clamp(17px, min(4.7vw, 3.1svh), 31px); font-weight: 500; letter-spacing: -0.02em; line-height: 1.3; text-wrap: pretty; }
+.nic-d { display: inline-flex; align-items: center; height: 2.9em; margin-top: 1.1em; padding: 0 1.4em; border-radius: 1.45em; background: var(--blue); color: #000; font-size: clamp(17px, min(4.4vw, 2.7svh), 25px); font-weight: 600; letter-spacing: -0.02em; text-decoration: none; transition: scale 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.nic-d:active { scale: 0.96; }
+.den .nic-d { background: #000; color: #fff; }
+.nic a:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; }
+@media (hover: hover) { .nic-d:hover { scale: 1.03; } }
