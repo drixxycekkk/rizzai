@@ -57,7 +57,7 @@ const server = http.createServer(async (req, res) => {
   res.on('close', () => { entry.closed = !res.writableEnded; });
   const fail = (status, type, message) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify({ type: 'error', error: { type, message } })); };
   const ev = (type, x) => { if (!res.destroyed) res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...x })}\n\n`); };
-  const end = (stop, more = {}) => { ev('message_delta', { delta: { stop_reason: stop, stop_sequence: null, ...more }, usage: { input_tokens: 5000, output_tokens: 80 } }); ev('message_stop', {}); res.end(); };
+  const end = (stop, more = {}) => { ev('message_delta', { delta: { stop_reason: stop, stop_sequence: null, ...more }, usage: { input_tokens: 5000, output_tokens: 80, ...(scene.mysli ? { output_tokens_details: { thinking_tokens: scene.mysli.shift() ?? 0 } } : {}) } }); ev('message_stop', {}); res.end(); };
   const open = () => { res.writeHead(200, { 'content-type': 'text/event-stream' }); ev('message_start', { message: { id: 'msg_x', type: 'message', role: 'assistant', model: body.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 5000, output_tokens: 1 } } }); };
   if (body.max_tokens === 1) { warm.push(entry); open(); return end('max_tokens'); }
   seen.push(entry);
@@ -421,7 +421,15 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   r = await hold(ai, { last: hers, situace: '[Klára, Tinder] zdraví', reply: 'jak dopadl pohovor?', jina: 'co ty dneska' }, { style });
   const good = r.out;
   ok('odpověď smí navázat na to, co o tomhle člověku víme', good.reply === 'jak dopadl pohovor?' && good.route === 'sonnet-zapisnik' && good.info.row === 't1' && good.info.situace === 'zdraví' && tasks(r) === 'reply', [good, tasks(r)]);
-  ok('…AI v zadání nemá samotné křestní jméno, jen podle čeho ji pozná', text(r.asked[0]).includes('- někdo (Tinder, v chatu „v utery mam ten pohovor“): má pohovor v lékárně (už bylo, včera)') && !text(r.asked[0]).includes('Klára') && text(r.asked[0]).includes('- Karel Dub (WhatsApp): půjčí ti vrtačku'), text(r.asked[0]).slice(0, 900));
+  ok('…AI v zadání nemá samotné křestní jméno, jen podle čeho ji pozná', text(r.asked[0]).includes('- někdo (Seznamka, v chatu „v utery mam ten pohovor“): má pohovor v lékárně (už bylo, včera)') && !text(r.asked[0]).includes('Klára') && text(r.asked[0]).includes('- Karel Dub (WhatsApp): půjčí ti vrtačku'), text(r.asked[0]).slice(0, 900));
+  // závorku napíše omylem až před zprávu
+  r = await hold(ai, { last: hers, situace: 'zdraví', reply: '[Klára, Seznamka] jak dopadl pohovor?', jina: 'co ty dneska' }, { style });
+  ok('závorka se jménem se do schránky nedostane, ani když ji AI napíše před zprávu', r.out.reply === 'jak dopadl pohovor?' && r.out.next?.reply === 'co ty dneska' && r.out.route === 'sonnet-zapisnik' && r.out.info.row === 't1' && tasks(r) === 'reply', [r.out, tasks(r)]);
+  r = await hold(ai, { last: hers, situace: '[Klára, Tinder] zdraví', reply: 'jak dopadl pohovor?', jina: '[Klára, Tinder] co ty dneska' }, { style });
+  ok('…ani v druhém nápadu', r.out.reply === 'jak dopadl pohovor?' && r.out.next?.reply === 'co ty dneska', r.out);
+  r = await hold(ai, { last: L('ahoj'), situace: 'zdraví', reply: '[Klára, Seznamka] jak dopadl pohovor?', jina: 'co ty dneska' }, { style });
+  ok('…a jmenovkyni se podle ní pozná stejně', tasks(r) === 'reply,reply' && !text(r.asked[1]).includes('Zápisník') && !r.out.reply.includes('['), [r.out, tasks(r)]);
+  ok('…a neprojde ani odjinud', tidyReply('[Klára, Seznamka] ahoj') === 'ahoj' && tidyReply('„[Klára, Seznamka] ahoj“') === 'ahoj' && tidyReply('ahoj [tady]') === 'ahoj [tady]' && tidyMail('[Jan, E-mail]\nDobrý den,\n\nděkuji') === 'Dobrý den,\n\nděkuji', tidyMail('[Jan, E-mail]\nDobrý den,\n\nděkuji'));
   // jiná Klára
   r = await hold(ai, { last: L('ahoj'), situace: '[Klára, Tinder] zdraví', reply: 'jak dopadl pohovor?', jina: 'co ty dneska' }, { style });
   await sleep(50); // cena zastaveného volání se dopíše chvilku po něm
@@ -459,6 +467,11 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   ok('…jinak dostane i jeho záznam a vrátí důkaz', w.out.stejny === 'ano' && w.out.dukaz === 'to jsem ja z tinderu' && w.asked[0].body.system[0].text.includes('známe odjinud') && text(w.asked[0]).includes('Klára (Tinder). Zapsáno: má pohovor.'), w.out);
   w = await calls({ veci: 'nesmysl' }, { who: 'Klára' });
   ok('…nesmysl od AI nespadne', Array.isArray(w.out.veci) && !w.out.veci.length, w.out);
+  ok('…a je v něm řečeno, ať si to nejdřív promyslí', text(w.asked[0]).includes('Než začneš psát, pečlivě si to promysli.') && !w.asked[0].body.thinking, text(w.asked[0]).slice(-200));
+  w = await calls({ veci: [{ co: 'má pohovor' }], mysli: [0, 640] }, { who: 'Klára' });
+  ok('…když přemýšlení přesto vynechá, napíše se to ještě jednou a důkladněji', w.asked.length === 2 && w.asked[0].body.output_config.effort === 'medium' && w.asked[1].body.output_config.effort === 'high' && w.out.usage.output_tokens_details.thinking_tokens === 640, [w.out, w.asked.length]);
+  w = await calls({ veci: [{ co: 'má pohovor' }], mysli: [300] }, { who: 'Klára' });
+  ok('…když přemýšlí, stačí to jednou', w.asked.length === 1, w.asked.length);
 }
 
 // ---------- zahřívání ----------
