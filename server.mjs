@@ -28,6 +28,7 @@ const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
 const { createLearning, isGuide } = await import('./lib/learning.mjs');
 const { reactsOf } = await import('./lib/prompt.mjs');
+const { peopleView } = await import('./lib/zapisnik.mjs');
 const { sameScreen, sameChat, continues, typedOwn } = await import('./lib/screen.mjs');
 const { joinTalk } = await import('./lib/talk.mjs');
 const { SCENES, sceneOf } = await import('./public/ukazky.js');
@@ -730,6 +731,8 @@ async function reply(req, res) {
       if (r.route !== 'predem') stats.speed(ai.model, Date.now() - started); // na druhý nápad napsaný předem se na model nečeká
       stats.hit(`v_${r.email ? 'email' : r.whom || 'nejasne'}`);
       stats.hit(`cesta_${r.route || 'haiku'}`); // podíl Haiku a Sonnetu v přehledu
+      if (/-zapisnik$/.test(r.route)) stats.hit('zapisnik');
+      if (/-bez-zapisniku$/.test(r.route)) stats.hit('zapisnik_vedle');
       if (r.trimmed) stats.hit('orez_prekladu');
       // cena až po chvilce: zastavená volání se dopočítají, až doběhnou
       if (r.spent) setTimeout(() => r.spent.length && log(`cena odpovědi: ${(stats.replyCost(r.spent) * 100).toFixed(2)} centu`), 2000).unref();
@@ -853,6 +856,7 @@ async function learnView(row) {
   return {
     on, chats: on ? await phones.chats.count(row.id) : 0, style: (on && [row.style?.text, row.style?.navrhy].filter(Boolean).join(' ')) || null,
     reacts: on ? reactsOf(row.style?.reakce).map(([na, jak]) => ({ na, jak })) : [],
+    people: on ? peopleView(row.style?.lide) : [], // koho si pamatuje a co o něm ví
   };
 }
 
@@ -1113,6 +1117,23 @@ async function api(req, res, url) {
       return sendJSON(res, 200, { learn: await learnView(await phones.get(phone)) });
     } catch (e) {
       log(`úložiště (učení): ${e.message}`);
+      return sendJSON(res, 502, { code: 'storage' });
+    }
+  }
+
+  // zápisník: vymaže jednoho člověka i s poznámkami o něm
+  if (p === '/api/forget' && req.method === 'POST') {
+    if (!billing.enabled) return sendJSON(res, 503, { code: 'billing_off' });
+    const { body, phone } = await phoneFromBody(req);
+    if (!phone) return sendJSON(res, 400, { code: 'bad_token' });
+    if (typeof body.id !== 'string' || !body.id) return sendJSON(res, 400, { code: 'bad_value' });
+    try {
+      await learning.forgetOne(phone, body.id);
+      dropKnown(phone);
+      shown.delete(phone); // návrh napsaný předem by o něm ještě mohl něco vědět
+      return sendJSON(res, 200, { learn: await learnView(await phones.get(phone)) });
+    } catch (e) {
+      log(`úložiště (zápisník): ${e.message}`);
       return sendJSON(res, 502, { code: 'storage' });
     }
   }

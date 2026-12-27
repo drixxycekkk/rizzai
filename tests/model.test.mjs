@@ -29,7 +29,7 @@ ok('písmeno z azbuky uvnitř českého slova se přepíše, slovo celé v azbuc
 // ---------- napodobenina ----------
 let scene = {}; // co je „na snímku“ a jak se který model zachová
 const seen = []; const warm = [];
-const taskOf = (p) => (p.za_uzivatele ? 'text' : p.kdo ? 'mine' : p.names ? 'read' : p.last ? 'reply' : p.style ? 'style' : 'try');
+const taskOf = (p) => (p.veci ? 'note' : p.za_uzivatele ? 'text' : p.kdo ? 'mine' : p.names ? 'read' : p.last ? 'reply' : p.style ? 'style' : 'try');
 const answers = {
   // konec chatu je text: řádek na bublinu, na začátku strana
   reply: () => shortly({ vztah: 'kamarad', ...scene, last: scene.last.map((m) => `${m.side === 'vpravo' ? 'P' : 'L'}: ${m.text}`).join('\n') }),
@@ -37,6 +37,7 @@ const answers = {
   mine: () => ({ kdo: 'ja', reply: scene.second }),
   read: () => ({ kind: 'chat', app: 'instagram', messages: scene.last, names: [], private: false }),
   try: () => ({ reply: scene.reply }),
+  note: () => ({ veci: scene.veci, dukaz: scene.dukaz, stejny: scene.stejny }),
 };
 /** Hodnoty v pořadí podle schématu. Nový model seznam, jehož položka končí volným textem, utne po první položce. */
 const shaped = (schema, data, cut) => Object.fromEntries(Object.keys(schema.properties).map((k) => {
@@ -86,7 +87,8 @@ const server = http.createServer(async (req, res) => {
   if (how === 'tvar') { say(pieces.slice(0, 3)); ev('content_block_stop', { index }); return end('schema_enforcement_failed', { stop_details: null }); }
   if (how === 'dvakrat') { say(pieces.slice(0, 2)); ev('content_block_stop', { index }); index += 1; } // nedopsaný JSON, pak znovu celý
   if (how === 'zasek') { say(pieces.slice(0, 2)); await sleep(scene.ms); return res.end(); }
-  if (how === 'pomalu') { say(pieces.slice(0, 4)); await sleep(scene.ms); if (res.destroyed) return undefined; for (const t of [...pieces.slice(4), '}']) ev('content_block_delta', { index, delta: { type: 'text_delta', text: t } }); ev('content_block_stop', { index }); return end('end_turn'); }
+  const till = scene.po || 4; // kolik polí stihne napsat, než se zasekne
+  if (how === 'pomalu') { say(pieces.slice(0, till)); await sleep(scene.ms); if (res.destroyed) return undefined; for (const t of [...pieces.slice(till), '}']) ev('content_block_delta', { index, delta: { type: 'text_delta', text: t } }); ev('content_block_stop', { index }); return end('end_turn'); }
   say([...pieces, '}']);
   ev('content_block_stop', { index });
   return end('end_turn');
@@ -403,6 +405,60 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   const { ai } = await brain({ CODEPSAT_MODEL: OLD, CODEPSAT_SMART: OLD });
   const r = await hold(ai, { vztah: 'rande' });
   ok('…ani se zapnutým CODEPSAT_SMART', r.asked.length === 1 && r.out.model === OLD, r.asked.map((x) => [x.task, x.model]));
+}
+
+// ---------- zápisník o lidech ----------
+{
+  const { ai } = await brain({ CODEPSAT_MODEL: NEW });
+  const day = (n) => new Date(Date.now() + n * 86400e3).toISOString();
+  const row = (id, app, kdo, konec, co, den) => ({ id, kde: [{ app, kdo, konec }], veci: [{ co, ...(den && { den }) }], at: day(-2) });
+  const style = { text: null, lide: [row('t1', 'tinder', 'Klára', 'v utery mam ten pohovor', 'má pohovor v lékárně', day(-1).slice(0, 10)), row('w1', 'whatsapp', 'Karel Dub', '', 'půjčí ti vrtačku')] };
+  const tasks = (r) => r.asked.map((x) => x.task).join();
+  const text = (x) => JSON.stringify(x.body.messages);
+  const hers = L('v utery mam ten pohovor', '>drzim palce', 'ahoj');
+  let r = await hold(ai, {}, { style: { text: null } });
+  ok('zápisník: kdo žádný nemá, tomu se zadání nezmění', !text(r.asked[0]).includes('Zápisník') && !r.out.route.includes('zapisnik'), r.out);
+  r = await hold(ai, { last: hers, situace: '[Klára, Tinder] zdraví', reply: 'jak dopadl pohovor?', jina: 'co ty dneska' }, { style });
+  const good = r.out;
+  ok('odpověď smí navázat na to, co o tomhle člověku víme', good.reply === 'jak dopadl pohovor?' && good.route === 'sonnet-zapisnik' && good.info.row === 't1' && good.info.situace === 'zdraví' && tasks(r) === 'reply', [good, tasks(r)]);
+  ok('…AI v zadání nemá samotné křestní jméno, jen podle čeho ji pozná', text(r.asked[0]).includes('- někdo (Tinder, v chatu „v utery mam ten pohovor“): má pohovor v lékárně (už bylo, včera)') && !text(r.asked[0]).includes('Klára') && text(r.asked[0]).includes('- Karel Dub (WhatsApp): půjčí ti vrtačku'), text(r.asked[0]).slice(0, 900));
+  // jiná Klára
+  r = await hold(ai, { last: L('ahoj'), situace: '[Klára, Tinder] zdraví', reply: 'jak dopadl pohovor?', jina: 'co ty dneska' }, { style });
+  await sleep(50); // cena zastaveného volání se dopíše chvilku po něm
+  ok('jmenovkyně: odpověď se zahodí a napíše se znovu bez zápisníku', tasks(r) === 'reply,reply' && text(r.asked[0]).includes('Zápisník') && !text(r.asked[1]).includes('Zápisník') && r.out.route.endsWith('-bez-zapisniku') && r.out.spent.length === 2, [r.out, tasks(r)]);
+  r = await hold(ai, { last: L('ahoj'), situace: '[Klára, Tinder] zdraví', reply: 'jak dopadl pohovor?', neu: 'pomalu', po: 6, ms: 900 }, { style });
+  ok('…pozná se to už při psaní a na zbytek se nečeká', r.asked[0].closed && r.out.route.endsWith('-bez-zapisniku') && r.ms < 1800, [r.ms, r.asked.map((x) => x.closed)]);
+  r = await hold(ai, { last: hers, cizi: 'ano', situace: '[Klára, Tinder] zdraví', reply: 'jak dopadl pohovor?' }, { style });
+  ok('chat kamaráda: zápisník neplatí', text(r.asked[1] || r.asked[0]).includes('Zápisník') === false && r.out.foreign, [r.out, tasks(r)]);
+  // nepřiznal se, že něco vzal ze zápisníku
+  r = await hold(ai, { last: L('co delas'), reply: 'cekam na tu vrtacku', jina: 'nic moc a ty' }, { style });
+  ok('co je jen v zápisníku a AI to nepřiznala, se nepošle: přijde druhý nápad', r.out.reply === 'nic moc a ty' && r.out.next === null && tasks(r) === 'reply' && !r.out.info.row, [r.out, tasks(r)]);
+  r = await hold(ai, { last: L('co delas'), reply: 'nic moc a ty', jina: 'cekam na tu vrtacku' }, { style });
+  ok('…a když je to v tom druhém, neschová se', r.out.reply === 'nic moc a ty' && r.out.next === null && tasks(r) === 'reply', r.out);
+  r = await hold(ai, { last: L('co delas'), reply: 'cekam na tu vrtacku', jina: 'zkousim vrtacku' }, { style });
+  ok('…když v obou, napíše se to znovu', tasks(r) === 'reply,reply' && !text(r.asked[1]).includes('Zápisník'), [r.out, tasks(r)]);
+  r = await hold(ai, { last: L('pujdes na ten pohovor?'), tah: 'ano_ne', reply: 'jj pujdu a mam vrtacku', jina: 'ne nejdu' }, { style });
+  ok('…a u otázky na ano, nebo ne se kvůli tomu z „ano“ nestane „ne“', tasks(r) === 'reply,reply', [r.out, tasks(r)]);
+  r = await hold(ai, { last: L('mas tu vrtacku?'), reply: 'vrtacku mam doma', jina: 'jo mam' }, { style });
+  ok('…co zaznělo v chatu, říct smí', r.out.reply === 'vrtacku mam doma' && tasks(r) === 'reply', [r.out, tasks(r)]);
+  // odpověď psaná jen z textu a další podržení
+  r = await hold(ai, { last: hers, situace: '[Klára, Tinder] zdraví', reply: '' }, { style });
+  ok('odpověď psaná jen z textu dostane poznámky o ní a o nikom jiném', tasks(r) === 'reply,text' && text(r.asked[1]).includes('má pohovor v lékárně (už bylo, včera)') && !text(r.asked[1]).includes('vrtačku') && r.out.route === 'sonnet-text-zapisnik', [r.out, tasks(r)]);
+  const seenBefore = { last: good.last, texts: [good.reply, 'co ty dneska'], info: good.info, next: null, same: true };
+  r = await hold(ai, {}, { style, seen: seenBefore });
+  ok('další podržení je zná taky', tasks(r) === 'text' && text(r.asked[0]).includes('má pohovor v lékárně') && !text(r.asked[0]).includes('vrtačku'), [r.out, tasks(r)]);
+  r = await hold(ai, {}, { style: { ...style, lide: style.lide.slice(1) }, seen: seenBefore });
+  ok('…a když ji mezitím smažeš v nastavení, už ne', tasks(r) === 'text' && !text(r.asked[0]).includes('pohovor v lékárně'), text(r.asked[0]).slice(0, 600));
+
+  // zápis
+  const calls = async (scene2, x) => { scene = scene2; const from = seen.length; const out = await ai.note({ image, messages: [{ from: 'them', text: 'v pondeli mam pohovor' }], ...x }); return { out, asked: seen.slice(from) }; };
+  let w = await calls({ veci: [{ co: 'má pohovor', kdy: 'bude', den: '2026-12-28' }] }, { who: 'Klára', known: [{ co: 'má psa' }], now: new Date('2026-12-27T14:00:00Z') });
+  ok('zápis dělá levný model a dostane snímek, kalendář, jméno a co už se ví', w.out.veci[0].den === '2026-12-28' && w.asked.length === 1 && w.asked[0].model === HAIKU && text(w.asked[0]).includes('AAAA') && text(w.asked[0]).includes('pondělí 28. 12. = 2026-12-28 (zítra)') && text(w.asked[0]).includes('Druhá strana: Klára') && text(w.asked[0]).includes('- má psa'), [w.out, w.asked.map((x) => x.model)]);
+  ok('…bez někoho podobného odjinud se na něj neptá', !w.asked[0].body.system[0].text.includes('známe odjinud') && w.out.stejny === '', w.out);
+  w = await calls({ veci: [], stejny: 'ANO', dukaz: ' to jsem ja z tinderu ' }, { who: 'Klára, klarinka_n', known: [], maybe: { jmeno: 'Klára', kde: 'Tinder', veci: 'má pohovor', jinam: 'Instagram', jak: 'bez háčků' } });
+  ok('…jinak dostane i jeho záznam a vrátí důkaz', w.out.stejny === 'ano' && w.out.dukaz === 'to jsem ja z tinderu' && w.asked[0].body.system[0].text.includes('známe odjinud') && text(w.asked[0]).includes('Klára (Tinder). Zapsáno: má pohovor.'), w.out);
+  w = await calls({ veci: 'nesmysl' }, { who: 'Klára' });
+  ok('…nesmysl od AI nespadne', Array.isArray(w.out.veci) && !w.out.veci.length, w.out);
 }
 
 // ---------- zahřívání ----------

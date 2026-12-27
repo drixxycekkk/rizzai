@@ -215,6 +215,10 @@ function draw() {
     const parts = l ? [['uloženo', l.ok], ['z toho nejisté, kdo co psal', l.sides], ['citlivé, neuložené', l.private], ['uložené bez učení', l.none], ['nepovedlo se', l.failed]].filter(([, x]) => x) : [];
     return parts.length ? parts.map(([t, x]) => `${t} ${num(x)}×`).join(', ') : 'zatím nic';
   };
+  const bookText = (l) => {
+    const parts = l ? [['zapsáno', l.written], ['stejný člověk ve víc appkách', l.linked], ['pomohl u odpovědi', l.used], ['nesedl a psalo se znovu', l.wrong], ['nepovedlo se', l.failed]].filter(([, x]) => x) : [];
+    return parts.length ? parts.map(([t, x]) => `${t} ${num(x)}×`).join(', ') : 'zatím nic';
+  };
   const KURZ = 22; // přibližně korun za dolar, jen aby šla cena číst v korunách
   const kc = (usd) => { const k = usd * KURZ; return k < 1 ? `${(k * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })}\u00a0hal` : `${k.toLocaleString('cs-CZ', { maximumFractionDigits: 2 })}\u00a0Kč`; };
   const facts = [
@@ -233,6 +237,7 @@ function draw() {
     ['Otevřeli platbu', num(data.checkouts)],
     ['Odpovědi do chatu kamaráda', num(data.friend || 0)],
     ['Učení z chatů', learnText(data.learning)],
+    ['Zápisník o lidech', bookText(data.book)],
     ...(data.pictures?.ok || data.pictures?.failed ? [['Uložené snímky', `${num(data.pictures.ok)}×${data.pictures.failed ? `, nepovedlo se ${num(data.pictures.failed)}×` : ''}`]] : []),
     ['Navázalo na starší zprávy v chatu', num(data.memory || 0)],
     ...(data.ready ? [['Jiný nápad byl hotový předem', `${num(data.ready)}×`]] : []),

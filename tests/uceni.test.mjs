@@ -184,11 +184,11 @@ const LEARNED = { v: 3, zpravy: [...FRIEND.map((t) => ({ k: 'kamarad', t })), ..
 }
 
 // ---------- celé učení ----------
-function world({ row = {}, read, style, shots = new Map() } = {}) {
+function world({ row = {}, read, style, note = () => ({ veci: [] }), days = 0, shots = new Map() } = {}) {
   const phone = { learn: true, style: null, ...row };
-  const chats = []; const logs = []; const hits = {}; const seen = { read: 0, style: [] };
+  const chats = []; const logs = []; const hits = {}; const seen = { read: 0, style: [], note: [] };
   const phones = {
-    get: async () => structuredClone(phone), set: async (id, f) => { Object.assign(phone, structuredClone(f)); },
+    get: async () => structuredClone(phone), set: async (id, f) => { Object.assign(phone, structuredClone(f)); }, list: async () => [{ id: 'p', ...structuredClone(phone) }],
     chats: {
       recent: async (id, n) => structuredClone(chats.slice(-n).reverse()), add: async (c) => { const made = { id: chats.length + 1, created_at: '2026-12-23T10:00:00Z', sent: null, outcome: null, ...structuredClone(c) }; chats.push(made); return made; },
       ids: async () => chats.map(({ id, created_at }) => ({ id, created_at })),
@@ -199,6 +199,7 @@ function world({ row = {}, read, style, shots = new Map() } = {}) {
     model: 'claude-haiku-5-5',
     read: async (x) => { seen.read += 1; return { kind: 'chat', app: 'instagram', names: [], private: false, ...(await read(x, seen.read)) }; },
     style: async (x) => { seen.style.push(structuredClone(x)); return style || { text: 'Píšeš krátce.', navrhy: 'Návrhy zkracuješ.', gender: 'muz' }; },
+    note: async (x) => { seen.note.push(structuredClone(x)); return note(x, seen.note.length); },
   };
   const down = { now: false };
   const pictures = {
@@ -206,7 +207,7 @@ function world({ row = {}, read, style, shots = new Map() } = {}) {
     drop: async (list) => { if (down.now) throw new Error('úložiště neodpovídá'); for (const r of list) shots.delete(r.id); }, purge: async () => {},
     who: () => down.name || null, name: async (p, x) => { down.name = x; },
   };
-  const L = createLearning({ ai, phones, pictures, log: (x) => logs.push(x), days: 0, hit: (k) => { hits[k] = (hits[k] || 0) + 1; } });
+  const L = createLearning({ ai, phones, pictures, log: (x) => logs.push(x), days, hit: (k) => { hits[k] = (hits[k] || 0) + 1; } });
   return { L, phone, chats, logs, seen, hits, shots, down, hold: async (job) => { L.observe({ phone: 'p', image: { type: 'image/jpeg', data: '/9g=' }, ...job }); await L.drain(); } };
 }
 {
@@ -371,6 +372,102 @@ function world({ row = {}, read, style, shots = new Map() } = {}) {
   await L.drain(); await sleep(20);
   ok('vypnutí učení během ukládání snímku nezanechá snímek v úložišti', shots.size === 0 && chats.length === 0, { shots: shots.size, chats: chats.length });
   ok('vypnutí učení smaže jméno z jmena.json i když who() ještě vrací null', storedName === '', storedName);
+}
+
+// ---------- zápisník o lidech ----------
+{
+  const plati = (co) => ({ co, kdy: 'plati', den: '' });
+  /** Chaty za sebou: co je na snímku a co z něj AI zapíše. */
+  const people = (list, more = {}) => {
+    const w = world({ read: async (x, n) => list[n - 1], note: (x, n) => { const got = more.note?.(x, n); return got || { veci: list.filter((c) => c.veci)[n - 1]?.veci || [] }; }, ...more.world });
+    const run = async (from = 0) => { for (let i = from; i < list.length; i += 1) await w.hold({ id: i + 1, reply: 'ok', ...list[i].job }); return w.phone.style?.lide || []; };
+    return { w, run };
+  };
+  const bara = { title: 'Bára', app: 'whatsapp', messages: [them('v patek mam ples'), me('jee to si uzij')], veci: [plati('má ples')] };
+  {
+    const { w, run } = people([bara, { ...bara, messages: [...bara.messages, them('dik moc'), me('a s kym jdes?')], veci: [plati('jde na ples se sestrou')] }]);
+    const lide = await run();
+    ok('zápisník: ke každému chatu se zapíše, co si o druhé straně pamatovat', lide.length === 1 && lide[0].veci.length === 1 && lide[0].veci[0].co === 'jde na ples se sestrou' && w.hits.zapis === 2, [lide, w.hits]);
+    ok('…AI dostane jméno, zprávy, snímek a co už o ní ví', w.seen.note[1].who === 'Bára' && w.seen.note[1].messages.length === 4 && w.seen.note[1].image?.data && w.seen.note[1].known[0].co === 'má ples' && !w.seen.note[1].maybe, w.seen.note[1]);
+    ok('…a zbytek učení jede dál', w.chats.length === 2 && w.phone.style.zpravy.length === 2, w.phone.style);
+    await w.hold({ id: 2, reply: 'jeste jinak' });
+    ok('…další návrh ve stejném chatu nic nového nezapisuje', w.seen.note.length === 2 && w.phone.style.lide.length === 1, w.seen.note.length);
+    ok('v logu nejsou jména ani poznámky', !/Bára|ples/.test(w.logs.join('\n')), w.logs);
+  }
+  {
+    const { w, run } = people([
+      { ...bara, private: true }, { ...bara, kind: 'skupina', title: 'Holky z plesu' }, { ...bara, job: { only: 'kamarad' } }, { ...bara, title: null },
+      { ...bara, job: { last: [me('v patek mam ples'), them('jee to si uzij')] } }, { ...bara, kind: 'profil', messages: [] },
+    ]);
+    const lide = await run();
+    ok('nezapisuje se z citlivého chatu, skupiny, chatu kamaráda, profilu, bez jména ani když nesedí, kdo co napsal', lide.length === 0 && w.seen.note.length === 0, [lide, w.seen.note.length]);
+  }
+  {
+    const t1 = { title: 'Tereza', app: 'tinder', messages: [them('hraju na bici v kapele'), me('fakt?')], veci: [plati('hraje na bicí')] };
+    const t2 = { title: 'Tereza', app: 'tinder', messages: [them('ja jsem z Ostravy a ty odkud'), me('z Brna')], veci: [plati('je z Ostravy')] };
+    const { w, run } = people([t1, t2]);
+    const lide = await run();
+    ok('dvě Terezy na seznamce: dva řádky a o té první AI u druhé nic neví', lide.length === 2 && w.seen.note[1].known.length === 0 && !w.seen.note[1].maybe, [lide, w.seen.note[1]]);
+  }
+  {
+    // ze seznamky na Instagram
+    const tinder = { title: 'Klára', app: 'tinder', messages: [them('v pondeli mam pohovor v lekarne'), me('mas ig?')], veci: [plati('má pohovor v lékárně')] };
+    const ig = { title: 'Klára, klarinka_n', app: 'instagram', messages: [them('ahoj, to jsem ja z tinderu'), me('cau')], veci: [] };
+    const answer = (stejny, dukaz, veci = []) => (x, n) => (n === 2 ? { stejny, dukaz, veci } : null);
+    let { w, run } = people([tinder, ig], { note: answer('ano', 'ahoj, to jsem ja z tinderu') });
+    let lide = await run();
+    ok('stejný člověk v jiné appce: s důkazem je to jeden řádek a poznámky zůstanou', lide.length === 1 && lide[0].kde.map((p) => p.app).join() === 'instagram,tinder' && lide[0].veci[0].co === 'má pohovor v lékárně' && w.hits.zapis_spojeni === 1, [lide, w.hits]);
+    ok('…AI k tomu dostala, kdo by to mohl být a že si chtěli psát jinde', w.seen.note[1].maybe?.jmeno === 'Klára' && w.seen.note[1].maybe.jinam === 'Instagram' && w.seen.note[1].known.length === 0, w.seen.note[1]);
+    ({ w, run } = people([tinder, ig], { note: answer('ano', 'pracuju v lekarne', [plati('má kočku')]) }));
+    lide = await run();
+    ok('…důkaz, který v chatu není, neplatí: dva lidé', lide.length === 2 && lide[0].veci.map((v) => v.co).join() === 'má kočku' && lide[0].kde.length === 1 && !w.hits.zapis_spojeni, lide);
+    ({ w, run } = people([tinder, ig], { note: answer('ne', '') }));
+    lide = await run();
+    ok('…když to AI vyloučí, zůstane jen ten první', lide.filter((r) => r.veci.length).length === 1 && lide.find((r) => r.veci.length).kde[0].app === 'tinder', lide);
+  }
+  {
+    const { w, run } = people([bara, { title: 'Karel Dub', app: 'messenger', messages: [them('pujcim ti tu vrtacku'), me('super')], veci: [plati('půjčí ti vrtačku')] }]);
+    const lide = await run();
+    await w.L.forgetOne('p', lide.find((r) => r.kde[0].kdo === 'Bára').id);
+    ok('zapomenout jednoho člověka: ostatní a styl zůstanou', w.phone.style.lide.length === 1 && w.phone.style.lide[0].kde[0].kdo === 'Karel Dub' && w.phone.style.zpravy.length === 2, w.phone.style);
+    await w.L.forgetOne('p', 'neexistuje');
+    ok('…cizí číslo nic nesmaže', w.phone.style.lide.length === 1);
+    await w.L.forget('p');
+    ok('vypnutí učení smaže celý zápisník', w.phone.style === null, w.phone);
+  }
+  {
+    // mazání a vypínání přesně ve chvíli, kdy se zapisuje
+    const late = (what) => {
+      let made; const { w, run } = people([bara, { ...bara, messages: [...bara.messages, them('dik moc'), me('a s kym jdes?')], veci: [plati('jde na ples se sestrou')] }], { note: (x, n) => (n === 2 ? (async () => { await made(); return { veci: [plati('jde na ples se sestrou')] }; })() : null) });
+      made = () => what(w);
+      return { w, run };
+    };
+    let { w, run } = late((x) => x.L.forgetOne('p', x.phone.style.lide[0].id));
+    await run(); await sleep(20);
+    ok('člověk smazaný během zápisu se nevrátí', !w.phone.style.lide?.length && w.phone.style.zpravy.length === 2, w.phone.style);
+    ({ w, run } = late((x) => x.L.forget('p')));
+    await run(); await sleep(20);
+    ok('učení vypnuté během zápisu: nezůstane nic', w.phone.style === null && w.phone.learn === false && w.chats.length === 0, w.phone);
+  }
+  {
+    const { w, run } = people([bara, { ...bara, messages: [...bara.messages, them('dik moc'), me('a s kym jdes?')] }], { note: (x, n) => { if (n === 2) throw new Error('přetížené'); return null; } });
+    const lide = await run();
+    ok('když se zápis nepovede, staré poznámky i zbytek učení zůstanou', lide.length === 1 && lide[0].veci[0].co === 'má ples' && w.chats.length === 2 && w.hits.zapis_chyba === 1 && w.phone.style.zpravy.length === 2, [lide, w.hits]);
+  }
+  {
+    const lide = [{ id: 'aa', kde: [{ app: 'whatsapp', kdo: 'Bára', konec: '' }], veci: [{ co: 'má ples' }], at: new Date().toISOString() }];
+    const w = world({ row: { style: { samples: ['nekam ven asi'], text: 'Starý popis.', lide } }, read: async () => ({ messages: [them('uplne jiny chat dneska'), me('jeste nevim')] }) });
+    w.chats.push({ id: 1, chat: toText([them('kam pujdem'), me('nekam ven asi')]), reply: 'nic', whom: 'kamarad', outcome: null, sent: null });
+    await w.hold({ id: 7, reply: 'uvidime' });
+    ok('přepočítání staršího záznamu zápisník nesmaže', w.phone.style.v === 4 && JSON.stringify(w.phone.style.lide) === JSON.stringify(lide), w.phone.style);
+    const real = globalThis.setTimeout;
+    globalThis.setTimeout = (fn) => { real(fn, 0); return { unref() {} }; };
+    const old = world({ row: { style: { v: 4, text: 'Píšeš krátce.', lide } }, days: 365 });
+    old.L.cleanup();
+    globalThis.setTimeout = real;
+    await sleep(20);
+    ok('kdo blynkr dva měsíce nepoužil, tomu zápisník zmizí a styl zůstane', !('lide' in old.phone.style) && old.phone.style.text === 'Píšeš krátce.', old.phone.style);
+  }
 }
 
 // ---------- ukázkový chat z návodu ----------

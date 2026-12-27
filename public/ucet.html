@@ -94,7 +94,7 @@
     <div class="group">
       <label class="row"><span><b>Učit se, jak píšu</b><small>Odpovědi pak znějí čím dál víc jako ty.</small></span><input class="switch" id="learn-switch" type="checkbox" role="switch"></label>
       <div class="row ask" id="learn-ask" hidden>
-        <p>Vypnutím se smažou i&nbsp;uložené chaty, snímky a&nbsp;všechno, co se blynkr naučil. Vrátit to nejde.</p>
+        <p>Vypnutím se smažou i&nbsp;uložené chaty, snímky a&nbsp;všechno, co blynkr ví o&nbsp;tobě a&nbsp;o&nbsp;lidech, se kterými si píšeš. Vrátit to nejde.</p>
         <div class="two">
           <button class="btn danger" id="learn-off" type="button">Vypnout a&nbsp;smazat</button>
           <button class="btn" id="learn-keep" type="button">Nechat</button>
@@ -110,6 +110,14 @@
       <div class="row" id="learn-chats" hidden><span>Uložené chaty</span><span class="val" id="learn-count"></span></div>
     </div>
     <p class="under" id="learn-state" role="status"></p>
+  </section>
+
+  <!-- zápisník: koho si pamatuje a co o něm ví -->
+  <section class="set" id="people" aria-labelledby="people-h" hidden>
+    <h2 id="people-h">Koho si pamatuje</h2>
+    <ul class="group" id="people-list"></ul>
+    <button class="btn" id="people-all" type="button" hidden></button>
+    <p class="under" id="people-state" role="status"></p>
   </section>
 
   <p class="under again" id="again" hidden>Sem se vrátíš kdykoli: podrž tlačítko mimo chat, třeba na ploše.</p>
@@ -133,7 +141,7 @@
       <b>Nejdřív si ji přidej</b>
       <p id="setup-add-note">Otevře se appka Zkratky. Dole klepni na Přidat zkratku.</p>
       <a class="cta setup-add" id="setup-add" href="/zkratka">Přidat zkratku</a>
-      <p class="cta-note" data-billing hidden>Aby psal jako ty, ukládá si blynkr celé chaty i&nbsp;se jmény a&nbsp;snímkem obrazovky a&nbsp;my je čteme, ať ho zlepšíme. Vypneš to tady v&nbsp;nastavení.</p>
+      <p class="cta-note" data-billing hidden>Aby psal jako ty a&nbsp;pamatoval si, o&nbsp;čem s&nbsp;kým mluvíš, ukládá si blynkr celé chaty i&nbsp;se jmény a&nbsp;snímkem obrazovky a&nbsp;my je čteme, ať ho zlepšíme. Vypneš to tady v&nbsp;nastavení.</p>
     </div>
 
     <h3 class="setup-next">Pak ji dej na tlačítko nebo na záda telefonu</h3>

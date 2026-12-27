@@ -33,7 +33,7 @@ const claude = http.createServer(async (req, res) => {
   const props = body.output_config?.format?.schema?.properties || {};
   const textRound = !!props.za_uzivatele && !props.last;
   const mineRound = !!props.reply && !props.last && !textRound;
-  const task = textRound ? 'text' : props.last || mineRound ? 'reply' : props.names ? 'read' : props.style ? 'style' : '?';
+  const task = props.veci ? 'note' : textRound ? 'text' : props.last || mineRound ? 'reply' : props.names ? 'read' : props.style ? 'style' : '?';
   const first = body.messages.at(-1).content;
   const parts = Array.isArray(first) ? first : [{ type: 'text', text: first }];
   const image = parts.find((p) => p.type === 'image');
@@ -70,6 +70,7 @@ const claude = http.createServer(async (req, res) => {
     return send(200, msg({ kind: data.kind || 'chat', app: data.app || 'instagram', messages, names: data.names || [], private: data.private || false, title: data.title || '' }));
   }
   if (task === 'style') return send(200, msg(styleAnswer));
+  if (task === 'note') return send(200, msg({ veci: data.veci || [], stejny: data.stejny || '', dukaz: data.dukaz || '' }));
   if (task === 'text') {
     if (data.emptyAll) return send(200, msg({ za_uzivatele: 'nic', reply: '' }));
     if (data.smartFail && body.model.includes('sonnet')) return send(400, { type: 'error', error: { type: 'invalid_request_error', message: 'ne' } });
@@ -673,6 +674,34 @@ await sleep(150);
 await postJSON(E, '/api/learn', { t: tk, on: false });
 await sleep(1200);
 ok('vypnutí uprostřed přepisu: nic po něm nezůstane', (await chatsOf(idY)).length === 0 && (await phoneOf(idY)).style === null);
+
+// zápisník o lidech: co si z chatů pamatuje, je vidět v nastavení a jde to po jednom smazat
+{
+  const saved = () => (logs.E.match(/učení: uložený přepis/g) || []).length;
+  const chat = async (id, data) => { const n = saved(); const x = await e3(id, 'ok', data); await logged('E', /učení: uložený přepis/g, n + 1); return x; };
+  const karel = { title: 'Karel Dub', app: 'whatsapp', messages: [them('pujcim ti tu vrtacku'), me('super diky')], veci: [{ co: 'půjčí ti vrtačku', kdy: 'plati', den: '' }] };
+  const { id } = await chat(null, karel);
+  await chat(id, { title: 'Bára', app: 'whatsapp', messages: [them('v patek mam ples'), me('jee to si uzij')], veci: [{ co: 'má ples', kdy: 'plati', den: '' }] });
+  const t = await tokenFor(e3, id);
+  const people = async () => (await postJSON(E, '/api/account', { t })).body.learn.people;
+  const list = await people();
+  ok('nastavení ukazuje, koho si pamatuje a co o něm ví', list.length === 2 && list.map((x) => `${x.kdo}, ${x.kde.join()}: ${x.veci.join()}`).sort().join(' | ') === 'Bára, WhatsApp: má ples | Karel Dub, WhatsApp: půjčí ti vrtačku', list);
+  await chat(id, { ...karel, messages: [...karel.messages, them('ahoj')], situace: '[Karel Dub, WhatsApp] zdraví', reply: 'kdy se stavim pro tu vrtacku?' });
+  ok('…a při dalším chatu s ním to AI ví', replies().at(-1).text.includes('- Karel Dub (WhatsApp): půjčí ti vrtačku'), replies().at(-1).text.slice(0, 700));
+  const drop = (body) => postJSON(E, '/api/forget', body);
+  const who = list.find((x) => x.kdo === 'Karel Dub').id;
+  let x = await drop({ t: tamper(t), id: who });
+  ok('zapomenout člověka: podvržený lístek → 400', x.status === 400 && x.body.code === 'bad_token', x);
+  x = await drop({ t });
+  ok('…bez člověka → 400', x.status === 400 && x.body.code === 'bad_value', x);
+  x = await drop({ t, id: 'nikdo' });
+  ok('…neznámý člověk nic nesmaže', x.status === 200 && x.body.learn.people.length === 2, x);
+  x = await drop({ t, id: who });
+  ok('…zmizí jen on, i z databáze', x.status === 200 && x.body.learn.people.map((y) => y.kdo).join() === 'Bára' && (await phoneOf(id)).style.lide.length === 1 && x.body.learn.chats === 3, [x, (await phoneOf(id)).style]);
+  await chat(id, { ...karel, messages: [...karel.messages, them('ahoj'), them('jsi tam?')], veci: [] });
+  ok('…a AI o něm od té chvíle neví', !replies().at(-1).text.includes('vrtačku') && replies().at(-1).text.includes('má ples'), replies().at(-1).text.slice(0, 700));
+  ok('v logu serveru nejsou jména ani poznámky ze zápisníku', !/Karel Dub|Bára|vrtačku|má ples/.test(logs.E), logs.E.match(/.{40}(Karel Dub|Bára|vrtačku|má ples).{40}/)?.[0]);
+}
 
 // víc podržení naráz: přepisy jedné zkratky jdou po sobě a nic se neztratí
 const idM = (await e3(null, 'ok', { messages: [me('prvni vec')], readDelay: 200 })).id;

@@ -241,8 +241,8 @@ $('about-save').addEventListener('click', async () => {
 });
 
 /** Učení. l = null, když ho server ještě neumí (starší databáze). */
-const LEARN_ON = 'Ukládá se celý chat i se jmény a snímkem obrazovky. Čteme to i my, abychom blynkr zlepšovali. Chaty o zdraví, sexu, víře a politice a chaty s hesly nebo kartami se neukládají. Po roce se všechno smaže samo.';
-const LEARN_OFF = 'Teď se neukládá nic. Když učení zapneš, budou se ukládat celé chaty i se jmény a snímkem obrazovky.';
+const LEARN_ON = 'Ukládá se celý chat i se jmény a snímkem obrazovky a ke každému člověku pár poznámek, na co jde navázat. Čteme to i my, abychom blynkr zlepšovali. Chaty o zdraví, sexu, víře a politice a chaty s hesly nebo kartami se neukládají. Po roce se všechno smaže samo.';
+const LEARN_OFF = 'Teď se neukládá nic. Když učení zapneš, budou se ukládat celé chaty i se jmény a snímkem obrazovky a poznámky o lidech, se kterými si píšeš.';
 const REACTS = { vtip: 'Na vtip', smutne: 'Když si někdo stěžuje', radost: 'Na dobrou zprávu', flirt: 'Na flirt', domluva: 'Když se domlouváte', bezne: 'Když jen tak kecáte' };
 function renderLearn(l) {
   $('learn').hidden = !l;
@@ -264,6 +264,45 @@ function renderLearn(l) {
   }));
   $('learn-reacts').hidden = !$('learn-reacts').childElementCount;
   $('learn-state').textContent = nbsp(l.on ? LEARN_ON : LEARN_OFF);
+  renderPeople(l.people || []);
+}
+
+/** Zápisník: koho si pamatuje a co o něm ví. Vymazat jde každý zvlášť. */
+const PEOPLE = 'Zapisuje si jen to, na co jde za pár dní navázat, třeba pohovor v pondělí nebo co jste si slíbili. Kdo se dva měsíce neozve, zmizí odsud sám.';
+const FEW = 4; // kolik lidí je vidět, než si je člověk rozbalí všechny
+let everyone = false;
+function renderPeople(people) {
+  $('people').hidden = !people.length;
+  $('people-list').replaceChildren(...(everyone ? people : people.slice(0, FEW)).map((p) => {
+    const make = (tag, text, name) => { const e = document.createElement(tag); e.textContent = text; if (name) e.className = name; return e; };
+    const [li, about, off] = [make('li', '', 'row person'), make('span', ''), make('button', 'Zapomenout', 'forget')];
+    about.append(make('b', p.kdo));
+    if (p.kde.length) about.append(make('small', p.kde.join(', ').replace(/, ([^,]+)$/, ' a $1')));
+    for (const v of p.veci) about.append(make('span', nbsp(v.charAt(0).toUpperCase() + v.slice(1)), 'thing'));
+    off.type = 'button';
+    off.setAttribute('aria-label', `Zapomenout, co víš o: ${p.kdo}`);
+    off.addEventListener('click', () => dropPerson(p, off));
+    li.append(about, off);
+    return li;
+  }));
+  $('people-all').hidden = everyone || people.length <= FEW;
+  $('people-all').textContent = `Ukázat všechny (${people.length})`;
+  $('people-state').textContent = nbsp(PEOPLE);
+}
+$('people-all').addEventListener('click', () => { everyone = true; renderPeople(account.learn.people); });
+/** První klepnutí se zeptá, druhé vymaže. Smazané poznámky vrátit nejde. */
+async function dropPerson(p, btn) {
+  if (!btn.classList.contains('sure')) {
+    btn.classList.add('sure');
+    btn.textContent = 'Opravdu smazat?';
+    setTimeout(() => { if (btn.isConnected && !btn.disabled) { btn.classList.remove('sure'); btn.textContent = 'Zapomenout'; } }, 4000);
+    return;
+  }
+  btn.disabled = true;
+  const r = await post('api/forget', { id: p.id });
+  if (r.ok && r.data.learn) { sfx.tick(); renderLearn(r.data.learn); $('people-state').textContent = nbsp(`Hotovo. O člověku ${p.kdo} už nic nevím.`); return; }
+  renderPeople(account.learn.people);
+  $('people-state').textContent = why(r, 'Teď to smazat nejde.');
 }
 
 async function load() {
