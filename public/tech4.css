@@ -267,7 +267,6 @@ html:not(.on) .foot-row { margin-top: 28px; }
 @media (hover: hover) { .night :is(.hero, #stA) .btn:hover { background: #D9E6EE; } }
 #set { touch-action: pan-y pinch-zoom; } /* tah do strany otáčí telefonem, svislý posouvá stránku */
 .can-spin #set { cursor: grab; }
-.can-tap #set { cursor: pointer; }
 .spinning, .spinning * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 .tag:not(.off) { pointer-events: auto; cursor: pointer; touch-action: manipulation; }
 .tag span { transition: transform 0.22s var(--spring), background-color 0.18s, color 0.18s, box-shadow 0.22s; }

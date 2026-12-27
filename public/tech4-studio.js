@@ -3,8 +3,6 @@
 // Aby displej přesně seděl, vrací screenMatrix() matici pro CSS.
 // Jednotky: body obrazovky. Osy jako v CSS: x doprava, y dolů, z k divákovi. Kamera stojí v bodě (0, 0, f), střed obrazovky je (0, 0).
 
-import { createBubbles } from './tech4-bubliny.js';
-
 export const SCREEN = { w: 402, h: 874, r: 62 };     // obrazovka v bodech iOS (zůstává kvůli přesnému překryvu HTML)
 const BORDER = 9.5;                                  // tenký rámeček iPhone 18 Pro Max (černý rámeček + kov)
 const W = SCREEN.w + 2 * BORDER, H = SCREEN.h + 2 * BORDER, D0 = 45;
@@ -144,29 +142,24 @@ float barrel(vec3 p, vec3 n, float f, float ax){
   float x = ax / uSize, pool = exp(-x * x * 0.7), el = atan(r.y, r.z);
   return 0.34 + 0.60 * max(dot(n, normalize(vec3(0.0, 0.50, 0.87))), 0.0) + 0.10 * pool + (0.05 + 0.13 * pool) * exp(-(el - 0.95) * (el - 0.95) * 5.0);
 }`;
-// kam ve studiu míří paprsek daným bodem obrazovky; up: 0 stěna, 1 podlaha, mezi tím oblý přechod
-const POINT = `
-vec3 point(vec2 q, out float up){
-  float k = (uF + uZw) / uF, yw = q.y * k; vec3 p = vec3(q.x * k, yw, -uZw); up = 0.0;
-  float cy = uY - uRc, cz = -uZw + uRc;
-  if (yw > cy) {
-    float t = uY / max(q.y, 1e-3), z = uF - uF * t; // paprsek nad obzorem podlahu nikdy netrefí
-    if (z > cz) { p = vec3(q.x * t, uY, z); up = 1.0; }
-    else {
-      vec2 d = normalize(vec2(q.y, -uF)), c = vec2(-cy, uF - cz);
-      float b = dot(c, d), e = -b + sqrt(max(b * b - dot(c, c) + uRc * uRc, 0.0));
-      vec2 h = vec2(0.0, uF) + d * e; p = vec3(q.x * (uF - h.y) / uF, h.x, h.y); up = clamp((h.x - cy) / uRc, 0.0, 1.0);
-    }
-  }
-  return p;
-}`;
 // studio: stěna, oblý přechod a podlaha
 const RVS = `${HEAD}uniform vec2 uHalf; uniform float uZoom; out vec2 vQ;
 void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2.0 - 1.0; vQ = vec2(p.x, -p.y) * uHalf / uZoom; gl_Position = vec4(p, 0.0, 1.0); }`;
 const RFS = `${HEAD}in vec2 vQ; out vec4 o; uniform float uWhite; uniform vec4 uFlat; uniform sampler2D uMask; uniform vec2 uPx;
-${PAINT}${ROOM}${POINT}
+${PAINT}${ROOM}
 void main(){
-  light(); float up; vec3 p = point(vQ, up);
+  light();
+  float k = (uF + uZw) / uF, yw = vQ.y * k, up = 0.0; vec3 p = vec3(vQ.x * k, yw, -uZw);
+  float cy = uY - uRc, cz = -uZw + uRc;
+  if (yw > cy) {
+    float t = uY / max(vQ.y, 1e-3), z = uF - uF * t; // paprsek nad obzorem podlahu nikdy netrefí
+    if (z > cz) { p = vec3(vQ.x * t, uY, z); up = 1.0; }
+    else { // oblouk mezi stěnou a podlahou
+      vec2 d = normalize(vec2(vQ.y, -uF)), c = vec2(-cy, uF - cz);
+      float b = dot(c, d), q = -b + sqrt(max(b * b - dot(c, c) + uRc * uRc, 0.0));
+      vec2 h = vec2(0.0, uF) + d * q; p = vec3(vQ.x * (uF - h.y) / uF, h.x, h.y); up = clamp((h.x - cy) / uRc, 0.0, 1.0);
+    }
+  }
   float l = studio(p, up), w = smoothstep(0.62, 1.12, l), m = texture(uMask, gl_FragCoord.xy * uPx).r; l = dim(l * (1.0 - 0.70 * Q * m), p, up);
   vec3 snow = mix(vec3(0.80, 0.905, 0.955), vec3(1.0), w) * mix(vec3(1.0), vec3(0.865, 0.925, 0.955), up * up * (3.0 - 2.0 * up) * smoothstep(0.62, 0.0, (p.z + uZw) / uSize));
   vec3 c = mix(enc(paint(l)), snow * (1.0 - m * vec3(0.62, 0.47, 0.40)), uWhite);
@@ -418,12 +411,11 @@ export function createStudio(canvas) {
     return { p, u };
   };
   let room, letter, cast, drum, shade, glass, main, mesh, vao, empty, mask, under, lost = false, maskClean = false;
-  const pile = createBubbles({ gl, compile, HEAD, PAINT, POINT, RVS });
   const soft = { on: false, ok: 0, f: null, w: 0, h: 0 }; // plátno s vyhlazenými hranami, viz softer(); ok: 0 ještě nezkoušeno, 1 umí, -1 neumí
   const abc = { E: 0, tex: null, g: new Map(), rows: [], img: null, size: [1, 1], h: 1, base: 0, ctx: document.createElement('canvas').getContext('2d') };
   const buffer = (type, data) => { gl.bindBuffer(type, gl.createBuffer()); gl.bufferData(type, data, gl.STATIC_DRAW); };
   const init = () => {
-    room = compile(RVS, RFS); letter = compile(LVS, LFS); cast = compile(CVS, CFS); drum = compile(RVS, DFS); shade = compile(SVS, SFS); glass = compile(RVS, GFS); main = compile(VS, FS); pile.init(innerWidth > 900);
+    room = compile(RVS, RFS); letter = compile(LVS, LFS); cast = compile(CVS, CFS); drum = compile(RVS, DFS); shade = compile(SVS, SFS); glass = compile(RVS, GFS); main = compile(VS, FS);
     mesh = mesh || buildPhone();
     vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     buffer(gl.ARRAY_BUFFER, mesh.v); buffer(gl.ELEMENT_ARRAY_BUFFER, mesh.i);
@@ -536,7 +528,7 @@ export function createStudio(canvas) {
   }
   const quad = () => gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   return {
-    alphabet, texts: pile.texts,
+    alphabet,
     /** Rozměry znaku a slova v násobcích velikosti písma. */
     set(word, track = -0.032) {
       const at = widths(word);
@@ -588,9 +580,9 @@ export function createStudio(canvas) {
      * letters = [{ ch, on: 0 stojí na podlaze | 1 na stěně | 2 na válci, x, s, k, h, lean, sy, sx, ink: [r, g, b, nátěr], alpha, part: [od, do], turn: [cos, sin, x, y], z }]: x účaří,
      * part = jen pruh znaku (háček bez písmene), turn = otočení kolem bodu, z = vlastní hloubka místo r.stand,
      * s = výška účaří nad podlahou, na stěně y, na válci délka oblouku od nejbližšího místa; k a h = šířka a výška písma (na stěně jde výška dolů, h < 0)
-     * s = poloha telefonu nebo null, heap = hromada zpráv (tech4-lavina.js) nebo null
+     * s = poloha telefonu nebo null
      */
-    render(r, letters, s, heap) {
+    render(r, letters, s) {
       if (lost) return;
       const half = [vw / 2, vh / 2], L = r.lamp || [0, 0, 0, 0, 0, 0, 1], D = r.drum, lens = D && r.glass?.k > 0.001 ? r.glass : null;
       const dw = canvas.width / vw, wv = r.wave ? [r.wave[0] * dw, canvas.height - r.wave[1] * dw, r.wave[2] * dw, r.wave[3] * dw] : [0, 0, 0, 1], deep = r.deep ?? 0.1, sun = r.sun || [0, 0], day = r.wave ? Math.min(1, r.wave[2] / (0.6 * vh)) : 0, low = r.wave ? (1 - Math.min(1, r.wave[2] / (1.25 * Math.max(vw * 0.6, vh)))) ** 1.6 : 0; // low: světlo je ještě nízko u tlačítka, stín je dlouhý
@@ -619,25 +611,23 @@ export function createStudio(canvas) {
         gl.uniform4f(u.uAt, l.x, l.s, l.k, l.h ?? l.k); gl.uniform3f(u.uForm, l.lean || 0, l.sy ?? 1, l.sx ?? 1);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 2 * (ROWS + 1));
       };
-      const full = heap?.n > 0; if (full) pile.shadows(heap, sun);
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(empty); gl.activeTexture(gl.TEXTURE0);
       // stíny slov: všechny do jedné masky, kde se překrývají, platí ten tmavší
       if (!D) {
         const casting = letters, mw = Math.ceil(canvas.width / 3), mh = Math.ceil(canvas.height / 3);
         if (mask.w !== mw || mask.h !== mh) { sized(mask, mw, mh, gl.R8); maskClean = false; }
-        if (casting.length || full || !maskClean) {
+        if (casting.length || !maskClean) {
           gl.bindFramebuffer(gl.FRAMEBUFFER, mask.f); gl.viewport(0, 0, mw, mh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-          if (full) { pile.ground(heap, scene); gl.bindVertexArray(empty); }
           if (casting.length) {
             gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.useProgram(cast.p); scene(cast); gl.uniform1f(cast.u.uE, E); gl.bindTexture(gl.TEXTURE_2D, abc.tex);
             for (const l of casting) { gl.uniform1f(cast.u.uKind, l.on || 0); gl.uniform1f(cast.u.uFoot, l.part ? 0 : 1); strip(cast, l, l.on ? 0.3 : 0.26); }
             gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
           }
-          maskClean = !casting.length && !full;
+          maskClean = casting.length === 0;
         }
       }
       if (lens) sized(under, canvas.width, canvas.height, gl.RGBA8);
-      const fine = (soft.on || (full && heap.smooth)) && soft.ok >= 0 && s && !lens; // zprávy mají hrany vyhlazené i za letu
+      const fine = soft.on && soft.ok >= 0 && s && !lens;
       if (fine) softer(canvas.width, canvas.height); else gl.bindFramebuffer(gl.FRAMEBUFFER, lens ? under.f : null);
       gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT | (lens ? 0 : gl.DEPTH_BUFFER_BIT));
       const back = D ? drum : room;
@@ -679,12 +669,10 @@ export function createStudio(canvas) {
       gl.uniform2f(main.u.uHalf, ...half); gl.uniform1f(main.u.uPress, s.press || 0); gl.uniform1f(main.u.uLit, r.lit); gl.uniform2f(main.u.uSun, ...sun); gl.uniform1f(main.u.uDeep, deep); gl.uniform4f(main.u.uWave, ...wv); gl.uniform1f(main.u.uWhite, r.white || 0);
       gl.uniform1f(main.u.uNight, s.night || 0); gl.uniform1f(main.u.uSheen, s.sheen ?? 1);
       gl.drawElements(gl.TRIANGLES, mesh.i.length, gl.UNSIGNED_SHORT, 0);
-      if (full) pile.draw({ ...heap, hit: [heap.hit[0] * dw, canvas.height - heap.hit[1] * dw, heap.hit[2] * dw, heap.hit[3] * dw] }, scene, { R: rotation(s.rx, s.ry, s.rz), at: [s.x, s.y, s.z || 0, s.k], box: [W / 2, H / 2, 90, D0 / 2] });
       gl.bindVertexArray(null);
       if (!fine) return;
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); // hloubka už potřeba není, ať ji telefon neukládá
-      gl.blitFramebuffer(0, 0, soft.w, soft.h, 0, 0, soft.w, soft.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      if (!soft.ok) { soft.ok = gl.getError() ? -1 : 1; if (soft.ok < 0) this.render(r, letters, s, heap); } // kdyby to prohlížeč neuměl, nakreslí se obraz postaru
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, soft.w, soft.h, 0, 0, soft.w, soft.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (!soft.ok) { soft.ok = gl.getError() ? -1 : 1; if (soft.ok < 0) this.render(r, letters, s); } // kdyby to prohlížeč neuměl, nakreslí se obraz postaru
     },
   };
 }
