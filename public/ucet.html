@@ -27,14 +27,15 @@
     <div class="in">
   <section class="pay" aria-live="polite">
     <p class="banner" id="banner" hidden></p>
+    <div class="duo">
+      <h1 id="acc-h">Nastavení</h1>
       <!-- maskot reaguje na stav pohybem (ucet.js) -->
       <span class="mood chromik" id="mood" aria-hidden="true"><img src="img/logo.webp" width="320" height="320" alt=""></span>
-    <h1 id="acc-h">Nastavení</h1>
+    </div>
     <p class="lead" id="acc-lead">Načítám…</p>
 
     <!-- stav: odpovědi zdarma, nebo předplatné -->
     <div id="state" hidden>
-      <p class="bal-label" id="state-label"></p>
       <p class="bal" id="state-big"></p>
       <p class="bal-small" id="state-small"></p>
       <div class="meter" id="meter" aria-hidden="true" hidden></div>
@@ -44,16 +45,11 @@
 
     <!-- předplatné, když odpovědi zdarma došly -->
     <div id="plan" hidden>
-      <p class="price" id="plan-price"><b id="price-big"></b><span id="price-unit"></span></p>
+      <p class="bal" id="price-big"></p>
+      <p class="bal-small" id="price-unit"></p>
       <button class="cta" id="pay-btn" type="button">Předplatit</button>
       <p class="cta-note" id="pay-note">Platí se kartou přes Stripe.</p>
-      <div class="group">
-        <ul class="checks">
-          <li>Odpověď pokaždé, když podržíš tlačítko</li>
-          <li>Píše tvým stylem a&nbsp;v&nbsp;tónu chatu</li>
-          <li id="plan-cancel" hidden>Zrušíš kdykoli tady v&nbsp;nastavení</li>
-        </ul>
-      </div>
+      <p class="cta-note" id="plan-inv" hidden><a href="#invite"></a></p>
     </div>
   </section>
     </div>

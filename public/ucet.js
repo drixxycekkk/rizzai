@@ -83,6 +83,23 @@ const expired = () => { forget(); return showLogin('Odkaz vypršel', 'Nový si o
 // ---------- vykreslení ----------
 let account = null;
 
+/** Velké slovo na lesklé podlaze: odraz je kopie stejného textu (site.css). */
+function big(el, text) {
+  el.textContent = nbsp(text);
+  el.dataset.t = el.textContent;
+  el.hidden = !text;
+  el.classList.toggle('low', /[gjpqy,]/.test(text));
+}
+/** Velké slovo vyplní šířku sloupce, krátké ale nepřeroste. */
+function fitBig() {
+  for (const el of document.querySelectorAll('.bal')) {
+    el.style.fontSize = '100px';
+    const wide = el.offsetWidth; // 0 = schované
+    el.style.fontSize = wide ? `${Math.min(96, Math.floor((el.parentElement.clientWidth / wide) * 1000) / 10)}px` : '';
+  }
+}
+addEventListener('resize', fitBig);
+
 /** Řádek s akcí v kartě se stavem: předplatit, spravovat, opravit platbu. */
 function go(label, note, action) {
   $('state-go').hidden = !label;
@@ -100,25 +117,23 @@ function render(a) {
   const due = a.plus && a.status === 'past_due';
   const ended = over && ['canceled', 'unpaid', 'incomplete_expired'].includes(a.status);
 
-  if (ended) head('Předplatné skončilo', 'Obnovit ho můžeš tady, stačí pár klepnutí.', 'sok');
-  else if (over) head('Odpovědi zdarma došly', viaWeb ? 'S předplatným ti odepíšu na každý screenshot.' : 'S předplatným ti tlačítko odepíše pokaždé, když ho podržíš.', 'sok');
-  else head('Nastavení', '', due ? 'sok' : 'klid');
-
-  // Nahoře je místo nadpisu rovnou stav, velký jako zůstatek na účtu.
-  $('acc-h').classList.toggle('sr-only', !over);
-
-  // Stav. Bez předplatného a bez odpovědí zdarma říká všechno nadpis, karta by se jen opakovala.
-  $('state').hidden = over;
-  $('state-big').classList.toggle('warn', due);
-  const say = (label, big, small) => {
-    $('state-label').textContent = label;
-    $('state-big').textContent = nbsp(big);
+  // Nadpis, velké slovo a text pod ním se čtou jako jedna věta: „Všechny další dohromady stojí“ „10 Kč“ „měsíčně“.
+  const [amount, ...every] = (a.price || '').split(' '); // „10 Kč měsíčně“: uvnitř částky je pevná mezera
+  const often = every.join(' ');
+  const gone = a.replies ? `${a.replies} ${odpovedi(a.replies)} zadarmo ${zbyva(a.replies) === 'Zbývají' ? 'jsou' : 'je'} pryč.` : 'Odpovědi zadarmo jsou pryč.';
+  const wrote = a.replies ? ` Zatím za tebe odepsal ${a.replies === 1 ? 'jednou' : `${a.replies}krát`}.` : '';
+  const say = (h, word, small, mood = 'klid') => {
+    head(h, '', mood);
+    big($('state-big'), word);
     $('state-small').textContent = nbsp(small);
   };
-  if (due) say('Předplatné', 'Platba se nepovedla', 'Oprav platební kartu, jinak předplatné skončí.');
-  else if (a.plus && a.ending && a.until) say('Předplatné běží do', dayMonth(a.until), `Je zrušené, takže se už neobnoví. Odpovědí celkem: ${a.replies}.`);
-  else if (a.plus) say('Předplatné', 'Běží', `${a.until ? `Obnoví se ${date(a.until)}. ` : ''}Odpovědí celkem: ${a.replies}.`);
-  else say(`Zdarma ti ${zbyva(a.freeLeft).toLowerCase()}`, `${a.freeLeft} ${odpovedi(a.freeLeft)}`, `Pak předplatné${a.price ? ` za ${a.price}` : ''}.`);
+  $('state').hidden = over;
+  if (ended) head('Předplatné skončilo', `Od teď zase odepisuješ ručně.${amount ? ' Zpátky to vrátíš za' : ''}`, 'sok');
+  else if (over) head('Tak tě to chytlo', `${gone} ${amount ? 'Všechny další dohromady stojí' : 'Dál to jede s předplatným.'}`, 'sok');
+  else if (due) say('Platba se nepovedla', '', 'Oprav platební kartu, jinak předplatné skončí.', 'sok');
+  else if (a.plus && a.ending && a.until) say('Předplatné běží do', dayMonth(a.until), `Je zrušené, samo se neobnoví.${wrote}`);
+  else if (a.plus) say('Předplatné', 'Běží', `${a.until ? `Obnoví se ${date(a.until)}.` : ''}${wrote}`.trim());
+  else say(`Zadarmo ti ${zbyva(a.freeLeft).toLowerCase()}`, `${a.freeLeft} ${odpovedi(a.freeLeft)}`, amount ? `Pak všechny další dohromady stojí ${a.price}.` : 'Pak to jede s předplatným.');
   if (a.plus && a.canManage) go(due ? 'Opravit platbu' : 'Spravovat předplatné', 'Zrušení, karta a faktury ve Stripu.', 'portal');
   else if (a.plus) go();
   else go('Předplatit už teď', '', 'pay');
@@ -134,13 +149,11 @@ function render(a) {
 
   // předplatné
   $('plan').hidden = !over;
-  const [amount, ...every] = (a.price || '').split(' '); // „10 Kč měsíčně“: uvnitř částky je pevná mezera
-  $('price-big').textContent = amount;
-  $('price-unit').textContent = every.join(' ');
-  $('plan-price').hidden = !a.price;
-  $('plan-cancel').hidden = !a.manage;
-  $('pay-btn').textContent = ended ? 'Obnovit předplatné' : 'Předplatit';
+  big($('price-big'), amount);
+  $('price-unit').textContent = nbsp([often && `${often}.`, a.manage && 'Zrušíš to kdykoliv tady v nastavení.'].filter(Boolean).join(' '));
+  $('pay-btn').textContent = `${ended ? 'Obnovit' : 'Předplatit'}${amount ? ` za ${amount}` : ''}`;
 
+  fitBig();
   $('newer').hidden = viaWeb || !query.has('nova');
   if (query.get('nova') === '2') { $('newer-what').textContent = 'Je rychlejší.'; $('newer-a').href = '/navod?nova=2'; } // už má blynkr, jen starší
   if (a.invite !== undefined) renderInvite(a.invite, over);
@@ -155,9 +168,11 @@ const kamaradi = (n) => (n === 1 ? 'kamarád' : n >= 2 && n <= 4 ? 'kamarádi' :
 function renderInvite(i, over) {
   invite = i;
   $('invite').hidden = !i;
+  $('plan-inv').hidden = !i || !over;
   if (!i) return;
-  $('inv-h').textContent = over ? 'Nebo pozvi kamaráda' : 'Pozvi kamaráda';
-  $('inv-p').textContent = nbsp(`Ty dostaneš ${i.me} ${odpovedi(i.me)}, kamarád ${i.friend} navíc.${i.off ? ` S předplatným máš k tomu slevu ${i.off} % na další platbu.` : ''}`);
+  $('plan-inv').firstElementChild.textContent = nbsp(`Nebo pozvi kamaráda a máš ${i.me} zadarmo`);
+  $('inv-h').textContent = nbsp(over ? 'Nebo to pošli někomu, kdo ti dluží odpověď' : 'Pošli to někomu, kdo ti dluží odpověď');
+  $('inv-p').textContent = nbsp(`Dostaneš ${i.me} ${odpovedi(i.me)} zadarmo. Kamarád ${i.friend} navíc a už žádnou výmluvu.${i.off ? ` S předplatným máš k tomu slevu ${i.off} % na další platbu.` : ''}`);
   if (!$('inv-qr').src) $('inv-qr').src = `/qr.svg?p=${i.code}`;
   const got = [];
   if (i.claimed) got.push(`Od kamaráda máš ${i.friend} ${odpovedi(i.friend)} navíc.`);
@@ -393,5 +408,10 @@ if (!token) {
 
 function paid() {
   sfx.chime();
-  head('Hotovo, předplatné máš', viaWeb ? 'Nahraj další screenshot.' : 'Vrať se do chatu a podrž tlačítko.', 'smich');
+  head('Předplatné máš', '', 'smich');
+  big($('state-big'), 'Hotovo');
+  $('state-small').textContent = nbsp(`${viaWeb ? 'Nahraj další screenshot.' : 'Vrať se do chatu a podrž tlačítko.'} Někdo tam pořád čeká.`);
+  go(); // spravovat ho jde kdykoliv jindy, teď je na řadě chat
+  if (account.canManage) $('go-note').textContent = nbsp('Zrušit to jde kdykoliv tady v nastavení.');
+  fitBig();
 }

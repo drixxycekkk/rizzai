@@ -553,21 +553,13 @@ h1:focus { outline: 0; }
 .mood { width: 132px; margin: 12px auto 30px; }
 .pay h1:not(.sr-only) { font-size: 42px; }
 .pay .lead { margin-top: 12px; font-size: 18px; }
-.bal-label { margin: 0; font-size: 17px; font-weight: 500; }
 .bal { margin: 4px 0 0; font: 600 60px/1.04 var(--font-d); letter-spacing: -0.038em; text-wrap: balance; }
-.bal.warn { font-size: 40px; letter-spacing: -0.04em; }
 .bal-small { margin: 8px 0 0; font-size: 16px; text-wrap: balance; }
 .pay .lead:not([hidden]) ~ #state { margin-top: 30px; }
 .pay .cta { margin-top: 22px; min-height: 50px; padding: 0 26px; }
 .meter { display: flex; justify-content: center; gap: 6px; margin-top: 18px; }
 .meter i { width: 32px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.32); }
 .meter .on { background: #fff; }
-.price { margin: 26px 0 20px; }
-.price b { display: block; font: 600 68px/1 var(--font-d); letter-spacing: -0.04em; }
-.price span { display: block; margin-top: 4px; font-size: 17px; font-weight: 500; }
-#plan .group { color: var(--fg); text-align: left; }
-#plan .cta { width: 100%; min-height: 56px; margin: 0 0 14px; }
-#plan .cta-note { margin: 0 0 20px; }
 .settings .rest { position: relative; z-index: 5; padding-bottom: max(40px, env(safe-area-inset-bottom)); }
 .settings .rest section { margin-top: 36px; }
 /* bez odkazu ze zkratky je pod nadpisem jen karta s postupem: leží přes hranu modré */
@@ -793,7 +785,7 @@ html { scroll-behavior: smooth; }
 #setup { scroll-margin-top: 24px; }
 ::selection { background: #000; color: var(--blue); }
 .word { font-weight: 800; font-stretch: 125%; letter-spacing: -0.03em; }
-h1, h2, .bal, .price b, .drag .desk::after { font-weight: 800; font-stretch: 125%; letter-spacing: -0.04em; line-height: 0.97; }
+h1, h2, .bal, .drag .desk::after { font-weight: 800; font-stretch: 125%; letter-spacing: -0.04em; line-height: 0.97; }
 .top-link { background: rgba(0, 0, 0, 0.08); color: #000; font-weight: 600; transition: background-color 0.2s, transform 0.22s var(--spring); }
 .top-link:hover { background: rgba(0, 0, 0, 0.14); }
 .top-link:active { transform: scale(0.96); }
@@ -849,10 +841,37 @@ label.row { transition: background-color 0.16s; }
 .room .top-link:hover { background: #3A3A3F; }
 
 @media (min-width: 920px) {
-  .settings .in.bar { max-width: 1160px; padding-left: 40px; padding-right: 40px; }
   .settings .brand { min-height: 92px; }
-  .settings .in:not(.bar) { max-width: 540px; }
+  .settings .in { max-width: 540px; }
 }
+
+/* nahoře jako ve studiu na úvodní stránce: černý nadpis vlevo, pod ním obří bílé slovo na lesklé podlaze */
+.settings .top { padding-bottom: 44px; text-align: left; }
+.duo { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.duo h1 { flex: 1; min-width: 0; padding-bottom: 0.08em; }
+.pay h1:not(.sr-only) { font-size: 40px; }
+.settings .mood { flex: none; width: 96px; margin: 0; }
+.pay .lead { margin-top: 14px; font-size: 18px; text-wrap: pretty; }
+.pay .lead:not([hidden]) ~ #state { margin-top: 0; }
+.pay .bal { position: relative; z-index: 0; width: max-content; margin: 20px 0 0 -0.03em; color: #fff; font-size: 60px; line-height: 0.86; letter-spacing: -0.045em; white-space: nowrap; text-shadow: 0.04em 0.07em 0.12em rgba(0, 52, 82, 0.2), 0.012em 0.02em 0.03em rgba(0, 52, 82, 0.12); }
+/* odraz na podlaze: stejný text vzhůru nohama, u podlahy nejsilnější; slova s „p“ nebo „y“ stojí na jejich nožičce */
+.pay .bal::after { content: attr(data-t); content: attr(data-t) / ''; position: absolute; left: 0; top: 0.735em; z-index: -1; opacity: 0.3; text-shadow: none; transform: scaleY(-1); -webkit-mask-image: linear-gradient(transparent 46%, #000 94%); mask-image: linear-gradient(transparent 46%, #000 94%); pointer-events: none; }
+.pay .bal.low::after { top: 0.93em; }
+.pay .bal-small { position: relative; margin: 26px 0 0; font-size: 18px; font-weight: 500; line-height: 1.34; text-wrap: pretty; }
+.pay .bal[hidden] + .bal-small { margin-top: 14px; }
+.pay .bal.low + .bal-small { margin-top: 36px; }
+.pay .meter { justify-content: flex-start; }
+.pay .cta-note { font-size: 15px; }
+#plan .cta { width: 100%; min-height: 60px; margin: 24px 0 0; font-size: 18px; }
+#plan .cta-note { margin: 14px 0 0; }
+#plan-inv a { color: inherit; font-weight: 600; text-underline-offset: 3px; }
+@media (max-width: 350px) { .pay h1:not(.sr-only) { font-size: 34px; } .settings .mood { width: 78px; } }
+.settings .brand-link img { display: none; } /* maskot stojí hned pod ním velký */
+.settings .invite { align-items: stretch; padding: 30px 24px 24px; text-align: left; }
+.settings .rest .invite h2 { font-size: 30px; }
+.settings .invite p { margin-top: 14px; text-wrap: pretty; }
+.settings .invite .code { align-self: center; }
+.settings .invite .cta, .settings .invite .btn { max-width: none; }
 
 /* návod na nastavení zkratky v /nastaveni */
 .setup-card { padding: 20px; }
