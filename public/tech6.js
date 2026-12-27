@@ -7,6 +7,7 @@ import { BODY, createStudio, screenMatrix, project, rotation, SCREEN, ACTION } f
 import { sfx } from './tech6-audio.js';
 import { measure } from './tech6-displej.js';
 import { dvojice } from './tech6-dva.js';
+import { lezici } from './tech6-lezi.js';
 
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement, body = document.body;
@@ -56,6 +57,9 @@ const winE = { el: $('sEnd'), cam: $('sEnd').querySelector('.cam'), word: $('end
 let studio = null;
 try { studio = createStudio(canvas); } catch { studio = null; }
 if (!studio) html.classList.add('no3d');
+// kdekoliv: telefon leží displejem dolů ve tmě. Bez 3D zůstává vějíř fotek, ve 3D jsou stejné fotky tapety, které telefon ukáže, když vyskočí.
+const lezi = studio ? lezici({ studio, displej: $('dn'), karty: ['c0', 'c1', 'c3'].map($), zvuk: (co) => { if (co === 'bzuk') sfx.buzz(); else if (co === 'dopad') sfx.click(true); else sfx.chime(); } }) : null;
+if (lezi) { $('dn').append($('c0'), $('c1'), $('c3')); $('dnB').addEventListener('click', () => lezi.tuk()); }
 
 // ---------- slova ve studiu ----------
 // Ploché písmo: na počítači stojí na podlaze a vrhá měkký stín, na mobilu je natřené na stěně. Každé písmeno jede za scrollem na vlastní pružině: v rozjezdu se nakloní jako kurzíva,
@@ -338,7 +342,7 @@ function buildLift() {
 
 // ---------- rozvržení ----------
 const L = { vw: 1, vh: 1, sh: 1, m: false, U: 1, f: 1 }, sWhom = $('sWhom'), talk = $('sTalk');
-const SAY = ['Drž', 'Čte', 'Píše', 'Pošli'], WHERE = 'v posteli, ve vaně, na rande, u moře', ALPHABET = `${SAY.join('')}${WHERE}Mmuzavecrxd.ůžč${more?.dataset.abc || ''}`;
+const SAY = ['Drž', 'Čte', 'Píše', 'Pošli'], ALPHABET = `${SAY.join('')}Mmuzavecrxd.ůžč${more?.dataset.abc || ''}`;
 const P = []; // polohy telefonu na zastávkách 0–4
 const F = {}; // telefonní a fotografické kompozice
 const pose = (x, y, k, rx, ry, rz) => ({ x, y: y + L.cy, z: 0, k, rx: rx * rad, ry: ry * rad, rz: rz * rad, f: L.f });
@@ -375,7 +379,7 @@ set.append(probe);
 const gear = { k: 1, t: [], was: 0, skip: 20, held: false };
 // telefon kreslí za pohybu dva body na bod stránky; když se obraz zastaví, dokreslí se jednou v plném rozlišení displeje
 let fine = false, fineT = 0;
-function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m && fine ? 3 : 2) * (L.m && fine ? 1 : gear.k), L.m && fine); }
+function sharp() { if (studio) studio.resize(L.vw, L.vh, Math.min(devicePixelRatio || 1, L.m && fine ? 3 : 2) * (L.m && fine ? 1 : gear.k), L.m && (fine || stageNow === 'where')); } // na stole je telefon světlý obrys ve tmě, tam se hrany vyhlazují pořád
 /** Volá se v každém kroku smyčky před kreslením. Když obraz stojí, `again` ho za chvilku nakreslí ostřeji. */
 function detail(still, again) {
   if (!L.m || !studio) return;
@@ -479,6 +483,8 @@ function layout() {
   winP.card = cardPhoto(winP, F.cards[4], 0.62, 0.62);
   winB.dx = tall ? winB.w * 0.075 - winB.wx : 0; // na malé kartě se slovo posune, ať ho nezakryje sousední karta
 
+  { const pod = head.offsetTop + head.offsetHeight + (m ? 10 : 24); lezi?.zmer({ vw, vh, sh, m, f: L.f, top: pod }); if (m) $('dnB').style.setProperty('--dnt', px(pod)); }
+
   document.querySelectorAll('.drop').forEach(sizeDrop);
   F.bub = studio ? dotBox() : { x: vw / 2 - 10, y: sh * 0.62, w: 20, h: 20, r: 10 };
   lift.style.setProperty('--nf', px(clamp(14.5 / P[2].k, 15.5, 22)));
@@ -487,7 +493,7 @@ function layout() {
 function layoutLetters(m, edge) {
   const { vw, vh, sh } = L, fit = (row, w, max) => Math.min(w / row.wide, max);
   if (!G.say.length) {
-    G.say = SAY.map((t) => letters(t)); G.where = letters(WHERE);
+    G.say = SAY.map((t) => letters(t));
   }
   const done = G.say[3], wide = vw - 2 * edge;
   if (m) { // na mobilu je slovo nahoře na zdi, popisek pod ním
@@ -498,8 +504,6 @@ function layoutLetters(m, edge) {
     const em = fit(done, vw * 0.515, sh * 0.34);
     G.say.forEach((row, k) => { const x = k % 2 ? vw - edge - row.wide * em : edge; hang(row, em, x); caps[k].style.left = px(x); caps[k].style.right = 'auto'; caps[k].style.maxWidth = px(vw - edge - x); });
   }
-  hang(G.where, m ? Math.min(vw * 0.175, sh * 0.125) : Math.min(vw * 0.2, sh * 0.34), 0);
-  const mid = G.where.list[14]; G.whereAt = -(G.where.list[9].rest + mid.rest + mid.g.x1 * G.where.k) / 2; // na zastávce je uprostřed „ve vaně“
   typed(m, edge);
 }
 
@@ -645,7 +649,7 @@ const sway = (c, k) => ({ x: c.x + ptr.x * k * L.vw * 0.0075, y: c.y + ptr.y * k
 const setW = (w, dx = 0, dy = 0) => { w.word.style.transform = `translate3d(${px(w.wx + dx)}, ${px(w.wy + dy)}, 0) translate(${w === winE ? '-50%' : '0'}, -100%)`; };
 
 // co a kde kreslí plátno: telefon a slova vpředu, řada slov pod kartami, bílé studio pod chatem, válec se jmény vpředu
-let stageNow = '', away = false;
+let stageNow = '', away = false, pol = null; // pol: kde je telefon na stole ve tmě
 /** Lampa nad studiem visí na laně: posouvání stránky ji rozhoupe, myš ji přitáhne a stíny, odlesky i světlo na stěně jdou s ní. */
 const sun = { x: 0, y: 0, v: 0, p: 0, t: 0, at: 0, busy: false };
 function swing() {
@@ -672,17 +676,26 @@ function stage(now, ph) {
   const { vw, sh } = L, at = s < 4.97 ? 'phone' : s > 5.02 && s < 6.98 ? 'where' : s > 7.02 && s <= (L.m ? 8.62 : 8.96) ? 'talk' : '';
   live = []; out.length = 0;
   if (at !== stageNow) {
-    show(canvas, !!at); canvas.classList.toggle('under', at === 'where' || at === 'talk');
+    show(canvas, !!at); canvas.classList.toggle('under', at === 'talk');
     canvas.style.clipPath = canvas.style.opacity = '';
-    stageNow = at;
+    if (stageNow === 'where') lezi.zapomen();
+    stageNow = at; pol = null; sharp();
   }
   if (at === 'phone' && ph) {
     const { p, dive } = ph, zoom = 1 + ease(seg(s, 4, 4.8)) * 1.6, n = rotation(p.rx, p.ry, p.rz);
     G.say.forEach((row, k) => { if (Math.abs(Math.min(s, 4) - k - 1) < 1.1) put(row); });
     studio.render(room({ wave: beam.frame(now), deep: lamp.deep, zoom, lit: lamp.x, cast: p.ground > 0.01 ? footing(p) : null, aim: [p.x * 0.7 - 0.08 * vw + ptr.x * vw * 0.14, -0.2 * sh + ptr.y * sh * 0.10], lamp: [p.x, p.y, 60 * L.U, (0.75 + 0.75 * lamp.glow) * (lamp.deep < 0.05 ? 1.7 : 1) * (1 - lamp.x) * (1 - dive), n[2], n[5], n[8]] }), out, p);
-  } else if (at === 'where') { put(G.where); studio.render(room(), out, null); }
+  } else if (at === 'where') pol = lezi.kresli(s, now, ptr);
   else if (at === 'talk') talkStage();
 }
+/** Fotka jako tapeta na displeji telefonu, který leží na stole: g = 1 přes celou obrazovku, 0 oříznutá na displej. */
+function tapeta(w, fx, fy) {
+  const { p } = pol, { vw, vh } = L, k5 = lezi.M.k5, K = k5 * L.f / (L.f - 22.5 * k5), c = sway(w.full, 1), n = Math.max(SCREEN.w / w.w, SCREEN.h / w.h) * 1.004;
+  w.el.style.clipPath = 'none'; w.el.style.transformOrigin = '0 0'; w.el.style.transform = screenMatrix(p, vw, vh);
+  w.cam.style.transform = `translate3d(${px(lerp((SCREEN.w - w.w * n) * fx, SCREEN.w / 2 + (c.x - vw / 2) / K, p.g))}, ${px(lerp((SCREEN.h - w.h * n) * fy, SCREEN.h / 2 + (c.y - vh / 2) / K, p.g))}, 0) scale(${lerp(n, 1 / K, p.g).toFixed(6)})`;
+}
+const naDispleji = (co) => Boolean(pol) && pol.celem && pol.strana === co && !(lezi.stav().ukazuje && Math.abs(s - 6) < 0.05);
+const fanHead = document.querySelector('.fan-head');
 let host = null;
 function lend(box) { // plátno si půjčí scéna pod záběrem, bez `box` se vrátí domů
   if (!studio || host === (box || null)) return;
@@ -726,7 +739,7 @@ function draw(now) {
   show($('sSteps'), s > 0.4 && s < 4.3);
 
   // průlet displejem na benzínku
-  const inB = s > 3.98 && s < 6.98;
+  const inB = lezi ? s > 3.98 && (s <= 5.02 || naDispleji('B')) : s > 3.98 && s < 6.98;
   show(winB.el, inB);
   if (inB) {
     if (s < 5 && ph) {
@@ -736,6 +749,7 @@ function draw(now) {
       inset(winB.el, cx - hw, cy - hh, vw - cx - hw, vh - cy - hh, 62 * ph.p.k * w * (1 - over));
       winB.el.style.transform = '';
       const c = sway(winB.full, e);
+      if (winB.word.style.opacity) winB.word.style.opacity = '';
       winB.cam.style.transform = `translate3d(${px(vw / 2 + (c.x - vw / 2) * z)}, ${px(sh * 0.45 + (c.y - sh * 0.45) * z)}, 0) scale(${z.toFixed(5)})`;
       setW(winB, (1 - e) * vw * 0.36 - ptr.x * e * vw * 0.013, -ptr.y * e * sh * 0.009);
       // chat odletí jako při gestu „domů“
@@ -743,7 +757,8 @@ function draw(now) {
       app.style.transform = `translateY(${px(-ease(seg(a, 0.12, 1)) * 1010)}) scale(${lerp(1, 0.84, ease(seg(a, 0, 0.4))).toFixed(4)})`;
       app.style.borderRadius = a > 0 ? '54px' : '';
       st.style.opacity = homebar.style.opacity = island.style.opacity = 1 - seg(ph.dive, 0.2, 0.42);
-    } else {
+    } else if (pol) { tapeta(winB, 0.5, 0.5); winB.word.style.opacity = L.m ? '' : seg(pol.p.g, 0.3, 0.85); // na počítači se slovo na šířku displeje nevejde, cestou zmizí
+      setW(winB, -ptr.x * pol.p.g * vw * 0.013, -ptr.y * pol.p.g * sh * 0.009); } else {
       const e = ease(seg(s, 5.04, 5.86));
       drawWin(winB, FULL, CARD(F.cards[2]), e, sway(winB.full, 1), winB.card);
       setW(winB, winB.dx * e - ptr.x * (1 - e) * vw * 0.013, -ptr.y * (1 - e) * sh * 0.009);
@@ -754,8 +769,9 @@ function draw(now) {
   // vějíř
   const inF = s > 5.02 && s < 7;
   show($('sFan'), inF);
-  [$('c0'), $('c1'), $('c3'), winB.sh].forEach((c) => show(c, inF && s > 5.3));
-  if (inF) {
+  if (lezi) { if (inF) fanHead.style.opacity = 1 - seg(Math.abs(s - 6), 0.08, 0.34); show($('dn'), inF); }
+  else [$('c0'), $('c1'), $('c3'), winB.sh].forEach((c) => show(c, inF && s > 5.3));
+  if (inF && !lezi) {
     const away = ease(seg(s, 6.05, 7)) * -0.09 * vw;
     if (!studio) $('fanW').style.transform = `translateX(${px(vw * 0.03 - (s - 5.4) * vw * 0.62)})`;
     const put = (el, d, g, from) => {
@@ -772,9 +788,10 @@ function draw(now) {
   }
 
   // karta z práce se roztáhne na zamčenou obrazovku a ta pak odjede nahoru jako při odemknutí
-  const inP = s > 5.46 && s < 8;
-  show(winP.el, inP); show(winP.sh, inP && s < 6.5);
-  if (inP) {
+  const inP = lezi ? s < 8 && (s >= 6.98 || naDispleji('P')) : s > 5.46 && s < 8;
+  show(winP.el, inP); show(winP.sh, !lezi && inP && s < 6.5);
+  if (inP && pol) { tapeta(winP, 0.62, 0.62); setW(winP, -ptr.x * pol.p.g * vw * 0.011, -ptr.y * pol.p.g * sh * 0.008); winP.cam.style.setProperty('--floor', (winP.floor * pol.p.g).toFixed(3)); $('sWork').style.transform = ''; }
+  else if (inP) {
     const c = F.cards[4], g = outC(seg(s, 5.5, 6)), e = ease(seg(s, 6.04, 6.94)), up = seg(s, 7.03, 8);
     const from = { ...c, x: lerp(vw + c.w * 1.2, c.x, g), y: lerp(c.y + sh * 0.12, c.y, g), r: lerp(34, c.r, g), rd: 34 };
     const dx = from.x - c.x, dy = from.y - c.y, card = { ...winP.card, x: winP.card.x + dx, y: winP.card.y + dy };
@@ -1081,8 +1098,9 @@ async function askAll(ok) {
 }
 const scenes = [
   { at: 0, t: 'light' }, { at: 1 }, { at: 2 }, { at: 3 }, { at: 4 },
-  { at: 5, dark: 1, bg: '#000', name: 'Benzínka, 2:14', on: (ok) => { setTimeout(dva.priprav, 700); return askAll(ok); }, off: () => { $('drop1').classList.remove('s1', 's2'); idleIsland(); } },
-  { at: 6, name: 'Kdekoliv', on: async (ok) => { for (const id of ['c0', 'c1', 'c3']) { await sleep(130); if (!ok()) return; $(id).classList.add('told'); } await sleep(520); if (ok()) blink(winB.el); await sleep(300); if (ok()) blink(winP.el); }, off: () => ['c0', 'c1', 'c3'].forEach((id) => $(id).classList.remove('told')) },
+  { at: 5, dark: 1, bg: '#000', name: 'Benzínka, 2:14', on: (ok) => { setTimeout(() => lezi?.priprav(), 260); setTimeout(dva.priprav, 900); return askAll(ok); }, off: () => { $('drop1').classList.remove('s1', 's2'); idleIsland(); } },
+  lezi ? { at: 6, dark: 1, bg: '#040608', name: 'Kdekoliv', on: () => lezi.dorazil(), off: () => lezi.odjel() }
+    : { at: 6, name: 'Kdekoliv', on: async (ok) => { for (const id of ['c0', 'c1', 'c3']) { await sleep(130); if (!ok()) return; $(id).classList.add('told'); } await sleep(520); if (ok()) blink(winB.el); await sleep(300); if (ok()) blink(winP.el); }, off: () => ['c0', 'c1', 'c3'].forEach((id) => $(id).classList.remove('told')) },
   { at: 7, dark: 1, bg: '#101215', name: 'Práce, 10:24', on: (ok) => drops('drop2', winP.el, ok), off: () => { $('drop2').classList.remove('s1', 's2'); idleIsland(); } },
   { at: 8, bg: '#F4F9FC', name: 'Jako ty', on: async (ok) => { if (!studio) return; whole(); await sleep(320); if (ok()) shed(); }, off: () => { if (studio) whole(); } },
   { at: 9, to: 10.6, name: 'Máma, šéf i ex',
@@ -1183,7 +1201,7 @@ function step(dt) {
   busy = Math.abs(lamp.to - lamp.x) + Math.abs(lamp.v) > 0.004 || (fly.on && !fly.held) || Math.abs(gaze.tx - gaze.x) + Math.abs(gaze.ty - gaze.y) > 0.4;
   const go = (row, on, shift) => { if (on) follow(row, shift, dt, last); else row.cold = true; busy ||= on && row.busy; };
   G.say.forEach((row, k) => { const o = Math.min(s, 4) - k - 1; go(row, Math.abs(o) < 1.12, -o * row.go); });
-  go(G.where, s > 4.9 && s < 7.1, G.whereAt - (s - 6) * L.vw * 0.62 / G.where.p);
+  if (stageNow === 'where') { lezi.tik(dt); busy = true; }
   T.rows.forEach((row) => go(row, s > 6.9 && s < 8.96, 0));
   if (s > 6.9 && s < 8.64) { fall(dt, last); busy ||= T.busy; }
 }

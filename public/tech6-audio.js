@@ -76,6 +76,11 @@ export const sfx = {
     const c = ensure(); if (!c) return;
     burst(c, 1800, 2.8, 0.0038, 0.038);
   },
+  // Vibrace telefonu na dřevěném stole: hluboké drnčení ve dvou rázech
+  buzz() {
+    const c = ensure(); if (!c) return;
+    for (const at of [0, 0.19]) for (let k = 0; k < 8; k++) { const t = c.currentTime + at + k * 0.017; ping(c, 158, 120, 0.016, 0.05, t, 'triangle'); burst(c, 620, 1.2, 0.012, 0.03, t); }
+  },
   // Tichý zvuk závěrky při snímku chatu
   shutter() {
     const c = ensure(); if (!c) return;

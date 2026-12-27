@@ -255,7 +255,7 @@ void main(){
   vW = w; vN = uR * aN; vP = q; vM = int(aM + 0.5);
 }`;
 const FS = `${HEAD}in vec3 vW, vN, vP; flat in int vM; flat in vec3 vF; out vec4 o;
-uniform float uF, uNight, uSheen, uWhite, uUnder, uPaper;
+uniform float uF, uNight, uSheen, uWhite, uUnder, uPaper, uDim; uniform vec4 uTab; uniform vec3 uSpill; // stůl ve tmě: kolmice a výška desky, světlo, které kolem telefonu uteklo na dřevo a svítí mu na boky; uDim: kolik zbylo z ateliéru
 uniform sampler2D uScr, uTile, uPop; uniform vec4 uTileB, uPopB, uShow; uniform vec2 uDof; // uShow: kolik z displeje kreslí plátno, záblesk, o kolik jsou zprávy níž, velikost nové zprávy; uDof: síla rozostření, vzdálenost ostré roviny
 ${PAINT}
 /** Displej v bodě p (body iOS od středu). Přes celý leží hrubší obraz, u posledních zpráv ostřejší výřez a na něm zpráva, která právě přišla. */
@@ -315,7 +315,7 @@ vec4 look(){
     float ring = smoothstep(-aa, aa, d);
     float g = soft(r, vec3(0.86 + 0.6 * uSun.x, 0.30, 0.52), vec2(0.42, 0.75), 0.02) * 0.085 + soft(r, vec3(-0.86 + 0.6 * uSun.x, 0.34, 0.52), vec2(0.40, 0.8), 0.02) * 0.075;
     g *= smoothstep(-0.55, 0.65, r.y + 0.25 * r.x);
-    vec3 sheen = vec3(0.90, 0.97, 1.0) * g * uSheen + vec3(0.5, 0.8, 1.0) * fr * 0.35 * uSheen;
+    vec3 sheen = (vec3(0.90, 0.97, 1.0) * g + vec3(0.5, 0.8, 1.0) * fr * 0.35) * uSheen * uDim;
     vec3 lit = uShow.x > 0.0 ? chat(vP.xy) * uShow.x : vec3(0.0);
     if (uUnder > 0.0) { // v odrazu displej kreslí plátno: černá s řádkem na psaní a čárkou dole
       float bar = box(vP.xy - vec2(0.0, 424.5), vec2(67.0, 2.5), 2.5), field = box(vP.xy - vec2(24.0, 366.0), vec2(152.0, 29.0), 22.0), send = length(vP.xy - vec2(157.0, 376.0)) - 14.0;
@@ -340,11 +340,12 @@ vec4 look(){
       acc += env(reflect(-v, normalize(n + vec3(0.0, k * 0.4, k) * (1.0 - edge * 0.5))), 0.07 + bend);
     }
     c = acc / 5.0 * mix(f0, vec3(0.76), fr) + vec3(0.004, 0.0045, 0.006);
+    if (uSpill.b > 0.0) { vec3 r = reflect(-v, n) * vec3(1.0, -1.0, 1.0); c += uSpill * smoothstep(0.35, -0.75, dot(r, uTab.xyz)) * exp(-max(dot(vW, uTab.xyz) - uTab.w, 0.0) * 0.085) * mix(vec3(0.10), vec3(0.9), fr); }
     // proužky antén
     float ax = abs(vP.x) > ${(W / 2 - 9).toFixed(1)} ? abs(abs(vP.y) - ${(H / 2 - 104).toFixed(1)}) : (abs(vP.y) > ${(H / 2 - 9).toFixed(1)} ? abs(abs(vP.x) - ${(W / 2 - 104).toFixed(1)}) : 99.0);
     if (vM == 0) c = mix(c * 0.48 + vec3(0.003), c, smoothstep(1.4, 1.4 + max(fwidth(ax), 0.5), ax));
   }
-  return vec4(dither(tone(c)), 1.0);
+  return vec4(dither(tone(c * uDim)), 1.0);
 }
 void main(){
   o = look(); if (uUnder > 0.0) { o *= uUnder; return; }
@@ -416,6 +417,60 @@ void main(){
   o = vec4(mix(c.rgb, b.rgb, k) + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0, 1.0);
 }`;
 
+// ---------- stůl ve tmě ----------
+// Černěný dub. Nakreslí se jednou do obrázku: sklon povrchu (r, g), světlost (b) a jak se kde leskne (a); pak se už jen čte. Léta běží vodorovně, jedna jednotka = bod telefonu (asi 0,19 mm).
+const WFS = `${HEAD}in vec2 uv; out vec4 o; uniform float uTile;
+float h1(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float n1(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + 1.0), f.x), f.y); }
+float fb(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n1(p); p = p * 2.03 + 17.1; a *= 0.5; } return s / 0.9375; }
+const float PLANK = 520.0;
+// výška povrchu, světlost, lesk
+vec3 wood(vec2 p){
+  float b = floor(p.y / PLANK), y = p.y - b * PLANK; vec2 q = p + vec2(h1(vec2(b, 3.0)) * 5000.0, h1(vec2(b, 7.0)) * 3000.0);
+  float warp = (fb(q * vec2(0.0007, 0.0026)) * 2.0 - 1.0) * 105.0 + (n1(q * vec2(0.004, 0.05)) - 0.5) * 7.0, r = fract((q.y + warp) / mix(17.0, 44.0, h1(vec2(b, 11.0))));
+  float ring = smoothstep(0.0, 0.7, r) * (1.0 - smoothstep(0.84, 1.0, r)), fiber = fb(q * vec2(0.0055, 0.44));
+  float pore = smoothstep(0.64, 0.80, n1(q * vec2(0.022, 0.60) + 40.0)) * (0.30 + 0.70 * (1.0 - ring)), seam = smoothstep(2.6, 0.4, min(y, PLANK - y));
+  float tone = 0.46 + 0.22 * (ring - 0.5) + 0.62 * (fiber - 0.5) + 0.26 * (h1(vec2(b, 1.0)) - 0.5);
+  return vec3(fiber * 1.3 + ring * 0.28 - pore * 1.8 - seam * 4.0, clamp(tone * (1.0 - 0.6 * pore) * (1.0 - 0.8 * seam), 0.0, 1.0), clamp(0.75 + 0.25 * ring - 0.7 * pore - seam, 0.0, 1.0));
+}
+void main(){
+  vec2 p = uv * uTile; vec3 a = wood(p); float x = wood(p + vec2(1.0, 0.0)).x, y = wood(p + vec2(0.0, 1.0)).x;
+  o = vec4(0.5 + 0.5 * clamp(vec2(a.x - x, a.x - y), -1.0, 1.0), a.y, a.z);
+}`;
+// Světlo z displeje na desce se počítá, ne maluje: displej je svítící plocha a každé místo na dřevě ví, jak velký její kus vidí. Když telefon leží, zbude jen škvíra kolem hran a světlo klouže po létech.
+const TFS = `${HEAD}in vec2 vQ; out vec4 o;
+uniform float uF, uK, uTile, uGap; uniform vec3 uT, uU, uV, uN, uP, uInk, uL[4]; uniform vec4 uAmb; uniform mat3 uR; uniform sampler2D uWood; // stůl: bod, osy, kolmice; telefon: poloha a otočení; uL: rohy displeje; uInk: barva a síla světla; uAmb: noční světlo a jak je široké
+float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+vec3 edge(vec3 a, vec3 b){ float x = dot(a, b), y = abs(x), v = (0.8543985 + (0.4965155 + 0.0145206 * y) * y) / (3.4175940 + (4.1616724 + y) * y); return cross(a, b) * (x > 0.0 ? v : 0.5 * inversesqrt(max(1.0 - x * x, 1e-7)) - v); }
+float rr(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+const vec3 B = vec3(${(W / 2).toFixed(1)}, ${(H / 2).toFixed(1)}, ${(D0 / 2).toFixed(1)});
+void main(){
+  vec3 C = vec3(0.0, 0.0, uF), d = vec3(vQ, -uF), h = C + d * (dot(uT - C, uN) / dot(d, uN)), w = h - uT, v = normalize(-d), Z = uR[2];
+  vec2 p = vec2(dot(w, uU), dot(w, uV)) / uK; vec4 t = texture(uWood, p / uTile);
+  vec3 n = normalize(uN + (uU * (t.x - 0.5) + uV * (t.y - 0.5)) * 1.5), l = (h - uP) * uR / uK, P = vec3(0.0);
+  float flatly = smoothstep(0.978, 0.9976, -dot(Z, uN)), E = 0.0, S = 0.0;
+  if (uInk.b > 0.0) {
+    if (flatly > 0.0) { // leží: nekonečně dlouhá škvíra podél nejbližší hrany
+      vec2 q = abs(l.xy) - B.xy + 3.0 + 78.0, g = (q.x > 0.0 && q.y > 0.0 ? normalize(q) : q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * sign(l.xy);
+      float s = rr(l.xy, B.xy - 3.0, 78.0), gap = max(l.z - B.z + uGap, 1.0), far = s + 2.0 * mix(B.y, B.x, abs(g.x)), a = inversesqrt(gap * gap + s * s), b = inversesqrt(gap * gap + far * far);
+      P = 0.5 * flatly * ((uR[0] * g.x + uR[1] * g.y) * -gap * (a - b) + uN * (far * b - s * a));
+    }
+    if (flatly < 1.0 && dot(h - uL[0], Z) > 0.0) { // je ve vzduchu: přesně to, co z displeje na tohle místo dopadne
+      vec3 a = normalize(uL[0] - h), b = normalize(uL[1] - h), c = normalize(uL[2] - h), e = normalize(uL[3] - h), q = edge(a, b) + edge(b, c) + edge(c, e) + edge(e, a);
+      P += (1.0 - flatly) * q * (dot(q, a + b + c + e) < 0.0 ? -1.0 : 1.0);
+    }
+    E = max(dot(P, n), 0.0);
+    // lak: displej se v desce zrcadlí
+    vec3 r = reflect(-v, normalize(mix(uN, n, 0.22))), m = (uL[0] + uL[2]) * 0.5; float dn = dot(r, Z);
+    if (dn < 0.0) { float q = dot(m - h, Z) / dn; if (q > 0.0) { vec3 x = (h + r * q - m) * uR / uK; float b = q / uK * 0.16 + 1.5; S = smoothstep(b, -b, rr(x.xy, B.xy - 9.5, 62.0)) * min(1.0, 40.0 / b); } }
+  }
+  float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0), tone = 0.016 + 0.20 * t.z * t.z + 0.05 * t.z, near = length(max(abs(l) - B, 0.0));
+  vec3 c = uInk * (tone * E + fr * S * 0.10 * t.a);
+  c += uAmb.rgb * tone * exp(-dot(p, p) / (uAmb.w * uAmb.w)) * (1.0 - 0.78 * exp(-near / 46.0));
+  c = 1.0 - exp(-c * 1.35); c = pow(c, vec3(1.0 / 2.2));
+  o = vec4(c + (hash(gl_FragCoord.xy) + hash(gl_FragCoord.yx + 7.1) - 1.0) / 255.0, 1.0);
+}`;
+
 // ---------- matice ----------
 // otočení: nejdřív kolem svislé osy telefonu, pak náklon, nakonec natočení v ploše (po řádcích)
 export function rotation(rx, ry, rz) {
@@ -463,6 +518,7 @@ export function createStudio(canvas) {
       return { p, u };
     });
   };
+  let table = null, wood = null; // stůl ve tmě se připraví, až když se k němu blíží
   let room, letter, cast, drum, shade, glass, main, half, blur, blend, mesh, vao, empty, mask, under, small, bokeh, floor, dark, rich, view = null, lost = false, maskClean = false;
   const soft = { on: false, ok: 0, f: null, w: 0, h: 0 }; // plátno s vyhlazenými hranami, viz softer(); ok: 0 ještě nezkoušeno, 1 umí, -1 neumí
   const abc = { E: 0, tex: null, g: new Map(), rows: [], img: null, size: [1, 1], h: 1, base: 0, ctx: document.createElement('canvas').getContext('2d') };
@@ -478,6 +534,7 @@ export function createStudio(canvas) {
     mask = { t: null, f: gl.createFramebuffer(), w: 0, h: 0 }; under = { ...mask, f: gl.createFramebuffer() }; small = { ...mask, f: gl.createFramebuffer() }; bokeh = { ...mask, f: gl.createFramebuffer() }; floor = { ...mask, f: gl.createFramebuffer(), top: 0 }; maskClean = false;
     dark = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, dark); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // když displej kreslí stránka
     gl.useProgram(main.p); ['uScr', 'uTile', 'uPop'].forEach((n, k) => gl.uniform1i(main.u[n], k + 1)); gl.useProgram(blend.p); gl.uniform1i(blend.u.uSoft, 1); gl.useProgram(room.p); gl.uniform1i(room.u.uFloor, 1);
+    table = wood = null;
     if (view) { const { src } = view; view = null; show(src); } // po ztrátě grafiky: staré obrazy zmizely s ní, nahrát znovu
     Object.assign(soft, { f: null, b: null, w: 0, h: 0 });
     if (abc.rows.length) upload();
@@ -623,8 +680,43 @@ export function createStudio(canvas) {
     gl.activeTexture(gl.TEXTURE0);
     view = { src, all: load(src.all), tile: load(src.tile[0]), pop: load(src.pop[0]), tileB: src.tile.slice(1), popB: src.pop.slice(1) };
   }
+  function carpenter(tile, size) { // přeloží program stolu a jednou nakreslí dřevo
+    if (table && wood.tile === tile) return;
+    let saw; [table, saw] = table ? [table, compile([[EVS, WFS]])[0]] : compile([[RVS, TFS], [EVS, WFS]]);
+    if (wood) gl.deleteTexture(wood.t);
+    wood = { t: null, f: gl.createFramebuffer(), w: 0, h: 0, tile };
+    sized(wood, size, size, gl.RGBA8, 1 + Math.log2(size)); gl.viewport(0, 0, size, size); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(saw.p); gl.uniform1f(saw.u.uTile, tile); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
+    gl.bindTexture(gl.TEXTURE_2D, wood.t); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
+    const aniso = gl.getExtension('EXT_texture_filter_anisotropic'); if (aniso) gl.texParameteri(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    gl.deleteProgram(saw.p); gl.deleteFramebuffer(wood.f); gl.bindFramebuffer(gl.FRAMEBUFFER, null); maskClean = false;
+  }
   return {
     show, get ready() { return Boolean(view); },
+    /** Připraví stůl předem, ať první záběr neškubne. */
+    prep(tile, size) { if (!lost) carpenter(tile, size); },
+    /**
+     * Telefon na stole ve tmě. t = { at, u, v, n: bod, osy a kolmice desky, k: měřítko, tile, size: dlaždice dřeva, ink: světlo displeje, gap: škvíra pod ležícím telefonem, amb: noční světlo, spill: co z desky svítí telefonu na boky, dim }, s = poloha telefonu
+     */
+    table(t, s) {
+      if (lost) return;
+      carpenter(t.tile, t.size);
+      const half = [vw / 2, vh / 2], R = rotation(s.rx, s.ry, s.rz), P = [s.x, s.y, s.z || 0], at = (x, y, z) => [0, 1, 2].map((c) => (R[c * 3] * x + R[c * 3 + 1] * y + R[c * 3 + 2] * z) * s.k + P[c]);
+      const fine = soft.on && soft.ok >= 0; if (fine) softer(canvas.width, canvas.height); else gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.activeTexture(gl.TEXTURE0);
+      let { u } = table; gl.useProgram(table.p); gl.bindVertexArray(empty); gl.bindTexture(gl.TEXTURE_2D, wood.t);
+      gl.uniform2f(u.uHalf, ...half); gl.uniform1f(u.uZoom, 1); gl.uniform1f(u.uF, s.f); gl.uniform1f(u.uK, t.k); gl.uniform1f(u.uTile, t.tile); gl.uniform1f(u.uGap, t.gap);
+      gl.uniform3f(u.uT, ...t.at); gl.uniform3f(u.uU, ...t.u); gl.uniform3f(u.uV, ...t.v); gl.uniform3f(u.uN, ...t.n); gl.uniform3f(u.uP, ...P); gl.uniform3f(u.uInk, ...t.ink); gl.uniform4f(u.uAmb, ...t.amb); gl.uniformMatrix3fv(u.uR, true, R);
+      const [x, y, z] = [SCREEN.w / 2, SCREEN.h / 2, D0 / 2]; gl.uniform3fv(u['uL[0]'], [at(-x, -y, z), at(x, -y, z), at(x, y, z), at(-x, y, z)].flat());
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      ({ u } = main); gl.useProgram(main.p); gl.bindVertexArray(vao); gl.enable(gl.DEPTH_TEST);
+      gl.uniformMatrix3fv(u.uR, true, R); gl.uniform3f(u.uT, ...P); gl.uniform1f(u.uK, s.k); gl.uniform1f(u.uF, s.f); gl.uniform2f(u.uHalf, ...half); gl.uniform1f(u.uPress, 0); gl.uniform1f(u.uLit, 1); gl.uniform2f(u.uSun, ...(t.sun || [0, 0])); gl.uniform1f(u.uDeep, 1); gl.uniform4f(u.uWave, 0, 0, 0, 1);
+      gl.uniform1f(u.uY, 0); gl.uniform1f(u.uUnder, 0); gl.uniform1f(u.uWhite, 0); gl.uniform1f(u.uPaper, 0); gl.uniform1f(u.uNight, 1); gl.uniform1f(u.uSheen, s.sheen ?? 1); gl.uniform1f(u.uDim, t.dim); gl.uniform3f(u.uSpill, ...t.spill); gl.uniform4f(u.uTab, ...t.n, t.n[0] * t.at[0] + t.n[1] * t.at[1] + t.n[2] * t.at[2]);
+      for (let k = 1; k < 4; k++) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, dark); } gl.activeTexture(gl.TEXTURE0); gl.uniform4f(u.uShow, 0, 0, 0, 1); gl.uniform2f(u.uDof, 0, 1);
+      gl.drawElements(gl.TRIANGLES, mesh.i.length, gl.UNSIGNED_SHORT, 0); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null);
+      if (fine) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, soft.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, soft.w, soft.h, 0, 0, soft.w, soft.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (!soft.ok) { soft.ok = gl.getError() ? -1 : 1; if (soft.ok < 0) this.table(t, s); } }
+    },
     alphabet,
     /** Rozměry znaku a slova v násobcích velikosti písma. */
     set(word, track = -0.032) {
@@ -729,7 +821,7 @@ export function createStudio(canvas) {
         gl.uniformMatrix3fv(main.u.uR, true, rotation(s.rx, s.ry, s.rz));
         gl.uniform3f(main.u.uT, s.x, s.y, s.z || 0); gl.uniform1f(main.u.uK, s.k); gl.uniform1f(main.u.uF, s.f);
         gl.uniform2f(main.u.uHalf, ...half); gl.uniform1f(main.u.uPress, s.press || 0); gl.uniform1f(main.u.uLit, r.lit); gl.uniform2f(main.u.uSun, ...sun); gl.uniform1f(main.u.uDeep, deep); gl.uniform4f(main.u.uWave, ...(under ? wv.map((x) => x / 2) : wv)); gl.uniform1f(main.u.uY, r.floor); gl.uniform1f(main.u.uUnder, under); gl.uniform1f(main.u.uWhite, r.white || 0); gl.uniform1f(main.u.uPaper, s.paper || 0);
-        gl.uniform1f(main.u.uNight, s.night || 0); gl.uniform1f(main.u.uSheen, s.sheen ?? 1);
+        gl.uniform1f(main.u.uNight, s.night || 0); gl.uniform1f(main.u.uSheen, s.sheen ?? 1); gl.uniform1f(main.u.uDim, 1); gl.uniform3f(main.u.uSpill, 0, 0, 0);
         [view?.all, view?.tile, view?.pop].forEach((t, k) => { gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D, t || dark); }); gl.activeTexture(gl.TEXTURE0);
         gl.uniform4f(main.u.uShow, M ? M.show : 0, M ? M.flash || 0 : 0, M ? M.shift || 0 : 0, M ? M.pop ?? 1 : 1); gl.uniform4f(main.u.uTileB, ...(view?.tileB || [0, 0, 1, 1])); gl.uniform4f(main.u.uPopB, ...(view?.popB || [0, 0, 1, 1])); gl.uniform2f(main.u.uDof, dof / most, M ? M.focus : 1);
       };

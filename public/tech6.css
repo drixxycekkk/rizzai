@@ -433,3 +433,26 @@ html:not(.on) .dva-t { display: none; }
 :is(.no3d, html:not(.on)) :is(#dav, .rec) { display: none; }
 .code .oko { position: absolute; width: calc(3 * var(--mo)); aspect-ratio: 1; }
 .code .oko b { display: block; width: 100%; height: 100%; border-radius: 33%; background: #000; transition: transform 0.24s var(--glide); }
+
+/* ---------- kdekoliv: telefon leží displejem dolů na stole ve tmě ---------- */
+.on:not(.no3d) #sFan { z-index: 1; color: #fff; }
+.on:not(.no3d) .fan-head .sub { color: rgba(255, 255, 255, 0.74); }
+.card :is(.lk, .inc), .no3d .dn-b, html:not(.on) .dn-b { display: none; }
+.dn-b { position: absolute; left: 0; right: 0; bottom: 0; top: var(--dnt, 40%); border: 0; background: none; pointer-events: auto; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; outline-offset: -12px; }
+@media (min-width: 901px) { .dn-b { left: 47vw; top: 76px; } }
+@media (min-width: 901px) {
+  .on:not(.no3d) .fan-head { left: var(--side); right: auto; top: 50%; width: 42vw; text-align: left; transform: translateY(-54%); }
+  .on:not(.no3d) .fan-head h2 { max-width: 7.6em; margin-inline: 0; }
+  .on:not(.no3d) .fan-head .sub { max-width: 19em; margin-inline: 0; padding: 0; }
+}
+.dn { position: absolute; left: 0; top: 0; width: 402px; height: 874px; transform-origin: 0 0; overflow: hidden; border-radius: 62px; background: #000; color: #fff; }
+.dn .card { left: 0; top: 0; width: 100% !important; height: 100% !important; border-radius: 0; box-shadow: none; opacity: 0; will-change: auto; }
+.dn .card.je { opacity: 1; }
+.dn .card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, 0.42), transparent 34%, transparent 52%, rgba(0, 0, 0, 0.5)); }
+.dn .lk { display: block; position: absolute; z-index: 1; left: 0; right: 0; top: 96px; text-align: center; font-size: 132px; font-weight: 700; letter-spacing: -0.05em; line-height: 0.9; font-variant-numeric: tabular-nums; }
+.dn .pn { display: flex; z-index: 1; position: absolute; left: 14px; right: 14px; top: auto; bottom: 44px; gap: 14px; padding: 19px 20px 19px 18px; border-radius: 34px; background: rgba(30, 32, 38, 0.94); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--glass); font-size: 25px; line-height: 1.22; letter-spacing: -0.02em; opacity: 0; transform: translateY(60px) scale(0.6); transform-origin: 50% 100%; transition: none; }
+.dn .pn > :is(img, .av) { width: 58px; height: 58px; border-radius: 14px; font-size: 27px; }
+.dn .pn > .av { border-radius: 50%; }
+.dn .cte .inc { opacity: 1; transform: none; }
+.dn .told .inc { transform: translateY(calc(var(--nh, 116px) * -1)) scale(0.97); transition: transform 0.572s var(--spring); }
+.dn .told figcaption.pn { opacity: 1; transform: none; transition: transform 0.614s var(--pop), opacity 0.1s; }
