@@ -445,6 +445,8 @@ function layout() {
   const setWord = (w, size, x, y) => { w.word.style.fontSize = px(size); w.wx = x; w.wy = y; };
   const tall = m && vw < sh;
   const clockH = (b) => (winP.full.y + winP.h * b - (m ? 70 : 66)) / 1.01; // datum se musí vejít pod ostrůvek
+  // „Hotovo.“ stojí za hlavou, ne za trupem: zakryje se jen jedno písmeno a slovo jde přečíst. Nahoře se musí vejít pod ostrůvek.
+  const behindHead = (size) => setWord(winE, size, -winE.full.x + vw * 0.5, Math.max((m ? 70 : 78) + size * 0.72, winE.full.y + winE.h * 0.4115 + size * 0.27) - winE.full.y);
   if (tall) {
     full(winB, 1.06, 0.72, 0.521, 0.56, 0.64);
     // slovo na dva řádky vyplní místo mezi oznámením a střechou auta bez ořezu
@@ -452,14 +454,14 @@ function layout() {
     full(winP, 1.34, 0.655, 0.571, 0.6, 0.3, 0.12);
     setWord(winP, Math.min(vw * 0.345, clockH(0.571)), -winP.full.x, winP.h * 0.571);
     full(winE, 1.26, 0.45, 0.42, 0.5, 0.29);
-    setWord(winE, vw * 0.3, -winE.full.x + vw * 0.5, winE.h * 0.532);
+    behindHead(vw * 0.3);
   } else {
     full(winB, 1.035, 0.5, 0.521, 0.5, 0.436);
     setWord(winB, vw * 0.298, -winB.full.x + vw * 0.058, winB.h * 0.574);
     full(winP, 1.035, 0.5, 0.571, 0.5, 0.487);
     setWord(winP, Math.min(vw * 0.25, clockH(0.5715)), -winP.full.x, winP.h * 0.5715);
     full(winE, 1.035, 0.5, 0.42, 0.5, 0.25);
-    setWord(winE, Math.min(vw * 0.299, sh * 0.52), -winE.full.x + vw * 0.5, winE.h * 0.5426);
+    behindHead(Math.min(vw * 0.299, sh * 0.52));
   }
   $('lockC').style.width = px(vw);
 
