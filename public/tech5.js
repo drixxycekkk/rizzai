@@ -435,7 +435,7 @@ function layout() {
     P[1] = aim(pose(0, 0, 1.48 * U, -8, 50, 7), ACTION, vw * 0.665, sh * 0.43);
     P[2] = pose(-vw * 0.222, sh * 0.075, 1.14 * U, 42, 15, 10);
     P[3] = pose(vw * 0.225, sh * 0.115, 1.04 * U, -4, -19, -2.5);
-    P[4] = stands(-vw * 0.232, 0.098 * sh, studio ? 13 : 0);
+    P[4] = stands(-vw * 0.232, 0.098 * sh, studio ? 13 : 0, vw * 0.27); // v úzkém a vysokém okně se nesmí dotýkat slova vedle
   }
   if (fly.on) route(); // úvod zrovna běží a tlačítko se mohlo posunout
   const persp = L.f / (L.f - 25 * P[4].k);

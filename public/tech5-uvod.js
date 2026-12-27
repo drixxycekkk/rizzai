@@ -531,7 +531,7 @@ function studioLayout() {
       const k = clamp(Math.min((sh - under - 18) / 536, (vw * 0.9) / 434), 0.34, 1);
       K.c = film.aim(film.pose(0, 0, k, -4, -7, -1.5), { x: 0, y: -451, z: 0 }, vw * 0.5, under + 18);
     } else {
-      K.c = film.stands(vw * 0.262, sh * 0.075, -14);
+      K.c = film.stands(vw * 0.262, sh * 0.075, -14, vw * 0.3);
       K.gain = K.gain.length ? K.gain : K.plus.map((n) => film.letters(`+${n}`));
       onFloor(K.gain, stC.querySelectorAll('.gain'), vw * 0.575 - side, Math.max(sh * 0.14, Math.min(sh * 0.36, (sh * L.low - under - 62) / 0.86)));
     }
