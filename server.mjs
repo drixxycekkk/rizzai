@@ -18,7 +18,7 @@ const { imageFrom, imageType, prepare } = await import('./lib/image.mjs');
 const { netOf } = await import('./lib/net.mjs');
 const { newPhoneId, validPhoneId, phoneKey, cardFor, idFrom, createTokens } = await import('./lib/ids.mjs');
 const { createStats, usdOf, phoneTime } = await import('./lib/stats.mjs');
-const { createRuns, chatZ, hotove, cast: castRozboru, srovnejStrany, MALO } = await import('./lib/rozbor.mjs');
+const { createRuns, chatZ, cislaZ, hotove, cast: castRozboru, srovnejStrany, MALO } = await import('./lib/rozbor.mjs');
 const { createAdmin } = await import('./lib/admin.mjs');
 const { createData } = await import('./lib/data.mjs');
 const { createCleanup } = await import('./lib/uklid.mjs');
@@ -911,7 +911,7 @@ async function rozborResult(req, res) {
   };
   const started = Date.now();
   try {
-    const r = await ai.analyse({ ...chat, jmeno: body.jmeno }, { signal: AbortSignal.any([stop.signal, AbortSignal.timeout(110000)]), onText: (s) => { for (const x of hotove(s)) part(...x); } });
+    const r = await ai.analyse({ ...chat, left: chat.left || body.left > 0, jmeno: body.jmeno, cisla: cislaZ(body.cisla) }, { signal: AbortSignal.any([stop.signal, AbortSignal.timeout(110000)]), onText: (s) => { for (const x of hotove(s)) part(...x); } });
     // celý výsledek ještě jednou: kdyby uprostřed zaskočil záložní model, platí tohle
     const whole = {};
     for (const [key, value] of Object.entries(r.data)) {

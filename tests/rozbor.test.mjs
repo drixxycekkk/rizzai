@@ -5,8 +5,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { radkyZ, srovnejStrany, dukazZ, cast, hotove, chatZ, rozborRequest, createRuns } from '../lib/rozbor.mjs';
+import { radkyZ, srovnejStrany, dukazZ, cast, hotove, chatZ, cislaZ, rozborRequest, createRuns } from '../lib/rozbor.mjs';
+import { textZ, exportZ, konecZ, cisla } from '../public/rozbor-wa.js';
 
 const APP = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const CLAUDE = 4281; const PORT = 4282; const OFF = 4283; const CAP = 4284;
@@ -40,6 +42,35 @@ ok('rozepsaný JSON: části jen přibývají a na konci sedí', roste && same(h
 const dlouhy = chatZ(Array.from({ length: 5000 }, (_, i) => [i % 2 ? 'P' : 'L', `zpráva číslo ${i} a k tomu ještě kousek textu navíc`]));
 ok('dlouhý chat: AI dostane konec a ví se, kolik se nevešlo', dlouhy.left > 0 && dlouhy.rows.at(-1)[1].includes('4999') && dlouhy.me + dlouhy.them + dlouhy.left === 5000, [dlouhy.left, dlouhy.me]);
 ok('zadání: zprávy jdou jako P a L, jméno na začátku', /Druhá strana je v chatu jako: Bára/.test(rozborRequest({ ...chatZ(chat), jmeno: 'Bára' })) && /\nL: dorazíš zítra\?\nP: jo jasně/.test(rozborRequest(chatZ(chat))));
+
+// ---------- export z WhatsAppu ----------
+const Z = '\u200e'; // neviditelná značka, kterou iPhone píše před vlastní hlášky
+const iphone = [
+  `[03.11.2026 08:12:00] Bára: ${Z}Zprávy a hovory jsou koncově šifrované.`, '[03.11.2026 08:12:05] Bára: ahoj, jdeš dneska?', `${Z}[03.11.2026 08:13:00] Petr: ${Z}obrázek vynechán`,
+  '[03.11.2026 08:14:10] Petr: jo', 'a vezmu i bráchu', `[03.11.2026 08:15:00] Bára: super ${Z}<Tato zpráva byla upravena>`, `[03.11.2026 08:16:00] Bára: ${Z}Tato zpráva byla smazána.`,
+  `[03.11.2026 08:17:00] Petr: ${Z}Hlasový hovor, ${Z}3 min`, '[03.11.2026 08:18:00] Petr: koukni https://example.com/a?b=1 na to', `[03.11.2026 08:19:00] Petr: ${Z}<přiloženo: 00000012-STICKER-2026-11-03-08-19-00.webp>`,
+  `[03.11.2026 08:20:00] Bára: hezký ${Z}<přiloženo: 00000013-VIDEO-2026-11-03-08-20-00.mp4>`, '[03.11.2026 08:21:00] Bára: sejdem se v 18:30: před kinem', `[03.11.2026 08:22:00] Bára: ${Z}Bára změnila číslo.`,
+].join('\r\n');
+const ios = exportZ(iphone, 'WhatsApp Chat - Bára.zip');
+ok('export z iPhonu: zprávy, přílohy, hovory a úpravy se poznají, hlášky appky zmizí', same(ios.zpravy.map(([w, , t]) => [ios.jmena[w], t]), [['Bára', 'ahoj, jdeš dneska?'], ['Petr', '[fotka]'], ['Petr', 'jo a vezmu i bráchu'], ['Bára', 'super'], ['Bára', '[smazaná zpráva]'], ['Petr', '[hovor]'], ['Petr', 'koukni [odkaz] na to'], ['Petr', '[nálepka]'], ['Bára', 'hezký [video]'], ['Bára', 'sejdem se v 18:30: před kinem']]), ios.zpravy);
+ok('export: druhá strana se pozná z názvu souboru, jinak se stránka zeptá', ios.jmena[ios.druhy] === 'Bára' && exportZ(iphone, 'chat.zip').druhy === -1 && exportZ(iphone, '').druhy === -1);
+ok('export: „Jan“ se neplete s „Jana“', (() => { const x = exportZ(iphone.replaceAll('Bára:', 'Jana:').replaceAll('Petr:', 'Jan:'), 'WhatsApp Chat with Jana.txt'); return x.jmena[x.druhy] === 'Jana'; })());
+const android = exportZ(['3.11.2026 8:12 - Zprávy a hovory jsou koncově šifrované. Klepnutím zobrazíte další informace.', '3.11.2026 8:12 - Bára: ahoj', '3.11.2026 8:13 - Petr: <Média vynechána>', '3.11.2026 8:14 - Petr: IMG-20261103-WA0001.jpg (soubor byl přiložen)', 'to jsme my', '3.11.2026 8:15 - Bára: null', '3.11.2026 8:16 - Bára: Tato zpráva byla odstraněna'].join('\n'));
+ok('export z Androidu: hlášky bez jména zmizí, příloha i s popiskem zůstane', same(android.zpravy.map((x) => x[2]), ['ahoj', '[příloha]', '[fotka] to jsme my', '[smazaná zpráva]']), android.zpravy);
+const kdy = (...lines) => exportZ(lines.join('\n')).zpravy.map((x) => new Date(x[1]).toISOString().slice(0, 16));
+ok('export: datum česky, americky i odzadu', same(kdy('12/27/26, 2:03\u202fPM - A B: hi', '1/3/27, 12:10 AM - C D: hi'), ['2026-12-27T14:03', '2027-01-03T00:10']) && same(kdy('[11/3/26, 2:03:22 PM] A B: hi', '[11/4/26, 9:00:00 AM] C D: hi'), ['2026-11-03T14:03', '2026-11-04T09:00']) && same(kdy('[2026-12-27, 14:03:22] A B: hi'), ['2026-12-27T14:03']) && same(kdy('03/11/2026, 08:12 - A B: hi', '04/11/2026, 08:12 - C D: hi'), ['2026-11-03T08:12', '2026-11-04T08:12']) && same(kdy('27. 12. 2026 14:03 - A B: hi'), ['2026-12-27T14:03']));
+ok('export: skupina se pozná, náhodná hláška s dvojtečkou ji neudělá', exportZ(Array.from({ length: 30 }, (_, i) => `3.11.2026 8:${10 + i} - ${['Bára', 'Petr', 'Ivan'][i % 3]}: ahoj`).join('\n')).skupina === true && exportZ([...Array.from({ length: 30 }, (_, i) => `3.11.2026 8:${10 + i} - ${['Bára', 'Petr'][i % 2]}: ahoj`), '3.11.2026 9:00 - Nastavení chatu: změněno'].join('\n')).skupina === false);
+const spadne = async (f) => { try { await f(); return ''; } catch (e) { return e.code; } };
+ok('export: cizí soubor se odmítne', await spadne(async () => exportZ('nákup\nmléko: 2 litry')) === 'export' && await spadne(() => textZ(new Blob([Buffer.from('PK\x03\x04 tohle není zip, jen tak začíná')]))) === 'export');
+const zip = (name, text, how) => { const n = Buffer.from(name); const raw = Buffer.from(text); const d = how ? zlib.deflateRawSync(raw) : raw; const l = Buffer.alloc(30); l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(how, 8); l.writeUInt16LE(n.length, 26); const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(how, 10); c.writeUInt32LE(d.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); const e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(1, 10); e.writeUInt32LE(46 + n.length, 12); e.writeUInt32LE(30 + n.length + d.length, 16); return new Blob([l, n, d, c, n, e]); };
+ok('export: ze ZIPu se vytáhne text, zabalený i ne', await textZ(zip('_chat.txt', iphone, 8)) === iphone && await textZ(zip('WhatsApp Chat with Bára.txt', iphone, 0)) === iphone && await textZ(new Blob([iphone])) === iphone && await spadne(() => textZ(zip('foto.jpg', 'x', 0))) === 'export');
+const H = 3600e3; const dlouha = Array.from({ length: 40 }, (_, i) => [[0, i * 24 * H, `ráno ${i}`], [1, i * 24 * H + 30 * 60e3, 'odpověď'], [0, i * 24 * H + 32 * 60e3, 'jasně']]).flat();
+const c = cisla(dlouha, 1);
+ok('čísla: kdo se ozve první a za jak dlouho kdo odepisuje', c.ja === 40 && c.oni === 80 && same(c.prvni, [0, 40]) && same(c.odpoved, [30, 2]), c);
+ok('čísla: z pár zpráv se nedělají', cisla(dlouha.slice(0, 9), 1).prvni === null);
+const kus1 = konecZ(dlouha, 1, 900);
+ok('konec chatu: vejde se do limitu, čas je jen po pauze a ví se, kolik zbylo', kus1.left > 0 && kus1.radky.at(-1)[1] === 'jasně' && kus1.radky.filter((x) => x[0] !== 'T').length + kus1.left === dlouha.length && kus1.radky.reduce((n, x) => n + x[1].length, 0) <= 900 && konecZ(dlouha, 1).left === 0 && konecZ(dlouha, 1).radky[0][0] === 'T', kus1.left);
+ok('čísla: server pustí dál jen rozumná čísla', same(cislaZ({ ...c, od: 'x', do: -5, prvni: ['<b>', 3], odpoved: [1, 2, 3] }), { ja: 40, oni: 80, od: null, do: null, prvni: null, odpoved: null }) && cislaZ(null) === null && cislaZ('x') === null && cislaZ({ ja: 1e12, oni: 3 }) === null);
 
 // ---------- lístky ----------
 let cas = 0; let den = '2026-12-27';
@@ -105,7 +136,7 @@ const url = (p, port = PORT) => `http://127.0.0.1:${port}${p}`;
 const zacni = async (port = PORT) => { const x = await fetch(url('/api/rozbor/zacatek', port), { method: 'POST' }); return { status: x.status, ...(await x.json()) }; };
 const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]), Buffer.from('JFIF'), Buffer.alloc(400, 7)]);
 const kus = async (id, body = jpeg, strany = '') => { const x = await fetch(url('/api/rozbor/kus'), { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-rozbor': id, 'x-strany': strany }, body }); return { status: x.status, ...(await x.json()) }; };
-const rozeber = async (id, radky, jmeno = 'Bára') => { const x = await fetch(url('/api/rozbor/vysledek'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, radky, jmeno }) }); const t = await x.text(); return { status: x.status, type: x.headers.get('content-type'), lines: t.trim().split('\n').map((l) => JSON.parse(l)) }; };
+const rozeber = async (id, radky, jmeno = 'Bára', more = {}) => { const x = await fetch(url('/api/rozbor/vysledek'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, radky, jmeno, ...more }) }); const t = await x.text(); return { status: x.status, type: x.headers.get('content-type'), lines: t.trim().split('\n').map((l) => JSON.parse(l)) }; };
 const velky = Array.from({ length: 4 }, () => chat).flat();
 
 const page = await fetch(url('/rozbor'));
@@ -136,6 +167,10 @@ fail = 500;
 const chyby = await rozeber(druhy.id, velky);
 fail = null;
 ok('výpadek AI: řekne si o něm a stejný lístek jde zkusit znovu', chyby.lines.at(-1).cast === 'chyba' && (await rozeber(druhy.id, velky)).lines.at(-1).cast === 'konec', chyby.lines.at(-1));
+
+const zExportu = await zacni();
+await rozeber(zExportu.id, velky, 'Bára', { left: 4000, cisla: { ja: 2400, oni: 2700, od: Date.UTC(2024, 1, 3), do: Date.UTC(2026, 11, 27), prvni: [29, 71], odpoved: [26, 4] } });
+ok('rozbor z exportu: AI ví, že je to konec delšího chatu, a dostane čísla z celého', /poslední část/.test(seen.at(-1).said) && /Spočítáno z celého chatu \(3\. 2\. 2024 až 27\. 12\. 2026\): uživatel napsal 2400 zpráv, druhá strana 2700\. .*první uživatel 29krát, druhá strana 71krát\. .*za 26 min, druhá strana za 4 min/.test(seen.at(-1).said), seen.at(-1).said.slice(0, 500));
 
 const treti = await zacni();
 const kusy = await Promise.all(Array.from({ length: 7 }, () => kus(treti.id)));

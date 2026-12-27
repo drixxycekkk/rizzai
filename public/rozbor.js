@@ -1,6 +1,7 @@
-// /rozbor: člověk vybere nahrávku obrazovky (nebo pár screenshotů), telefon z ní složí celý chat, AI ho přečte a rozebere.
-// Video telefon neopustí. Na server jdou jen kusy chatu jako obrázky a nakonec přepis, server si nenechá nic.
+// /rozbor: člověk vybere nahrávku obrazovky, pár screenshotů nebo export z WhatsAppu, telefon z toho složí celý chat a AI ho rozebere.
+// Video ani export telefon neopustí. Na server jdou jen kusy chatu jako obrázky a nakonec přepis, server si nenechá nic.
 import { readMovie, readStills, sidesOf } from './rozbor-film.js';
+import { textZ, exportZ, konecZ, cisla } from './rozbor-wa.js';
 import { maskot } from './maskot.js';
 import { sfx } from './tech3-audio.js';
 
@@ -22,7 +23,8 @@ function stav(name, { head, lead = '' }) {
   $('lead').textContent = lead;
   $('lead').hidden = !lead;
   $('okno').hidden = name !== 'cte';
-  $('upload').hidden = name === 'cte' || name === 'hotovo';
+  $('upload').hidden = name !== 'start' && name !== 'chyba';
+  $('kdo').hidden = name !== 'kdo';
   $('vysledek').hidden = name !== 'hotovo';
   $('pomer').hidden = name !== 'hotovo';
   $('again').hidden = name === 'start';
@@ -34,7 +36,8 @@ const PROBLEM = {
   skupina: ['Skupinu rozebrat neumím', 'Zvládnu chat dvou lidí. Vyber jiný.'],
   video: ['Tohle video neumím přečíst', 'Zkus nahrávku obrazovky z iPhonu nebo pár screenshotů chatu.'],
   obrazek: ['Tenhle obrázek neumím přečíst', 'Zkus screenshot chatu nebo nahrávku obrazovky.'],
-  soubor: ['Tohle neumím přečíst', 'Vyber nahrávku obrazovky nebo screenshoty chatu.'],
+  soubor: ['Tohle neumím přečíst', 'Vyber nahrávku obrazovky, screenshoty nebo export z WhatsAppu.'],
+  export: ['Tohle není export z WhatsAppu', 'Ve WhatsAppu otevři chat, klepni na jméno a dej Exportovat chat.'],
   dnes_dost: ['Pro dnešek je dost', 'Víc rozborů za den to zatím nedá. Zkus to zítra.'],
   vypnuto: ['Rozbor je teď vypnutý', 'Zkus to později.'],
   refusal: ['Tenhle chat AI rozebrat nechce', 'Zkus jiný.'],
@@ -108,6 +111,8 @@ function spoj(a, b) {
 async function take(list) {
   const files = [...(list || [])];
   if (!files.length) return;
+  const wa = files.find((f) => /\.(zip|txt)$/i.test(f.name) || /^(application\/(x-)?zip|text\/plain)/.test(f.type));
+  if (wa) { vezmiExport(wa); return; }
   const movie = files.find((f) => f.type.startsWith('video/') || /\.(mov|mp4|m4v)$/i.test(f.name));
   const stills = movie ? [] : files.filter((f) => f.type.startsWith('image/')).sort((a, b) => a.lastModified - b.lastModified || a.name.localeCompare(b.name, 'cs', { numeric: true }));
   if (!movie && !stills.length) { chyba('soubor'); return; }
@@ -119,8 +124,7 @@ async function take(list) {
   stav('cte', { head: 'Čtu váš chat', lead: 'Nech stránku otevřenou, za chvilku to máš.' });
   okno.start();
   scrollTo({ top: 0 });
-  let lock = null;
-  navigator.wakeLock?.request('screen').then((l) => { lock = l; if (signal.aborted) l.release(); }).catch(() => {});
+  const pust = rozsvit();
   try {
     const { id, kusu } = await (await post('api/rozbor/zacatek', {}, signal)).json();
     const pieces = [];
@@ -181,20 +185,105 @@ async function take(list) {
     if (signal.aborted) return;
     chyba(e.code === 'stary_listek' ? '' : e.code, ['offline', 'chyba', 'stary_listek'].includes(e.code) || !PROBLEM[e.code] ? () => take(files) : null);
   } finally {
-    lock?.release().catch(() => {});
+    pust();
     okno.stop();
   }
 }
 
+/** Displej při čtení nezhasne: iPhone by stránku uspal a čtení by se zastavilo. Vrací, čím to zase pustit. */
+function rozsvit() {
+  let lock = null;
+  let konec = false;
+  navigator.wakeLock?.request('screen').then((l) => { lock = l; if (konec) l.release(); }).catch(() => {});
+  return () => { konec = true; lock?.release().catch(() => {}); };
+}
+
+// ---------- export z WhatsAppu ----------
+async function vezmiExport(file) {
+  beh?.abort();
+  beh = new AbortController();
+  const { signal } = beh;
+  kept.set(null);
+  sfx.shutter();
+  stav('cte', { head: 'Čtu váš chat', lead: 'Nech stránku otevřenou, za chvilku to máš.' });
+  okno.start();
+  scrollTo({ top: 0 });
+  try {
+    const chat = exportZ(await textZ(file), file.name);
+    if (signal.aborted) return;
+    if (chat.skupina) throw Object.assign(new Error('skupina'), { code: 'skupina' });
+    if (chat.jmena.length < 2 || chat.zpravy.length < 12) throw Object.assign(new Error('málo'), { code: 'malo' });
+    if (chat.druhy >= 0) { await pustExport(chat, 1 - chat.druhy, signal); return; }
+    stav('kdo', { head: 'Kdo z\u00a0toho jsi ty?' }); // ze jména souboru to poznat nejde
+    [...$('kdo').children].forEach((b, i) => { b.textContent = chat.jmena[i]; b.onclick = () => pustExport(chat, i, signal); });
+    $('head').focus({ preventScroll: true });
+  } catch (e) { if (!signal.aborted) chyba(e.code || 'export'); }
+}
+
+async function pustExport(chat, ja, signal) {
+  const { radky, left } = konecZ(chat.zpravy, ja);
+  stav('cte', { head: 'Čtu váš chat', lead: 'Nech stránku otevřenou, za chvilku to máš.' });
+  okno.chat(nakresli(radky.slice(-60)));
+  const pust = rozsvit();
+  try {
+    const { id } = await (await post('api/rozbor/zacatek', {}, signal)).json();
+    await rozeber({ id, radky, left, jmeno: chat.jmena[1 - ja], cisla: cisla(chat.zpravy, ja) }, signal);
+  } catch (e) {
+    if (!signal.aborted) chyba(e.code, PROBLEM[e.code] && e.code !== 'offline' ? null : () => { beh = new AbortController(); pustExport(chat, ja, beh.signal); });
+  } finally { pust(); okno.stop(); }
+}
+
+/** Export obrázek nemá, konec chatu se proto do okna nakreslí. */
+function nakresli(radky) {
+  const FONT = '500 17px -apple-system, system-ui, sans-serif';
+  const g0 = document.createElement('canvas').getContext('2d');
+  g0.font = FONT;
+  const rows = radky.map(([k, t]) => {
+    if (k === 'T') return { k, h: 44, lines: [t] };
+    const lines = [''];
+    for (const word of t.slice(0, 400).split(' ')) {
+      const longer = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
+      if (g0.measureText(longer).width <= 264) lines[lines.length - 1] = longer; else lines.push(word);
+    }
+    return { k, lines, h: lines.length * 22 + 23, w: Math.min(294, Math.max(...lines.map((l) => g0.measureText(l).width)) + 30) };
+  });
+  const out = [];
+  while (rows.length) { // po pásech, jedno dlouhé plátno by iPhone neunesl
+    const part = rows.splice(0, 20);
+    const c = document.createElement('canvas');
+    c.width = 400;
+    c.height = part.reduce((n, r) => n + r.h, 0);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, c.width, c.height);
+    let y = 0;
+    for (const r of part) {
+      if (r.k === 'T') { g.font = '600 13px -apple-system, system-ui, sans-serif'; g.fillStyle = '#6B6E76'; g.textAlign = 'center'; g.fillText(r.lines[0], 200, y + 28); } else {
+        const x = r.k === 'P' ? 400 - 14 - r.w : 14;
+        g.fillStyle = r.k === 'P' ? '#00C2F5' : '#E9E9EB';
+        g.beginPath();
+        g.roundRect(x, y, r.w, r.h - 5, 19);
+        g.fill();
+        g.font = FONT; g.fillStyle = '#000'; g.textAlign = 'left';
+        r.lines.forEach((l, i) => g.fillText(l, x + 15, y + 26 + i * 22, 266));
+      }
+      y += r.h;
+    }
+    out.push(c);
+  }
+  return out;
+}
+
 // ---------- rozbor ----------
 async function rozeber(chat, signal) {
-  const ja = chat.radky.filter((r) => r[0] === 'P').length;
-  const oni = chat.radky.filter((r) => r[0] === 'L').length;
-  stav('cte', { head: 'Hledám, kde se to láme', lead: `${zprav(ja + oni)} přečteno. Teď to chvilku skládám dohromady.` });
-  const info = { jmeno: chat.jmeno, ja, oni, vysek: chat.vysek };
+  const v = { P: 0, L: 0, T: 0 };
+  for (const [k] of chat.radky) v[k] += 1;
+  const { ja, oni } = chat.cisla || { ja: v.P, oni: v.L };
+  stav('cte', { head: 'Hledám, kde se to láme', lead: `${zprav(ja + oni)} přečteno. ${chat.left ? `Rozebírám posledních ${(v.P + v.L).toLocaleString('cs-CZ')}, chvilku to potrvá.` : 'Teď to chvilku skládám dohromady.'}` });
+  const info = { jmeno: chat.jmeno, ja, oni, vysek: chat.vysek, cisla: chat.cisla, konec: chat.left ? v.P + v.L : 0 };
   let done = null;
   try {
-    const r = await post('api/rozbor/vysledek', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: chat.id, radky: chat.radky, jmeno: chat.jmeno }) }, signal);
+    const r = await post('api/rozbor/vysledek', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: chat.id, radky: chat.radky, jmeno: chat.jmeno, left: chat.left, cisla: chat.cisla }) }, signal);
     const reader = r.body.getReader();
     const text = new TextDecoder();
     let rest = '';
@@ -264,6 +353,18 @@ function casti(v, info) {
       return box;
     });
   }
+  if (info.cisla?.prvni) {
+    add('cisla', () => {
+      const t = el('table', 'cisla');
+      const top = t.createTHead().insertRow();
+      top.append(el('td'), ...[info.jmeno || 'Druhá strana', 'Ty'].map((x) => { const h = el('th', '', x); h.scope = 'col'; return h; }));
+      const body = t.createTBody();
+      const line = (name, more, [me, them], f) => { const h = el('th', '', name); h.scope = 'row'; h.append(el('small', '', more)); body.insertRow().append(h, el('td', '', f(them)), el('td', '', f(me))); };
+      line('Ozve se první', 'když je 8 hodin ticho', info.cisla.prvni, (n) => `${n.toLocaleString('cs-CZ')}×`);
+      line('Odepisuje', 'obvykle', info.cisla.odpoved, (m) => (m < 1 ? 'hned' : m < 60 ? `za ${m}\u00a0min` : `za ${(m / 60).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })}\u00a0h`));
+      return t;
+    });
+  }
   const done = 'funguje' in v || 'udelej' in v;
   if (v.ty?.length) { add('h-ty', () => el('h2', '', 'Tady to kazíš ty')); v.ty.forEach((x, i) => add(`ty${i}`, () => vec(x, 'ty'))); }
   if (v.druhy?.length) { add('h-druhy', () => el('h2', '', `${zle ? 'Tohle dělá' : 'Tady to kazí'} ${info.jmeno || 'druhá strana'}`)); v.druhy.forEach((x, i) => add(`druhy${i}`, () => vec(x, 'druhy'))); }
@@ -289,6 +390,7 @@ function casti(v, info) {
     });
   }
   if (v.nevim) add('nevim', () => { const p = el('p', 'nevim'); p.append(el('b', '', 'Co z chatu poznat nejde'), v.nevim); return p; });
+  if (info.konec && v.nevim) add('konec', () => el('p', 'nevim', `Rozbor čte posledních ${info.konec.toLocaleString('cs-CZ')} zpráv. Počty nahoře jsou z\u00a0celého chatu.`));
   if (info.vysek && v.nevim) add('vysek', () => el('p', 'nevim', 'V nahrávce kousek chatu chyběl. Když ho projedeš o něco pomaleji, bude rozbor přesnější.'));
   return out;
 }

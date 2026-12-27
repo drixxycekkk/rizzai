@@ -241,6 +241,7 @@ function draw() {
     ...(data.pictures?.ok || data.pictures?.failed ? [['Uložené snímky', `${num(data.pictures.ok)}×${data.pictures.failed ? `, nepovedlo se ${num(data.pictures.failed)}×` : ''}`]] : []),
     ['Navázalo na starší zprávy v chatu', num(data.memory || 0)],
     ...(data.ready ? [['Jiný nápad byl hotový předem', `${num(data.ready)}×`]] : []),
+    ...(data.rozbor?.n || data.rozbor?.failed ? [['Rozbory chatu', `${num(data.rozbor.n)}×${data.rozbor.n ? `, jeden za ${kc(data.rozbor.usd / data.rozbor.n)}, průměrně ${num(Math.round(data.rozbor.zprav / data.rozbor.n))} zpráv` : ''}${data.rozbor.failed ? `, nepovedlo se ${num(data.rozbor.failed)}×` : ''}`]] : []),
     ['Zastavily limity', limitsText(data.limits)],
     ['Přišli na pozvánku', `${num(invites.prislo)}${invites.prislo ? `, odměněno ${num(invites.odmeneno)}` : ''}`],
   ];
