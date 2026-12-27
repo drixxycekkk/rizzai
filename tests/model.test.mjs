@@ -38,6 +38,7 @@ const answers = {
   read: () => ({ kind: 'chat', app: 'instagram', messages: scene.last, names: [], private: false }),
   try: () => ({ reply: scene.reply }),
   note: () => ({ veci: scene.veci, dukaz: scene.dukaz, stejny: scene.stejny }),
+  style: () => ({ style: 'Píšeš krátce.', navrhy: '', reakce: { vtip: 'rýpneš si' }, gender: 'muz' }),
 };
 /** Hodnoty v pořadí podle schématu. Nový model seznam, jehož položka končí volným textem, utne po první položce. */
 const shaped = (schema, data, cut) => Object.fromEntries(Object.keys(schema.properties).map((k) => {
@@ -350,6 +351,18 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   ai.forget('p1');
   r = await hold(ai, {}, { style: grown, who: 'p1' });
   ok('…vypnuté učení po sobě nenechá ani tenhle text', blocks(r)[0].text !== first, blocks(r)[0].text.slice(0, 200));
+  {
+    // směje se v každé třetí zprávě a emoji píše skoro všude: v popisu je jen to, co je u něj běžné, a popis je ke každé odpovědi stejný
+    const merry = { ...style, at: '2026-12-21T10:00:00Z', zpravy: zpravy.map((m, i) => ({ ...m, t: `${m.t}${i % 3 ? '' : ' hh'}${i % 9 ? ' 🙃' : ''}` })) };
+    const real = Math.random;
+    Math.random = () => 0;
+    const yes = await hold(ai, {}, { style: merry, who: 'p5' });
+    const no = await hold(ai, {}, { style: merry, who: 'p5', recent: [{ laugh: true, words: [] }] });
+    Math.random = real;
+    const [a, b] = [blocks(yes), blocks(no)];
+    ok('popis je stejný, ať v odpovědi smí být smích, nebo ne', a[0].text === b[0].text && kept(a[0]) === '5m' && /🙃/.test(a[0].text) && !/hh/.test(a[0].text), a[0].text);
+    ok('…a co smí být navíc, stojí až u úkolu', a[2].text.includes('V téhle odpovědi může být smích (píše „hh“), když se to k ní hodí.') && !b[2].text.includes('může být') && b[2].text.includes('nedávej smích'), [a[2].text, b[2].text]);
+  }
   r = await hold(ai, {}, { style: { ...style, zpravy: zpravy.slice(0, 20) }, who: 'p3' });
   ok('koho ještě moc neznáme, dostane pokaždé čerstvý popis a do paměti nejde', !blocks(r)[0].cache_control && blocks(r)[0].text.includes('Píšeš krátce'), blocks(r)[0]);
   r = await hold(ai, {}, { style: { ...style, lide }, who: 'p1' });
@@ -363,10 +376,13 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   ok('…co se k někomu právě dopsalo, je vidět v chatu: poznámky se v rozhovoru nemění', notes(r)?.text === same, notes(r)?.text);
   const nova = { id: 'k2', kde: [{ app: 'instagram', kdo: 'Klára, klarinka_n', konec: '' }], veci: [{ co: 'má kočku' }], at: new Date().toISOString() };
   r = await hold(ai, {}, { style: { ...style, lide: [nova, ...lide] }, who: 'p1' });
-  ok('…nový člověk se v nich objeví hned', notes(r)?.text.includes('má kočku') && notes(r).text.includes('vrtačku'), notes(r)?.text);
+  const task = blocks(r).at(-1).text;
+  ok('…nový člověk k nim přibude hned, ale to, co si API pamatuje, se kvůli němu nemění', notes(r)?.text === same && task.startsWith('V zápisníku přibylo:\n- klarinka_n (Instagram)') && task.includes('má kočku') && !task.includes('vrtačku'), [notes(r)?.text, task.slice(0, 200)]);
+  r = await hold(ai, {}, { style: { ...style, lide: [nova] }, who: 'p1' });
+  ok('…a kdo v zápisníku už není, nezůstane ani v tom, co si API pamatuje', notes(r)?.text === 'Zápisník:\n- klarinka_n (Instagram): má kočku' && !JSON.stringify(blocks(r)).includes('vrtačku') && !blocks(r).at(-1).text.includes('V zápisníku přibylo'), blocks(r).map((b) => b.text?.slice(0, 120)));
   ai.forget('p1');
   r = await hold(ai, {}, { style: { ...style, lide }, who: 'p1' });
-  ok('…a zapomenutý hned zmizí', notes(r)?.text === same, notes(r)?.text);
+  ok('…a zapomenutý hned zmizí', notes(r)?.text === same && !blocks(r).at(-1).text.includes('V zápisníku přibylo'), notes(r)?.text);
   r = await hold(ai, {}, { style: { ...style, zpravy: zpravy.slice(0, 20), lide }, who: 'p4' });
   ok('…koho ještě moc neznáme, má poznámky v paměti taky, jen popis stylu ne', kept(notes(r)) === '5m' && blocks(r)[1].text.includes('Píšeš krátce') && !blocks(r)[1].cache_control, blocks(r).map((b) => b.cache_control));
 }
@@ -520,12 +536,24 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   ok('…když přemýšlí, stačí to jednou', w.asked.length === 1, w.asked.length);
 }
 
+// ---------- popis stylu ----------
+{
+  const { ai } = await brain({ CODEPSAT_MODEL: NEW });
+  scene = {}; const from = seen.length;
+  const out = await ai.style({ messages: Array.from({ length: 12 }, (_, i) => ({ k: 'kamarad', t: `zprava cislo ${i}` })), cases: [] });
+  const asked = seen.slice(from);
+  ok('popis toho, jak člověk píše, dělá hlavní model, i u nového člověka', asked.length === 1 && asked[0].model === NEW && asked[0].body.output_config.effort === 'low' && !asked[0].body.thinking
+    && out.text === 'Píšeš krátce.' && out.reakce.vtip === 'rýpneš si' && out.gender === 'muz', [asked.map((x) => x.model), out]);
+}
+
 // ---------- zahřívání ----------
 for (let i = 0; i < 80 && !warm.length; i += 1) await sleep(50);
 {
   const w = warm[0]?.body;
-  const { asked: [{ body: real }] } = await hold(hot.ai, {});
+  const { asked: [{ body: fresh }] } = await hold(hot.ai, {});
+  const { asked: [{ body: real }] } = await hold(hot.ai, {}, { who: 'z1', style: { lide: [{ id: 'k1', kde: [{ app: 'whatsapp', kdo: 'Karel Dub', konec: '' }], veci: [{ co: 'půjčí ti vrtačku' }], at: new Date().toISOString() }] } });
   const same = (k) => JSON.stringify(w?.[k]) === JSON.stringify(real[k]);
+  ok('…hřeje se zadání se zápisníkem a uloží se s ním i to kratší pro nové lidi', w?.system.length === 2 && w.system[1].text === BOOK && fresh.system.length === 1 && JSON.stringify(fresh.system[0]) === JSON.stringify(w.system[0]), [w?.system.length, fresh.system.length]);
   ok('zahřívání píše jeden token a má stejné zadání, úsilí i tvar jako odpověď (jinak by se paměť netrefila)', w?.max_tokens === 1 && w.model === NEW && same('system') && same('output_config') && same('thinking'), { w: { ...w, system: '' }, real: { ...real, system: '', messages: '' } });
 }
 

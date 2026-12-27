@@ -188,7 +188,7 @@ ok('chybějící otisk → jiný (radši znovu přečíst)', !sameScreen(base, n
   ]);
   const [pFull, pOld800, pLater, pOther] = await Promise.all([prepare(jFull, 'image/jpeg'), prepare(jOld800, 'image/jpeg'), prepare(jLater, 'image/jpeg'), prepare(jOther, 'image/jpeg')]);
   const [smMeta, ltMeta] = await Promise.all([sharp(pFull.small.data).metadata(), sharp(pFull.lighter.data).metadata()]);
-  ok('1206 × 2622 JPEG (q=30): small má 800 px, lighter 644 px a flat sedí s 800 px', smMeta.width === 800 && ltMeta.width === 644 && pFull.fp?.flat === true && pOld800.fp?.flat === true);
+  ok('1206 × 2622 JPEG (q=30): small má 800 px, lighter 448 px a flat sedí s 800 px', smMeta.width === 800 && ltMeta.width === 448 && pFull.fp?.flat === true && pOld800.fp?.flat === true);
   ok('…stejná obrazovka i chat se poznají mezi 1206 px (q=30) a 800 px', sameScreen(pFull.fp, pOld800.fp) && sameChat(pFull.fp, pOld800.fp));
   ok('…pokračování chatu se pozná v 1206 px (q=30) a jiný chat ne', continues(pFull.fp, pLater.fp) && !continues(pFull.fp, pOther.fp) && !sameScreen(pFull.fp, pLater.fp) && !sameScreen(pFull.fp, pOther.fp));
 

@@ -1324,7 +1324,7 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   let x = await send(paint(false));
   await logged('V', /učení: uložený přepis/g, 1);
   const px = (task) => claudeSeen.slice(n).filter((y) => y.task === task).map((y) => y.px).join();
-  ok('screenshot chatu: odpověď se čte ze 644 px, přepis na učení z 800 px', x.reply && px('reply') === '644' && px('read') === '800', [x, px('reply'), px('read'), logs.V.slice(-300)]);
+  ok('screenshot chatu: odpověď se čte ze 448 px, přepis na učení z 800 px', x.reply && px('reply') === '448' && px('read') === '800', [x, px('reply'), px('read'), logs.V.slice(-300)]);
   n = claudeSeen.length;
   x = await send(paint(true));
   ok('fotka displeje: odpověď se čte z 800 px', x.reply && px('reply') === '800', [x, px('reply')]);

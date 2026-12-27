@@ -164,11 +164,11 @@ const LEARNED = { v: 3, zpravy: [...FRIEND.map((t) => ({ k: 'kamarad', t })), ..
   ok('dvojice: od nejstarší, na otázky nejvýš půlka, práce zvlášť', pairs(S, null, 6).map((m) => m.t).join('|') === 'tobe vic|dej si vodu a spi|nic|aspon mas umyty auto|za hodku|na tebe jo' && pairs(S, 'prace', 6).length === 1, pairs(S, null, 6));
   ok('popis reakcí: prázdné, smích ani citace se k AI nedostanou', reactLines(S.reakce) === `- ${REACTS.vtip}: Hned to vrátíš, krátce\n- ${REACTS.smutne}: Poradíš něco praktického\n- ${REACTS.radost}: Popíchneš,\n- ${REACTS.domluva}: jen potvrdíš`.replace('Popíchneš,', 'Popíchneš'), reactLines(S.reakce));
   const { before, after } = requestParts({ style: S });
-  ok('snímek: dvojice jsou před ním, jak reaguje až za ním, u úkolu', before.includes('- „mam ridicak!!“ → „tak to si koupim prilbu“') && before.includes('slova, obsah, jména, místa ani plány z nich nepřebírej') && !before.includes('Ukázky jeho zpráv') && after.includes(`- ${REACTS.vtip}: Hned to vrátíš, krátce`), [before, after]);
+  ok('snímek: dvojice i to, jak reaguje, jsou před ním, v části, kterou si API pamatuje', before.includes('- „mam ridicak!!“ → „tak to si koupim prilbu“') && before.includes('slova, obsah, jména, místa ani plány z nich nepřebírej') && !before.includes('Ukázky jeho zpráv') && before.includes(`- ${REACTS.vtip}: Hned to vrátíš, krátce`) && !after.includes('reaguje takhle'), [before, after]);
   const work = requestParts({ style: S, mine: true, whom: 'prace' });
-  ok('…do práce z toho nejde nic', !work.before.includes('prilbu') && !work.after.includes('Hned to vrátíš'), work);
+  ok('…do práce z toho nejde nic', !work.before.includes('prilbu') && !`${work.before}${work.after}`.includes('Hned to vrátíš'), work);
   const few = requestParts({ style: { ...S, zpravy: S.zpravy.slice(0, 4), reakce: null } });
-  ok('…z pár dvojic se nic netvrdí, zůstanou obyčejné ukázky', few.before.includes('Ukázky jeho zpráv') && !few.before.includes('→') && !few.after.includes('reaguje takhle'), few);
+  ok('…z pár dvojic se nic netvrdí, zůstanou obyčejné ukázky', few.before.includes('Ukázky jeho zpráv') && !few.before.includes('→') && !`${few.before}${few.after}`.includes('reaguje takhle'), few);
 }
 
 // ---------- poslední úprava odpovědi ----------
