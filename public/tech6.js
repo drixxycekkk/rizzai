@@ -800,7 +800,7 @@ function draw(now) {
   }
 
   // karta z práce se roztáhne na zamčenou obrazovku a ta pak odjede nahoru jako při odemknutí
-  const inP = lezi ? s < 8 && (s >= 6.98 || naDispleji('P')) : s > 5.46 && s < 8;
+  const inP = lezi ? s < 8 && (s >= 6.98 || naDispleji('P') || (pol?.celem && s > 5.95 && s < 6.06 && lezi.stav().den === 1)) : s > 5.46 && s < 8; // ve dne už další fotka čeká na displeji pod zprávami
   show(winP.el, inP); show(winP.sh, !lezi && inP && s < 6.5);
   if (inP && pol) { tapeta(winP, 0.62, 0.62); setW(winP, -ptr.x * pol.p.g * vw * 0.011, -ptr.y * pol.p.g * sh * 0.008); winP.cam.style.setProperty('--floor', (winP.floor * pol.p.g).toFixed(3)); $('sWork').style.transform = ''; }
   else if (inP) {
