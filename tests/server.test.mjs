@@ -302,14 +302,14 @@ ok('požadavek na Claude: model, úsilí, schéma, bez temperature', s0.path ===
 // ---- web ----
 res = await fetch(`http://127.0.0.1:${A}/`);
 const html = await res.text();
-ok('web: úvod s tlačítkem a celou adresou pro náhled odkazu', res.status === 200 && html.includes('href="/navod"') && html.includes(`content="http://127.0.0.1:${A}/icons/nahled2.jpg"`) && !html.includes('%APP_URL%'));
+ok('web: úvod s tlačítkem a celou adresou pro náhled odkazu', res.status === 200 && html.includes('href="/navod"') && html.includes(`content="http://127.0.0.1:${A}/icons/nahled3.jpg"`) && !html.includes('%APP_URL%') && html.includes('og:title" content="Odepiš, než se urazí"'));
 res = await fetch(`http://127.0.0.1:${A}/ucet`);
 ok('web: /ucet', res.status === 200 && (await res.text()).includes('ucet.js'));
 res = await fetch(`http://127.0.0.1:${A}/predplatne?hotovo=1`);
 ok('web: starý odkaz /predplatne vede na nastavení', res.status === 200 && (await res.text()).includes('ucet.js'));
 res = await fetch(`http://127.0.0.1:${A}/nastaveni`);
 ok('web: /nastaveni', res.status === 200 && (await res.text()).includes('ucet.js'));
-res = await fetch(`http://127.0.0.1:${A}/icons/nahled.jpg`);
+res = await fetch(`http://127.0.0.1:${A}/icons/nahled3.jpg`);
 ok('web: obrázek k odkazu', res.status === 200 && res.headers.get('content-type') === 'image/jpeg');
 res = await fetch(`http://127.0.0.1:${A}/zkratka`, { redirect: 'manual' });
 ok('/zkratka bez odkazu z iCloudu → soubor s novou zkratkou', res.status === 302 && res.headers.get('location') === '/blynkr.shortcut', res.headers.get('location'));
@@ -999,7 +999,7 @@ console.log('\n— T: web —');
   ok(`všech ${checked.size} odkazů na vlastní stránky a soubory vede někam`, broken.length === 0 && checked.size > 20, broken);
   ok('žádný skript ani styl uvnitř HTML (blokovala by je CSP)', inline.length === 0, inline);
   const home = (await raw('/')).body.toString();
-  ok('náhled odkazu má celou adresu', home.includes('https://codepsat.test/icons/nahled2.jpg') && home.includes('<meta property="og:url" content="https://codepsat.test/">'));
+  ok('náhled odkazu má celou adresu', home.includes('https://codepsat.test/icons/nahled3.jpg') && home.includes('<meta property="og:url" content="https://codepsat.test/">'));
   ok('úvodní stránka se smí objevit ve vyhledávači', !/noindex/.test(home));
   for (const old of ['/tech2', '/tech4']) {
     const draft = await raw(`${old}?p=abcd2345`);
@@ -1038,6 +1038,9 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   const link = await fetch(`http://127.0.0.1:${port}/p/${code}`, { redirect: 'manual' });
   const land = await fetch(`http://127.0.0.1:${port}/?p=${code}`);
   ok(L('odkaz od kamaráda nastaví cookie'), link.headers.get('location') === `/?p=${code}` && land.headers.get('set-cookie')?.includes(`codepsat_p=${code}`), [link.status, land.headers.get('set-cookie')]);
+  const card = await land.text();
+  ok(L('odkaz od kamaráda má v chatu vlastní náhled'), card.includes('og:title" content="Máš tu 8 odpovědí zadarmo"') && card.includes('og:description" content="Od někoho, komu dlužíš odpověď. Podržíš tlačítko') && !card.includes('og:title" content="Odepiš'), card.match(/<meta property="og:[^>]+>/g));
+  ok(L('…bez kódu nebo s vymyšleným obyčejný'), (await (await fetch(`http://127.0.0.1:${port}/`)).text()).includes('og:title" content="Odepiš, než se urazí"') && (await (await fetch(`http://127.0.0.1:${port}/?p=<script>`)).text()).includes('og:title" content="Odepiš, než se urazí"'));
   ok(L('vymyšlený kód cookie nenastaví'), !(await fetch(`http://127.0.0.1:${port}/?p=<script>`)).headers.get('set-cookie'));
   h = await acc(host, code);
   ok(L('sám sebe nepozve'), h.freeLeft === 2 && !h.invite.claimed, h.invite);

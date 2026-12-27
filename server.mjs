@@ -1251,6 +1251,12 @@ async function adminApi(req, res, url) {
 }
 
 // ---------- Stránky a soubory ----------
+/** Náhled odkazu od kamaráda v chatu: kolik odpovědí na toho druhého čeká. Kód bez zapnutých pozvánek ukáže obyčejný náhled. */
+async function invitedCard() {
+  if (!await invites.on()) return {};
+  const n = FREE + invites.terms.friend;
+  return { 'property="og:title" content="Odepiš, než se urazí"': `property="og:title" content="Máš tu ${n} ${odpovedi(n)} zadarmo"`, 'property="og:description" content="Podržíš': 'property="og:description" content="Od někoho, komu dlužíš odpověď. Podržíš' };
+}
 async function serveStatic(req, res, url) {
   // zkratka: odkaz z iCloudu, jinak soubor
   if (url.pathname === '/zkratka') {
@@ -1284,7 +1290,7 @@ async function serveStatic(req, res, url) {
   if (rel.endsWith('/')) rel += 'index.html';
   const isFile = async (f) => { try { return f.startsWith(`${PUBLIC}${path.sep}`) && !path.basename(f).startsWith('.') && (await fsp.stat(f)).isFile(); } catch { return false; } };
   const file = path.normalize(path.join(PUBLIC, rel));
-  const fill = { '%APP_URL%': appUrl(req) }; // náhled odkazu (og:image) potřebuje celou adresu
+  const fill = { '%APP_URL%': appUrl(req), ...(code && rel === '/index.html' ? await invitedCard() : {}) }; // náhled odkazu (og:image) potřebuje celou adresu
   const headers = {
     ...(fill['%APP_URL%'].startsWith('https://') ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}),
     ...(code ? { 'Set-Cookie': `codepsat_p=${code}; Path=/; Max-Age=${60 * 86400}; SameSite=Lax${fill['%APP_URL%'].startsWith('https://') ? '; Secure' : ''}` } : {}),
