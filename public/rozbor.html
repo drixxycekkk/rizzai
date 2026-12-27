@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>blynkr: kdo z vás to kazí?</title>
+<meta name="description" content="Nahraj celý chat a zjisti, co kazíš ty, co druhá strana a co dneska napsat.">
+<meta name="theme-color" content="#00C2F5">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="icons/blynkr.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/blynkr-180.png">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="rozbor.css">
+<link rel="modulepreload" href="rozbor-film.js">
+<script src="rozbor.js" type="module"></script>
+</head>
+<body>
+<main class="tool rozbor" id="page" data-stav="start">
+  <div class="top">
+    <div class="in">
+      <header class="brand">
+        <a class="brand-link" href="/"><img src="img/logo.webp" width="320" height="320" alt=""><span class="word">blynkr</span></a>
+        <button class="top-link" id="again" type="button" hidden>Jiný chat</button>
+      </header>
+    </div>
+    <div class="in desk" id="desk">
+      <div class="okno" id="okno" hidden><canvas id="pas" width="400" height="868" aria-hidden="true"></canvas></div>
+      <span class="chromik" id="face" aria-hidden="true"><img src="img/logo.webp" width="320" height="320" alt=""></span>
+      <h1 id="head" tabindex="-1">Kdo z&nbsp;vás to kazí?</h1>
+      <p class="lead" id="lead">Nahraj celý chat. Dozvíš se, co kazíš ty, co druhá strana a&nbsp;co dneska napsat.</p>
+      <div class="pomer" id="pomer" hidden><p class="say them" id="oni"></p><p class="say me" id="ja"></p></div>
+      <div class="upload" id="upload">
+        <p class="rada" id="rada">Zapni nahrávání obrazovky a&nbsp;projeď chat od nejnovější zprávy nahoru. Půl minuty stačí.</p>
+        <label class="drop">
+          <input class="sr-only" id="file" type="file" accept="video/*,image/*" multiple>
+          <span class="cta" id="drop-label">Vybrat nahrávku</span>
+        </label>
+        <button class="btn" id="znovu" type="button" hidden>Zkusit znovu</button>
+        <p class="cta-note" id="slib">Jde i&nbsp;pár screenshotů za sebou. Chat přečte AI a&nbsp;my si z&nbsp;něj neuložíme nic.</p>
+      </div>
+    </div>
+  </div>
+
+  <section class="jak" id="jak">
+    <div class="in jak-in">
+      <div class="phone nahr" aria-hidden="true">
+        <div class="screen">
+          <div class="nahr-chat" id="nahr-chat"></div>
+          <div class="nahr-hlava"><span>18:42</span><b>Bára</b></div>
+          <div class="nahr-ostrov"><i></i><span id="nahr-cas">0:01</span></div>
+          <div class="nahr-pole">Zpráva…</div>
+          <div class="nahr-prst" id="nahr-prst"></div>
+        </div>
+      </div>
+      <div>
+        <h2>Takhle ho nahraješ</h2>
+        <ol>
+          <li>Otevři chat úplně dole, u&nbsp;poslední zprávy.</li>
+          <li>Stáhni Ovládací centrum z&nbsp;pravého horního rohu a&nbsp;ťukni na kolečko nahrávání. Když tam není, přidej ho přes plus nahoře.</li>
+          <li>Vrať se do chatu a&nbsp;švihej ke starším zprávám. Klidně rychle.</li>
+          <li>Nahrávání zastav červeným tlačítkem nahoře. Video najdeš ve Fotkách.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="vysledek" id="vysledek" hidden>
+    <div class="in" id="casti"></div>
+    <div class="in" id="pise"><p class="say them dots" aria-label="Píšu dál"><i></i><i></i><i></i></p></div>
+    <div class="in konec" id="konec" hidden>
+      <button class="btn" id="dalsi" type="button">Rozebrat jiný chat</button>
+      <p class="cta-note">Rozbor píše AI z&nbsp;jednoho chatu a&nbsp;může se splést. O&nbsp;vás dvou víš nejvíc ty. Nikam se neukládá, po zavření stránky zmizí.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

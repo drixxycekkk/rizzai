@@ -18,6 +18,7 @@ const { imageFrom, imageType, prepare } = await import('./lib/image.mjs');
 const { netOf } = await import('./lib/net.mjs');
 const { newPhoneId, validPhoneId, phoneKey, cardFor, idFrom, createTokens } = await import('./lib/ids.mjs');
 const { createStats, usdOf, phoneTime } = await import('./lib/stats.mjs');
+const { createRuns, chatZ, hotove, cast: castRozboru, srovnejStrany, MALO } = await import('./lib/rozbor.mjs');
 const { createAdmin } = await import('./lib/admin.mjs');
 const { createData } = await import('./lib/data.mjs');
 const { createCleanup } = await import('./lib/uklid.mjs');
@@ -68,6 +69,11 @@ const BUSY_IP = num(process.env.CODEPSAT_BUSY_IP, 8);
 // Strop pro vyzkoušení na úvodní stránce: na jednu IP adresu a celkem za den. Nad ním přijde připravená ukázka.
 const TRY_PER_IP = num(process.env.CODEPSAT_TRY_PER_IP, 60);
 const TRY_DAILY = num(process.env.CODEPSAT_TRY_DAILY, 1500); // vyzkoušení píše Sonnet, strop hlídá cenu
+// Rozbor chatu (/rozbor): jeden stojí asi korunu až dvě, proto strop z jedné sítě i celkem za den. CODEPSAT_ROZBOR=0 ho vypne.
+const ROZBOR_ON = process.env.CODEPSAT_ROZBOR !== '0';
+const ROZBOR_PER_IP = num(process.env.CODEPSAT_ROZBOR_PER_IP, 20);
+const ROZBOR_DAILY = num(process.env.CODEPSAT_ROZBOR_DAILY, 40);
+const ROZBOR_KUSU = num(process.env.CODEPSAT_ROZBOR_KUSU, 70); // kus = asi obrazovka a půl chatu
 // Kolik odpovědí má každá zkratka zdarma, než ji tlačítko pošle na předplatné. Platí jen se zapnutým placením.
 const FREE = num(process.env.CODEPSAT_FREE, 5);
 // Kolik sekund po odpovědi smí další podržení ze zkratky přijít bez nového snímku (0 = vypnuto).
@@ -844,6 +850,92 @@ async function tryOut(req, res) {
   }
 }
 
+// ---------- Rozbor chatu ----------
+// Telefon si nahrávku složí do obrázků sám a posílá je po jednom, přepis drží u sebe a nakonec ho pošle k rozboru.
+// Server nic z obsahu neukládá ani nepíše do logu, počítá jen kolik rozborů bylo a co stály.
+const runs = createRuns({ perIp: ROZBOR_PER_IP, daily: ROZBOR_DAILY, pieces: ROZBOR_KUSU, today });
+const rozborOff = () => !ROZBOR_ON || !ai.available;
+
+function rozborStart(req, res) {
+  if (rozborOff()) return sendJSON(res, 503, { code: 'vypnuto' });
+  const r = runs.start(clientIp(req));
+  if (r.code) { stats.hit('rozbor_strop'); return sendJSON(res, 429, { code: r.code }); }
+  return sendJSON(res, 200, { id: r.id, kusu: ROZBOR_KUSU });
+}
+
+/** Jeden obrázek → zprávy. Když to zrovna nejde, telefon ten samý kus pošle za chvilku znovu. */
+async function rozborPiece(req, res) {
+  if (rozborOff()) return sendJSON(res, 503, { code: 'vypnuto' });
+  const run = runs.get(req.headers['x-rozbor']);
+  if (!run) return sendJSON(res, 410, { code: 'stary_listek' });
+  const wait = runs.take(run);
+  if (wait) return sendJSON(res, wait === 'pomalu' ? 503 : 413, { code: wait });
+  try {
+    const data = await readRaw(req, 3 * 1024 * 1024);
+    const type = imageType(data);
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(type)) return sendJSON(res, 400, { code: 'neni_obrazek' });
+    const r = await ai.readPiece({ image: { type, data: data.toString('base64') } }, { signal: AbortSignal.timeout(45000) });
+    run.usd += usdOf(r.usage, r.by);
+    return sendJSON(res, 200, { chat: r.chat, jmeno: r.jmeno, skupina: r.skupina, radky: srovnejStrany(r.radky, req.headers['x-strany']) });
+  } catch (e) {
+    log(`rozbor, čtení: ${e.code || ''} ${e.message}`);
+    if (UNPAID.has(e.code) || e.name === 'TimeoutError' || e.code === 'aborted') run.read -= 1;
+    return sendJSON(res, e.code === 'refusal' ? 422 : e.status || 503, { code: e.code || 'chyba' });
+  } finally { run.busy -= 1; }
+}
+
+/** Přepis celého chatu → rozbor. Chodí po řádcích, jak ho AI píše: {"cast":"vzorec","v":…}, na konci {"cast":"konec"}. */
+async function rozborResult(req, res) {
+  if (rozborOff()) return sendJSON(res, 503, { code: 'vypnuto' });
+  let body = null;
+  try { body = JSON.parse((await readRaw(req, 2 * 1024 * 1024)).toString('utf8')); } catch { /* níž */ }
+  const run = runs.get(body?.id);
+  if (!run) return sendJSON(res, 410, { code: 'stary_listek' });
+  if (run.state === 'pise') return sendJSON(res, 409, { code: 'uz_bezi' });
+  const chat = chatZ(body.radky);
+  if (chat.me + chat.them < MALO || !chat.me || !chat.them) return sendJSON(res, 422, { code: 'malo' });
+  run.state = 'pise';
+  const stop = new AbortController();
+  res.on('close', () => stop.abort()); // kdo stránku zavře, za toho se dál neplatí
+  res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no', 'x-content-type-options': 'nosniff' });
+  const send = (o) => { if (!res.writableEnded) res.write(`${JSON.stringify(o)}\n`); };
+  send({ cast: 'zacatek', left: chat.left, pad: ' '.repeat(1024) }); // Safari ukazuje až od prvního kilobajtu
+  const beat = setInterval(() => send({ cast: 'pise' }), 4000);
+  const sent = new Map();
+  const part = (key, value, n) => {
+    const id = n === undefined ? key : `${key}${n}`;
+    if (sent.has(id)) return;
+    const v = castRozboru(key, value, chat.rows);
+    sent.set(id, v);
+    if (v) send({ cast: key, v });
+  };
+  const started = Date.now();
+  try {
+    const r = await ai.analyse({ ...chat, jmeno: body.jmeno }, { signal: AbortSignal.any([stop.signal, AbortSignal.timeout(110000)]), onText: (s) => { for (const x of hotove(s)) part(...x); } });
+    // celý výsledek ještě jednou: kdyby uprostřed zaskočil záložní model, platí tohle
+    const whole = {};
+    for (const [key, value] of Object.entries(r.data)) {
+      const v = Array.isArray(value) ? value.slice(0, 3).map((x) => castRozboru(key, x, chat.rows)).filter(Boolean) : castRozboru(key, value, chat.rows);
+      if (v) whole[key] = v;
+    }
+    send({ cast: 'konec', v: whole });
+    run.state = 'hotovo';
+    run.usd += usdOf(r.usage, r.by);
+    stats.hit('rozbor');
+    stats.hit('rozbor_usd6', Math.round(run.usd * 1e6)); // miliontiny dolaru, ať jde v přehledu spočítat průměr
+    stats.hit('rozbor_zprav', chat.me + chat.them);
+    log(`rozbor hotový za ${((Date.now() - started) / 1000).toFixed(0)} s, zpráv ${chat.me + chat.them}, kusů ${run.read}, $${run.usd.toFixed(4)}`);
+  } catch (e) {
+    run.state = 'cte'; // může se zkusit znovu
+    if (!stop.signal.aborted) {
+      log(`rozbor: ${e.code || ''} ${e.message}`);
+      stats.hit('rozbor_chyba');
+      if (UNPAID.has(e.code)) runs.giveBack(run);
+      send({ cast: 'chyba', code: e.code || 'chyba' });
+    }
+  } finally { clearInterval(beat); res.end(); }
+}
+
 // ---------- Nastavení ----------
 /** Lístek z těla požadavku → otisk zkratky, nebo null. */
 async function phoneFromBody(req) {
@@ -1015,7 +1107,8 @@ async function checkoutFor(phone, ticket, home) {
 
 async function api(req, res, url) {
   const p = url.pathname;
-  if (!['/api/reply', '/api/try', '/api/status', '/api/stripe/webhook'].includes(p) && !p.startsWith('/api/admin') && apiLimited(clientIp(req))) {
+  // kusů nahrávky chodí desítky za sebou, hlídá je lístek
+  if (!['/api/reply', '/api/try', '/api/status', '/api/stripe/webhook', '/api/rozbor/kus'].includes(p) && !p.startsWith('/api/admin') && apiLimited(clientIp(req))) {
     stats.hit('strop_api');
     return sendJSON(res, 429, { code: 'too_many' });
   }
@@ -1033,6 +1126,9 @@ async function api(req, res, url) {
   }
   if (p === '/api/reply' && req.method === 'POST') return reply(req, res);
   if (p === '/api/try' && req.method === 'POST') return tryOut(req, res);
+  if (p === '/api/rozbor/zacatek' && req.method === 'POST') return rozborStart(req, res);
+  if (p === '/api/rozbor/kus' && req.method === 'POST') return rozborPiece(req, res);
+  if (p === '/api/rozbor/vysledek' && req.method === 'POST') return rozborResult(req, res);
 
   // lístek do nastavení pro stránku /napsat: prokáže se číslem, které dostala při prvním použití
   if (p === '/api/link' && req.method === 'POST') {
