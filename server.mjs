@@ -587,7 +587,7 @@ async function reply(req, res) {
     const write = (settings) => writeFor(phone, (seen) => {
       aiAt = Date.now();
       return ai.reply(
-        { image: forReply, big: less && picture, ...settings, seen, wide, earlier: talk?.messages, recent: recentOf(phone), smartOk: smartOkFor(settings) }, { signal: controller.signal },
+        { image: forReply, big: less && picture, ...settings, seen, wide, earlier: talk?.messages, recent: recentOf(phone), who: phone, smartOk: smartOkFor(settings) }, { signal: controller.signal },
       );
     }, fp, moodOf(settings));
     let writing = null; // odpověď rozepsaná dřív, než se ozvala databáze
@@ -784,7 +784,7 @@ async function reply(req, res) {
       if (plan.learn && !isGuide(r.last)) {
         const agent = String(req.headers['user-agent'] || '').slice(0, 200);
         learning.observe({
-          phone, id, ready: learnOn, image: picture, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone), whom: r.whom,
+          phone, id, ready: learnOn, image: picture, small: forReply, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone), whom: r.whom,
           info: r.info, nth, route: r.route, model: r.model, ms, version, agent, screen: fp, device: deviceOf(agent, fp), only: r.email ? 'email' : r.foreign ? 'kamarad' : null,
           // kde nesedí, kdo co napsal, to si paměť na chat nebere, jinak by AI strany popletla i příště
           // (a druhý nápad psaný podle stejného čtení se zahodí, napíše se nový z pečlivého přepisu)
@@ -857,6 +857,7 @@ async function learnView(row) {
     on, chats: on ? await phones.chats.count(row.id) : 0, style: (on && [row.style?.text, row.style?.navrhy].filter(Boolean).join(' ')) || null,
     reacts: on ? reactsOf(row.style?.reakce).map(([na, jak]) => ({ na, jak })) : [],
     people: on ? peopleView(row.style?.lide) : [], // koho si pamatuje a co o něm ví
+    writing: on && learning.hurry(row.id), // a jestli si k tomu z posledního chatu zrovna něco dopisuje
   };
 }
 

@@ -62,7 +62,7 @@ ok('starý popis: slang, smích a „nepiš o tom“ se k AI nedostanou', calmTe
   const { before, after } = requestParts({ style: OLD, about: 'mám psa', spice: NONE });
   ok('co víme o člověku, jde před snímek, úkol až za něj', /Ukázky jeho zpráv/.test(before) && /mám psa/.test(before) && after.startsWith('Napiš, co mám odepsat. Dnes je ') && !/Ukázky/.test(after), after);
   const on = (t) => JSON.stringify(requestParts({ now: new Date(t) })).replace(/\u00a0/g, ' ');
-  ok('nikdo naučený: jen úkol a dnešní den', on('2026-12-23T22:30:00Z') === '{"before":"","after":"Napiš, co mám odepsat. Dnes je středa 23. 12. 2026 (jen kvůli tomu, jak staré jsou zprávy)."}', on('2026-12-23T22:30:00Z'));
+  ok('nikdo naučený: jen úkol a dnešní den', on('2026-12-23T22:30:00Z') === '{"book":"","before":"","after":"Napiš, co mám odepsat. Dnes je středa 23. 12. 2026 (jen kvůli tomu, jak staré jsou zprávy)."}', on('2026-12-23T22:30:00Z'));
   ok('…den je podle Prahy, ne podle serveru', /čtvrtek 24\. 12\. 2026/.test(on('2026-12-23T23:30:00Z')), on('2026-12-23T23:30:00Z'));
 }
 ok('popis stylu nemá vypisovat slova a model má napsat dva nápady a vybrat', /žádná jeho slova necituj/.test(STYLE.system) && ['a', 'b', 'c'].every((k) => k in REPLY.schema.properties));

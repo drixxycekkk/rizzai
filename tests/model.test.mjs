@@ -9,7 +9,7 @@ process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${PORT}`;
 delete process.env.ANTHROPIC_AUTH_TOKEN;
 
 const { createAI, wholeEnd, warmNow, widen, tidyReply, tidyMail, sameLast } = await import('../lib/ai.mjs');
-const { REPLY, REPLY_TEXT, REPLY_MINE, READ, laterShape, textTurns, MOVES, WHOM } = await import('../lib/prompt.mjs');
+const { REPLY, REPLY_TEXT, REPLY_MINE, READ, BOOK, laterShape, textTurns, MOVES, WHOM } = await import('../lib/prompt.mjs');
 const { shortly } = await import('./tvar.mjs');
 
 let bad = 0;
@@ -324,6 +324,51 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   const min = 60 * 1000; const day = Date.parse('2026-12-23T12:00:00Z'); const night = Date.parse('2026-12-23T02:00:00Z');
   ok('zahřívá se, jen když cache nedrží běžný provoz', warmNow(day, day - 5 * min, 0) && !warmNow(day, day - 2 * min, 0));
   ok('…v noci jen do dvou hodin od poslední odpovědi', !warmNow(night, night - 5 * min, night - 150 * min) && warmNow(night, night - 5 * min, night - 60 * min));
+  ok('s hodinovou pamětí stačí jednou za hodinu, ve dne i v noci', !warmNow(day, day - 50 * min, day - 50 * min, true) && warmNow(day, day - 55 * min, day - 55 * min, true) && warmNow(night, night - 55 * min, night - 600 * min, true));
+  ok('…a po den a půl bez jediné odpovědi se přestane', !warmNow(day, day - 55 * min, day - 37 * 60 * min, true));
+}
+
+// ---------- co drží API v paměti ----------
+{
+  const { ai } = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
+  const zpravy = Array.from({ length: 45 }, (_, i) => ({ k: 'kamarad', t: `nevim jestli to dneska stihnu ${i}` }));
+  const style = { text: 'Píšeš krátce a malými písmeny.', at: '2026-12-20T10:00:00Z', zpravy };
+  const lide = [{ id: 'k1', kde: [{ app: 'whatsapp', kdo: 'Karel Dub', konec: '' }], veci: [{ co: 'půjčí ti vrtačku' }], at: new Date().toISOString() }];
+  const blocks = (r) => r.asked[0].body.messages[0].content;
+  const kept = (b) => b.cache_control?.type === 'ephemeral' && (b.cache_control.ttl || '5m');
+  let r = await hold(ai, {}, { style, who: 'p1' });
+  const first = blocks(r)[0].text;
+  ok('hlavní zadání je v paměti na hodinu', r.asked[0].body.system.length === 1 && kept(r.asked[0].body.system[0]) === '1h', r.asked[0].body.system.map(kept));
+  ok('…a jak člověk píše, na 5 minut', kept(blocks(r)[0]) === '5m' && first.includes('Píšeš krátce') && blocks(r)[1].type === 'image' && !blocks(r)[2].cache_control, blocks(r).map(kept));
+  const grown = { ...style, zpravy: [...zpravy, ...Array.from({ length: 12 }, (_, i) => ({ k: 'kamarad', t: `tohle je uplne nova zprava ${i}` }))] };
+  r = await hold(ai, {}, { style: grown, who: 'p1' });
+  ok('…v jednom rozhovoru se nemění, ani když přibudou zprávy', blocks(r)[0].text === first, blocks(r)[0].text.slice(0, 300));
+  r = await hold(ai, {}, { style: grown, who: 'p2' });
+  ok('…jiný člověk nikdy nedostane cizí', blocks(r)[0].text !== first && blocks(r)[0].text.includes('uplne nova'), blocks(r)[0].text.slice(0, 300));
+  r = await hold(ai, {}, { style: { ...grown, text: 'Píšeš s tečkami.', at: '2026-12-27T10:00:00Z' }, who: 'p1' });
+  ok('…a nový popis platí hned', blocks(r)[0].text.includes('Píšeš s tečkami.'), blocks(r)[0].text.slice(0, 200));
+  ai.forget('p1');
+  r = await hold(ai, {}, { style: grown, who: 'p1' });
+  ok('…vypnuté učení po sobě nenechá ani tenhle text', blocks(r)[0].text !== first, blocks(r)[0].text.slice(0, 200));
+  r = await hold(ai, {}, { style: { ...style, zpravy: zpravy.slice(0, 20) }, who: 'p3' });
+  ok('koho ještě moc neznáme, dostane pokaždé čerstvý popis a do paměti nejde', !blocks(r)[0].cache_control && blocks(r)[0].text.includes('Píšeš krátce'), blocks(r)[0]);
+  r = await hold(ai, {}, { style: { ...style, lide }, who: 'p1' });
+  const sys = r.asked[0].body.system;
+  ok('kdo má zápisník: pravidla k němu jsou zvlášť v zadání, taky na hodinu', sys.length === 2 && sys[1].text === BOOK && kept(sys[1]) === '1h' && sys[0].text.endsWith('Your reply should still be complete.'), sys.map((x) => x.text.slice(-60)));
+  const notes = (x) => blocks(x).find((b) => b.text?.startsWith('Zápisník:'));
+  ok('…a ve zprávě jsou jen poznámky, před snímkem a taky na 5 minut', notes(r)?.text === 'Zápisník:\n- Karel Dub (WhatsApp): půjčí ti vrtačku' && kept(notes(r)) === '5m' && blocks(r)[0] === notes(r) && blocks(r)[1].text.includes('Píšeš krátce') && blocks(r)[2].type === 'image' && !JSON.stringify(blocks(r)).includes('Platí jen řádek'), blocks(r).map((b) => b.text?.slice(-120)));
+  ok('…víc než čtyři místa si API nepamatuje', [...sys, ...blocks(r)].filter((b) => b.cache_control).length === 4);
+  const same = notes(r).text;
+  r = await hold(ai, {}, { style: { ...style, lide: [{ ...lide[0], veci: [{ co: 'půjčí ti vrtačku v pátek' }] }] }, who: 'p1' });
+  ok('…co se k někomu právě dopsalo, je vidět v chatu: poznámky se v rozhovoru nemění', notes(r)?.text === same, notes(r)?.text);
+  const nova = { id: 'k2', kde: [{ app: 'instagram', kdo: 'Klára, klarinka_n', konec: '' }], veci: [{ co: 'má kočku' }], at: new Date().toISOString() };
+  r = await hold(ai, {}, { style: { ...style, lide: [nova, ...lide] }, who: 'p1' });
+  ok('…nový člověk se v nich objeví hned', notes(r)?.text.includes('má kočku') && notes(r).text.includes('vrtačku'), notes(r)?.text);
+  ai.forget('p1');
+  r = await hold(ai, {}, { style: { ...style, lide }, who: 'p1' });
+  ok('…a zapomenutý hned zmizí', notes(r)?.text === same, notes(r)?.text);
+  r = await hold(ai, {}, { style: { ...style, zpravy: zpravy.slice(0, 20), lide }, who: 'p4' });
+  ok('…koho ještě moc neznáme, má poznámky v paměti taky, jen popis stylu ne', kept(notes(r)) === '5m' && blocks(r)[1].text.includes('Píšeš krátce') && !blocks(r)[1].cache_control, blocks(r).map((b) => b.cache_control));
 }
 
 // ---------- co je na fotce ----------

@@ -140,7 +140,7 @@ const sqlRow = async (q, v = []) => (await db.query(q, v)).rows[0];
 // ---------- spuštění serveru ----------
 const logs = {};
 async function start(name, port, env) {
-  const srv = spawn('node', ['server.mjs'], { cwd: APP, env: { ...process.env, PORT: String(port), ANTHROPIC_API_KEY: 'sk-test-nic', ANTHROPIC_BASE_URL: `http://127.0.0.1:${CLAUDE}`, CODEPSAT_WARM: '0', CODEPSAT_THINK: '1', CODEPSAT_PER_IP: '0', CODEPSAT_NEW_PER_IP: '0', CODEPSAT_HOUR_CAP: '0', CODEPSAT_API_PER_IP: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn('node', ['server.mjs'], { cwd: APP, env: { ...process.env, PORT: String(port), ANTHROPIC_API_KEY: 'sk-test-nic', ANTHROPIC_BASE_URL: `http://127.0.0.1:${CLAUDE}`, CODEPSAT_WARM: '0', CODEPSAT_KLID: '1', CODEPSAT_THINK: '1', CODEPSAT_PER_IP: '0', CODEPSAT_NEW_PER_IP: '0', CODEPSAT_HOUR_CAP: '0', CODEPSAT_API_PER_IP: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   logs[name] = '';
   srv.stdout.on('data', (c) => (logs[name] += c)); srv.stderr.on('data', (c) => (logs[name] += c));
   for (let i = 0; i < 50; i++) { try { await fetch(`http://127.0.0.1:${port}/api/status`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
@@ -1337,7 +1337,7 @@ for (const [kind, port, extra] of [['soubor', 4211, { CODEPSAT_DATA_DIR: clean(`
   const srvW = await start('W', 4222, { CODEPSAT_WARM: '1', CODEPSAT_DATA_DIR: clean(`${SCRATCH}/data-w`) });
   await new Promise((r) => setTimeout(r, 3800));
   const w = claudeSeen.slice(n).filter((x) => x.task === 'reply' && x.maxTokens === 1);
-  ok('zahřívání: po startu jedno krátké volání s hlavním zadáním a pamětí', w.length === 1 && w[0].cached === '5m' && w[0].system.includes('Kdo co napsal'), claudeSeen.slice(n).map((x) => [x.task, x.maxTokens, x.cached]));
+  ok('zahřívání: po startu jedno krátké volání s hlavním zadáním a pamětí', w.length === 1 && w[0].cached === '1h' && w[0].system.includes('Kdo co napsal'), claudeSeen.slice(n).map((x) => [x.task, x.maxTokens, x.cached]));
   ok('…v logu jen jednou a označené', (logs.W.match(/zahřívání/g) || []).length <= 1, logs.W.slice(-300));
   srvW.kill();
 }

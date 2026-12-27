@@ -1,5 +1,6 @@
 // Učení z chatů: co se z podržení pozná, co se zapamatuje a jak se to dostane k AI. AI i úložiště jsou tu napodobeniny v paměti.
 process.env.CODEPSAT_LEARN_RETRY = '30';
+process.env.CODEPSAT_KLID = '150'; // klid, po kterém se z rozhovoru píšou poznámky
 const { createLearning, outcomeOf, resolve, replay, grow, casesOf, maskMore, similarity, toText, fromText, headOf, newSince, isGuide } = await import('../lib/learning.mjs');
 import fs from 'node:fs';
 const { ownMessages, habits, examples, usualMax, pairs } = await import('../lib/habits.mjs');
@@ -208,7 +209,8 @@ function world({ row = {}, read, style, note = () => ({ veci: [] }), days = 0, s
     who: () => down.name || null, name: async (p, x) => { down.name = x; },
   };
   const L = createLearning({ ai, phones, pictures, log: (x) => logs.push(x), days, hit: (k) => { hits[k] = (hits[k] || 0) + 1; } });
-  return { L, phone, chats, logs, seen, hits, shots, down, hold: async (job) => { L.observe({ phone: 'p', image: { type: 'image/jpeg', data: '/9g=' }, ...job }); await L.drain(); } };
+  const show = (job) => L.observe({ phone: 'p', image: { type: 'image/jpeg', data: '/9g=' }, ...job }); // jen podržení, rozhovor běží dál
+  return { L, phone, chats, logs, seen, hits, shots, down, show, hold: async (job) => { show(job); await L.drain(); } };
 }
 {
   let chat = [me('asi nic moc dneska'), them('nechces nekam zajit vecer s Honzou?')];
@@ -388,7 +390,7 @@ function world({ row = {}, read, style, note = () => ({ veci: [] }), days = 0, s
     const { w, run } = people([bara, { ...bara, messages: [...bara.messages, them('dik moc'), me('a s kym jdes?')], veci: [plati('jde na ples se sestrou')] }]);
     const lide = await run();
     ok('zápisník: ke každému chatu se zapíše, co si o druhé straně pamatovat', lide.length === 1 && lide[0].veci.length === 1 && lide[0].veci[0].co === 'jde na ples se sestrou' && w.hits.zapis === 2, [lide, w.hits]);
-    ok('…AI dostane jméno, zprávy, snímek a co už o ní ví', w.seen.note[1].who === 'Bára' && w.seen.note[1].messages.length === 4 && w.seen.note[1].image?.data && w.seen.note[1].known[0].co === 'má ples' && !w.seen.note[1].maybe, w.seen.note[1]);
+    ok('…AI dostane jméno, zprávy, snímek a co už o ní ví', w.seen.note[1].who === 'Bára' && w.seen.note[1].messages.length === 4 && w.seen.note[1].image[0]?.data && w.seen.note[1].known[0].co === 'má ples' && !w.seen.note[1].maybe, w.seen.note[1]);
     ok('…a zbytek učení jede dál', w.chats.length === 2 && w.phone.style.zpravy.length === 2, w.phone.style);
     await w.hold({ id: 2, reply: 'jeste jinak' });
     ok('…další návrh ve stejném chatu nic nového nezapisuje', w.seen.note.length === 2 && w.phone.style.lide.length === 1, w.seen.note.length);
@@ -453,6 +455,68 @@ function world({ row = {}, read, style, note = () => ({ veci: [] }), days = 0, s
     const { w, run } = people([bara, { ...bara, messages: [...bara.messages, them('dik moc'), me('a s kym jdes?')] }], { note: (x, n) => { if (n === 2) throw new Error('přetížené'); return null; } });
     const lide = await run();
     ok('když se zápis nepovede, staré poznámky i zbytek učení zůstanou', lide.length === 1 && lide[0].veci[0].co === 'má ples' && w.chats.length === 2 && w.hits.zapis_chyba === 1 && w.phone.style.zpravy.length === 2, [lide, w.hits]);
+  }
+  // ---------- poznámky až po rozhovoru ----------
+  {
+    const start = [them('v patek mam ples'), me('jee to si uzij'), them('dik moc, uz se tesim')];
+    const more = [them('dik moc, uz se tesim'), me('a s kym jdes?'), them('se segrou')];
+    const last = [me('a s kym jdes?'), them('se segrou'), me('tak to bude jizda')];
+    const chat = (messages, extra = {}) => ({ title: 'Bára', app: 'whatsapp', messages, ...extra });
+    const pic = (data) => ({ image: { type: 'image/jpeg', data: `velky-${data}` }, small: { type: 'image/jpeg', data } });
+    const screens = (list, more_ = {}) => world({ read: async (x, n) => list[n - 1], note: (x, n) => more_.note?.(x, n) || { veci: [plati(`poznámka ${n}`)] }, ...more_.world });
+
+    let w = screens([chat(start), chat(more), chat(last)]);
+    for (const n of [1, 2, 3]) { w.show({ id: n, reply: 'ok', ...pic(`s${n}`) }); await sleep(30); }
+    ok('rozhovor ještě běží: poznámky se zatím nepíšou', w.seen.note.length === 0 && w.chats.length === 3 && !w.phone.style.lide, w.seen.note);
+    await sleep(260);
+    const n = w.seen.note[0];
+    ok('…po chvíli klidu jednou za všechna podržení', w.seen.note.length === 1 && w.phone.style.lide.length === 1 && w.phone.style.lide[0].veci[0].co === 'poznámka 1' && w.hits.zapis === 1, [w.seen.note.length, w.phone.style]);
+    ok('…z celého rozhovoru, i z toho, co z obrazovky odjelo', n?.messages.map((m) => m.text).join('|') === 'v patek mam ples|jee to si uzij|dik moc, uz se tesim|a s kym jdes?|se segrou|tak to bude jizda', n?.messages);
+    ok('…a se snímkem začátku i konce, těmi menšími', n?.image.map((x) => x.data).join() === 's1,s3', n?.image);
+
+    w = screens([chat(start), chat([...start, me('ja taky')])]);
+    w.show({ id: 1, reply: 'ok', ...pic('s1') }); await sleep(20); w.show({ id: 2, reply: 'ok', ...pic('s2') }); await sleep(20);
+    w.show({ id: 2, reply: 'jeste jinak' }); await sleep(90); // další návrh ve stejném chatu: pořád si píše
+    ok('další návrh klid prodlouží', w.seen.note.length === 0, w.seen.note.length);
+    await sleep(200);
+    ok('když nic neodjelo, stačí poslední snímek', w.seen.note.length === 1 && w.seen.note[0].image.length === 1 && w.seen.note[0].image[0].data === 's2' && w.seen.note[0].messages.length === 4, w.seen.note);
+
+    const karel = { title: 'Karel Dub', app: 'messenger', messages: [them('pujcim ti tu vrtacku'), me('super')] };
+    w = screens([chat(start), karel]);
+    w.show({ id: 1, reply: 'ok' }); await sleep(20); w.show({ id: 2, reply: 'ok' }); await sleep(40);
+    ok('přechod do jiného chatu: z toho minulého se poznámky napíšou hned', w.seen.note.length === 1 && w.seen.note[0].who === 'Bára' && w.phone.style.lide.length === 1, w.seen.note);
+    await sleep(200);
+    ok('…a z nového zase po klidu', w.seen.note.length === 2 && w.seen.note[1].who === 'Karel Dub' && w.phone.style.lide.length === 2, w.seen.note.map((x) => x.who));
+
+    // dvěma lidem poslal stejný úvod: zprávy sedí, jméno ne
+    const intro = (title) => ({ title, app: 'tinder', messages: [me('ahoj, jak se ti dneska dari?'), them('jde to, co ty')] });
+    w = screens([intro('Klára'), intro('Eliška')]);
+    await w.hold({ id: 1, reply: 'ok' });
+    w.show({ id: 2, reply: 'ok' }); await sleep(20);
+    await w.L.drain();
+    ok('stejný úvod dvěma lidem nejsou jeden rozhovor', w.seen.note.map((x) => x.who).join() === 'Klára,Eliška' && w.seen.note[1].messages.length === 2, w.seen.note.map((x) => [x.who, x.messages.length]));
+
+    w = screens([chat(start)]);
+    ok('nastavení: když není co dopisovat, na nic se nečeká', w.L.hurry('p') === false);
+    w.show({ id: 1, reply: 'ok' }); await sleep(20);
+    const writing = w.L.hurry('p'); await sleep(30);
+    ok('…jinak se poznámky napíšou hned při otevření', writing === true && w.seen.note.length === 1 && w.phone.style.lide.length === 1 && w.L.hurry('p') === false, [writing, w.seen.note.length]);
+    w.show({ id: 1, reply: 'ok' }); await sleep(20);
+
+    // zapomenutý člověk se z rozdělaného rozhovoru nesmí vrátit
+    w = screens([chat(start), chat([...start, me('ja taky')])]);
+    await w.hold({ id: 1, reply: 'ok' });
+    w.show({ id: 2, reply: 'ok' }); await sleep(20);
+    await w.L.forgetOne('p', w.phone.style.lide[0].id); await sleep(220);
+    ok('zapomenutý člověk se z rozdělaného rozhovoru nevrátí', !w.phone.style.lide?.length && w.seen.note.length === 1, [w.phone.style, w.seen.note.length]);
+    w = screens([chat(start)]);
+    w.show({ id: 1, reply: 'ok' }); await sleep(20);
+    await w.L.forget('p'); await sleep(220);
+    ok('vypnutí učení zahodí i rozdělaný rozhovor', w.seen.note.length === 0 && w.phone.style === null, [w.seen.note.length, w.phone]);
+
+    w = screens([chat(start)], { note: (x, i) => { if (i === 1) throw Object.assign(new Error('moc požadavků'), { code: 'rate_limit' }); return null; } });
+    await w.hold({ id: 1, reply: 'ok' });
+    ok('když AI zrovna nestíhá, poznámky se zkusí ještě jednou', w.seen.note.length === 2 && w.phone.style.lide?.length === 1 && !w.hits.zapis_chyba, [w.seen.note.length, w.hits]);
   }
   {
     const lide = [{ id: 'aa', kde: [{ app: 'whatsapp', kdo: 'Bára', konec: '' }], veci: [{ co: 'má ples' }], at: new Date().toISOString() }];

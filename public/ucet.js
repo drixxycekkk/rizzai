@@ -265,11 +265,24 @@ function renderLearn(l) {
   $('learn-reacts').hidden = !$('learn-reacts').childElementCount;
   $('learn-state').textContent = nbsp(l.on ? LEARN_ON : LEARN_OFF);
   renderPeople(l.people || []);
+  // Poznámky z posledního chatu se píšou až po něm. Kdo sem přijde hned, uvidí je za chvilku bez načítání stránky.
+  clearTimeout(later);
+  if (!l.writing || looks >= 4) return;
+  $('people').hidden = false;
+  $('people-state').textContent = nbsp('Z posledního chatu si zrovna píšu poznámky, za chvilku tu budou.');
+  later = setTimeout(async () => {
+    looks += 1;
+    const r = await post('api/account');
+    if (!r.ok || !r.data.learn || $('learn-switch').disabled || $('people-list').querySelector('.sure')) return;
+    renderLearn(r.data.learn);
+  }, 5000);
 }
 
 /** Zápisník: koho si pamatuje a co o něm ví. Vymazat jde každý zvlášť. */
 const PEOPLE = 'Zapisuje si jen to, na co jde za pár dní navázat, třeba pohovor v pondělí nebo co jste si slíbili. Kdo se dva měsíce neozve, zmizí odsud sám.';
 const FEW = 4; // kolik lidí je vidět, než si je člověk rozbalí všechny
+let later; // čekání na čerstvé poznámky
+let looks = 0;
 let everyone = false;
 function renderPeople(people) {
   $('people').hidden = !people.length;
