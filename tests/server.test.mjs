@@ -26,7 +26,7 @@ const readBody = (req) => new Promise((r) => { let b = ''; req.on('data', (c) =>
 const claudeSeen = [];
 /** Šířka JPEG z hlavičky (kolik bodů AI opravdu dostala). */
 const widthOf = (b) => { for (let i = 2; b[0] === 0xff && b[1] === 0xd8 && i < b.length - 9; i += 2 + b.readUInt16BE(i + 2)) if (b[i + 1] >= 0xc0 && b[i + 1] <= 0xc2) return b.readUInt16BE(i + 7); return null; };
-let styleAnswer = { style: 'Píšeš krátce a malými písmeny.', gender: 'zena' };
+let styleAnswer = { style: 'Píšeš krátce a malými písmeny.', reakce: { vtip: 'popíchneš, krátce', smutne: '', radost: 'Směješ se.', flirt: 'vrátíš to otázkou', domluva: '', bezne: '' }, gender: 'zena' };
 const byChat = new Map();
 const claude = http.createServer(async (req, res) => {
   const body = JSON.parse(await readBody(req));
@@ -649,6 +649,7 @@ tk = await tokenFor(e3, idY);
 await logged('E', /učení: uložený přepis/g, savedY + 1);
 acc = await postJSON(E, '/api/account', { t: tk });
 ok('nastavení ukazuje naučený styl a počet chatů', acc.body.learn.on === true && acc.body.learn.style === 'Píšeš krátce a malými písmeny.' && acc.body.learn.chats === 2, acc.body.learn);
+ok('…i jak na co reaguje, bez prázdných a bez vět o smíchu', JSON.stringify(acc.body.learn.reacts) === JSON.stringify([{ na: 'vtip', jak: 'popíchneš, krátce' }, { na: 'flirt', jak: 'vrátíš to otázkou' }]), acc.body.learn.reacts);
 
 // vypnutí
 const before2 = (await chatsOf(idS)).length;

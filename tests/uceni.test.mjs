@@ -2,8 +2,8 @@
 process.env.CODEPSAT_LEARN_RETRY = '30';
 const { createLearning, outcomeOf, resolve, replay, grow, casesOf, maskMore, similarity, toText, fromText, headOf, newSince, isGuide } = await import('../lib/learning.mjs');
 import fs from 'node:fs';
-const { ownMessages, habits, examples, usualMax } = await import('../lib/habits.mjs');
-const { replyRequest, styleRequest, textTurns, mineTurns, STYLE } = await import('../lib/prompt.mjs');
+const { ownMessages, habits, examples, usualMax, pairs } = await import('../lib/habits.mjs');
+const { replyRequest, requestParts, styleRequest, textTurns, mineTurns, STYLE, REACTS, reactLines } = await import('../lib/prompt.mjs');
 const { fit, langOf } = await import('../lib/fit.mjs');
 
 let bad = 0;
@@ -50,7 +50,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 {
   const chat = [them('kam pujdem'), me('nekam ven asi')];
   let s = grow(null, [...chat, me('jasne v osm u kina'), me('😭😭')], 'kamarad', [{ reply: 'jasne, v osm u kina?' }]);
-  ok('naše návrhy mezi jeho zprávy nepatří, samotné emoji ano', JSON.stringify(s.zpravy) === JSON.stringify([{ k: 'kamarad', t: 'nekam ven asi' }, { k: 'kamarad', t: '😭😭' }]) && s.fresh === 2, s);
+  ok('naše návrhy mezi jeho zprávy nepatří, samotné emoji ano', JSON.stringify(s.zpravy) === JSON.stringify([{ k: 'kamarad', t: 'nekam ven asi', na: 'kam pujdem' }, { k: 'kamarad', t: '😭😭' }]) && s.fresh === 2, s);
+  {
+    // na co odpověděl: poslední zpráva druhé strany těsně před ním
+    const talk = [me('cau'), them('tak co'), them('kde jsi?'), me('jeste v praci'), me('uz se balim'), them('[jméno] rikala ze [odkaz] nejde'), me('zkusim to z pocitace'), them('[fotka]'), me('ty jo to je kus'), them('koukam na to uz hodinu a nic'), me('nech to na zitra')];
+    const g = grow(null, talk, 'kamarad', []).zpravy;
+    ok('u jeho zprávy zůstane i to, na co odpovídala; když začal sám nebo pokračuje, nic', g.map((m) => m.na ?? '-').join('|') === '-|tak co kde jsi?|-|rikala ze nejde|[fotka]|koukam na to uz hodinu a nic', g);
+    const later = grow({ zpravy: [{ k: null, t: 'jeste v praci' }] }, talk, 'kamarad', []).zpravy;
+    ok('…u dřív zapamatované zprávy se to doplní', later[0].na === 'tak co kde jsi?' && later[0].k === 'kamarad', later[0]);
+  }
   s = grow(null, [me('jasne v osm u kina a vem i petra')], null, [{ reply: 'jasne, v osm u kina' }]);
   ok('náš návrh s něčím navíc taky ne', s.zpravy.length === 0, s);
   s = grow(null, [me('jo jasne'), me('v osm')], null, [{ reply: 'jo jasne, v osm', outcome: 'sent', sent: 'jo jasne v osm' }]);
@@ -144,7 +152,22 @@ const LEARNED = { v: 3, zpravy: [...FRIEND.map((t) => ({ k: 'kamarad', t })), ..
   ok('…„ano“, po kterém si řekl o „ne“, není špatný návrh, ale poslané se počítá', yn('ano_ne', 'again') === 0 && yn('ano_ne', 'sent') === 1 && yn('odpovez', 'again') === 1);
   const sr = styleRequest({ messages: LEARNED.zpravy, cases });
   ok('…zvlášť kamarádi, zvlášť práce, a co s návrhy udělal', /kamarádům, rodině a na rande:\n- „uz jedu/.test(sr) && /zákazníkům a cizím lidem:\n- „Dobrý den/.test(sr) && sr.includes('na „kdy prijdes“ AI navrhla „jo jasne, v osm?“: upravil na „v osm“') && sr.includes('AI navrhla „super“: poslal beze změny') && sr.includes('AI navrhla „a co pivo?“: chtěl jiný'), sr);
-  ok('…schéma chce i to, co na návrzích mění', STYLE.schema.required.includes('navrhy'));
+  ok('…schéma chce i to, co na návrzích mění, a jak na co reaguje', STYLE.schema.required.includes('navrhy') && Object.keys(REACTS).every((k) => STYLE.schema.properties.reakce.required.includes(k)));
+  ok('…u zpráv, kde to víme, je i na co odpověděl', styleRequest({ messages: [{ k: 'kamarad', t: 'jj v osm', na: 'kdy prijdes?' }, { k: 'kamarad', t: 'uz jedu' }] }).includes('- na „kdy prijdes?“ odepsal „jj v osm“\n- „uz jedu“'));
+}
+
+// ---------- jak na co reaguje ----------
+{
+  const DUO = [['kamarad', 'mam ridicak!!', 'tak to si koupim prilbu'], ['kamarad', 'kdy prijdes?', 'v osm'], ['rande', 'slusi ti to', 'tobe vic'], ['kamarad', 'boli me hlava', 'dej si vodu a spi'], ['rodina', 'koupis chleba?', 'jj'], ['kamarad', 'co delas?', 'nic'], ['kamarad', 'prsi tu', 'aspon mas umyty auto'], ['kamarad', 'jdes ven?', 'za hodku'], ['kamarad', 'mas cas?', 'na tebe jo'], ['prace', 'Pošlete to dnes?', 'Ano, do večera to máte.']];
+  const S = { v: 4, zpravy: DUO.map(([k, na, t]) => ({ k, na, t })), text: 'Píšeš krátce.', reakce: { vtip: 'Hned to vrátíš, krátce.', smutne: 'Poradíš něco praktického. Směješ se u toho.', radost: 'Popíchneš, třeba „tak to si koupim prilbu“', flirt: '', domluva: 'jen potvrdíš', bezne: 'xd' } };
+  ok('dvojice: od nejstarší, na otázky nejvýš půlka, práce zvlášť', pairs(S, null, 6).map((m) => m.t).join('|') === 'tobe vic|dej si vodu a spi|nic|aspon mas umyty auto|za hodku|na tebe jo' && pairs(S, 'prace', 6).length === 1, pairs(S, null, 6));
+  ok('popis reakcí: prázdné, smích ani citace se k AI nedostanou', reactLines(S.reakce) === `- ${REACTS.vtip}: Hned to vrátíš, krátce\n- ${REACTS.smutne}: Poradíš něco praktického\n- ${REACTS.radost}: Popíchneš,\n- ${REACTS.domluva}: jen potvrdíš`.replace('Popíchneš,', 'Popíchneš'), reactLines(S.reakce));
+  const { before, after } = requestParts({ style: S });
+  ok('snímek: dvojice jsou před ním, jak reaguje až za ním, u úkolu', before.includes('- „mam ridicak!!“ → „tak to si koupim prilbu“') && before.includes('slova, obsah, jména, místa ani plány z nich nepřebírej') && !before.includes('Ukázky jeho zpráv') && after.includes(`- ${REACTS.vtip}: Hned to vrátíš, krátce`), [before, after]);
+  const work = requestParts({ style: S, mine: true, whom: 'prace' });
+  ok('…do práce z toho nejde nic', !work.before.includes('prilbu') && !work.after.includes('Hned to vrátíš'), work);
+  const few = requestParts({ style: { ...S, zpravy: S.zpravy.slice(0, 4), reakce: null } });
+  ok('…z pár dvojic se nic netvrdí, zůstanou obyčejné ukázky', few.before.includes('Ukázky jeho zpráv') && !few.before.includes('→') && !few.after.includes('reaguje takhle'), few);
 }
 
 // ---------- poslední úprava odpovědi ----------
@@ -243,7 +266,7 @@ function world({ row = {}, read, style, shots = new Map() } = {}) {
   add([...c1, me('v osm u kina jak vzdycky'), them('platí')], 'super');
   for (const t of texts) add([them(`zprava k tomu ${t}`), me(t)], 'nic');
   await w.hold({ id: 7, reply: 'uvidime' });
-  ok('starší záznam se jednou přepočítá ze všech uložených chatů', w.phone.style.v === 3 && !w.phone.style.zpravy.some((m) => /kina/.test(m.t)) && w.phone.style.zpravy.length === 11 && w.chats[0].outcome === 'again' && w.chats[1].outcome === 'sent', [w.phone.style, w.chats.slice(0, 3)]);
+  ok('starší záznam se jednou přepočítá ze všech uložených chatů', w.phone.style.v === 4 && w.phone.style.zpravy.filter((m) => /^zprava k tomu/.test(m.na || '')).length === 9 && !w.phone.style.zpravy.some((m) => /kina/.test(m.t)) && w.phone.style.zpravy.length === 11 && w.chats[0].outcome === 'again' && w.chats[1].outcome === 'sent', [w.phone.style, w.chats.slice(0, 3)]);
   ok('…a popis stylu se rovnou napíše znovu, i s tím, co na návrzích mění', w.seen.style.length === 1 && w.phone.style.text === 'Píšeš krátce.' && w.phone.style.navrhy === 'Návrhy zkracuješ.' && w.phone.style.fresh === 0 && w.seen.style[0].cases.length === 2, w.seen.style[0]?.cases);
   await w.hold({ id: 8, reply: 'dobry' });
   ok('…podruhé už ne', w.logs.filter((x) => /přepočítaný/.test(x)).length === 1, w.logs);
@@ -256,6 +279,12 @@ function world({ row = {}, read, style, shots = new Map() } = {}) {
   ok('první popis stylu po 8 vlastních zprávách', w.seen.style.length === 1 && w.phone.style.fresh === 0);
   for (let i = 1; i <= 10; i += 1) await w.hold({ id: 8, reply: `navrh ${i}` });
   ok('i odmítnuté návrhy popis stylu časem obnoví', w.seen.style.length === 2 && w.seen.style[1].cases.length === 10, [w.seen.style.length, w.phone.style.fresh]);
+  // koho už známe, tomu se popis nepíše každou chvíli: je dražší a skoro se nemění
+  const x = world({ row: { style: { v: 4, sv: 4, text: 'Píšeš krátce.', fresh: 0, zpravy: Array.from({ length: 40 }, (_, i) => ({ k: 'kamarad', t: `zprava cislo ${i} o necem` })) } }, read: async () => ({ messages: [them('co je noveho?'), me('nic moc zatim')] }) });
+  for (let i = 1; i <= 19; i += 1) await x.hold({ id: 8, reply: `navrh ${i}` });
+  const early = x.seen.style.length;
+  for (let i = 20; i <= 24; i += 1) await x.hold({ id: 8, reply: `navrh ${i}` });
+  ok('…u toho, koho už známe, až po polovině zapamatovaných zpráv', early === 0 && x.seen.style.length === 1, [early, x.seen.style.length, x.phone.style.fresh]);
 }
 {
   // sbírá se všechno, od každého: s kým, z čeho, celý text i se jmény a snímek

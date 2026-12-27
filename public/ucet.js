@@ -228,6 +228,7 @@ $('about-save').addEventListener('click', async () => {
 /** Učení. l = null, když ho server ještě neumí (starší databáze). */
 const LEARN_ON = 'Ukládá se celý chat i se jmény a snímkem obrazovky. Čteme to i my, abychom blynkr zlepšovali. Chaty o zdraví, sexu, víře a politice a chaty s hesly nebo kartami se neukládají. Po roce se všechno smaže samo.';
 const LEARN_OFF = 'Teď se neukládá nic. Když učení zapneš, budou se ukládat celé chaty i se jmény a snímkem obrazovky.';
+const REACTS = { vtip: 'Na vtip', smutne: 'Když si někdo stěžuje', radost: 'Na dobrou zprávu', flirt: 'Na flirt', domluva: 'Když se domlouváte', bezne: 'Když jen tak kecáte' };
 function renderLearn(l) {
   $('learn').hidden = !l;
   if (!l) return;
@@ -239,6 +240,14 @@ function renderLearn(l) {
   $('learn-chats').hidden = !l.on || !l.chats;
   $('learn-count').textContent = l.chats;
   $('learn-style').textContent = l.style ? nbsp(l.style) : 'Zatím koukám, jak píšeš. Po pár chatech ti sem napíšu, co už vím.';
+  // jak na co reaguje: každý druh zprávy jeden řádek, co ještě nevíme, tu není
+  $('learn-reacts').replaceChildren(...(l.reacts || []).filter((x) => REACTS[x.na]).flatMap((x) => {
+    const [dt, dd] = [document.createElement('dt'), document.createElement('dd')];
+    dt.textContent = REACTS[x.na];
+    dd.textContent = nbsp(x.jak.charAt(0).toUpperCase() + x.jak.slice(1));
+    return [dt, dd];
+  }));
+  $('learn-reacts').hidden = !$('learn-reacts').childElementCount;
   $('learn-state').textContent = nbsp(l.on ? LEARN_ON : LEARN_OFF);
 }
 

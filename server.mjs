@@ -26,6 +26,7 @@ const { deviceOf } = await import('./lib/device.mjs');
 const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
 const { createLearning, isGuide } = await import('./lib/learning.mjs');
+const { reactsOf } = await import('./lib/prompt.mjs');
 const { sameScreen, sameChat, continues } = await import('./lib/screen.mjs');
 const { joinTalk } = await import('./lib/talk.mjs');
 const { SCENES, sceneOf } = await import('./public/ukazky.js');
@@ -839,7 +840,10 @@ async function learnView(row) {
   if (!row || !('learn' in row)) return null;
   const on = row.learn === true;
   // popis i to, co člověk na návrzích mění: ať vidí všechno, co o jeho psaní víme
-  return { on, chats: on ? await phones.chats.count(row.id) : 0, style: (on && [row.style?.text, row.style?.navrhy].filter(Boolean).join(' ')) || null };
+  return {
+    on, chats: on ? await phones.chats.count(row.id) : 0, style: (on && [row.style?.text, row.style?.navrhy].filter(Boolean).join(' ')) || null,
+    reacts: on ? reactsOf(row.style?.reakce).map(([na, jak]) => ({ na, jak })) : [],
+  };
 }
 
 /** Co ukazuje stránka nastavení: odpovědi zdarma, předplatné, tón a učení. */

@@ -589,6 +589,11 @@ label.row { cursor: pointer; }
 .know { align-items: flex-start; margin: 4px 8px; padding: 16px 14px; border-radius: 22px; background: #DDF6FE; }
 .know img { flex: none; width: 46px; height: 46px; }
 .know p { flex: 1; margin: 0; font-size: 16px; line-height: 1.4; text-wrap: pretty; }
+.knows { flex: 1; min-width: 0; }
+.knows dl { margin: 14px 0 0; font-size: 15px; line-height: 1.4; }
+.knows dt { font-weight: 600; letter-spacing: -0.01em; }
+.knows dd { margin: 0 0 10px; color: var(--fg-2); text-wrap: pretty; }
+.knows dd:last-child { margin-bottom: 0; }
 .ask { flex-direction: column; align-items: stretch; gap: 12px; }
 .ask p { margin: 0; color: var(--fg-2); font-size: 15px; text-wrap: pretty; }
 .two { display: flex; gap: 10px; }
