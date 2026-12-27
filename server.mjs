@@ -27,6 +27,7 @@ const { deviceOf } = await import('./lib/device.mjs');
 const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
 const { createLearning, isGuide } = await import('./lib/learning.mjs');
+const { createCrowd } = await import('./lib/podobni.mjs');
 const { reactsOf } = await import('./lib/prompt.mjs');
 const { peopleView } = await import('./lib/zapisnik.mjs');
 const { sameScreen, sameChat, continues, typedOwn } = await import('./lib/screen.mjs');
@@ -95,7 +96,9 @@ const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/P
 const stats = createStats({ phones, log, today }); // čísla pro /admin
 const admin = createAdmin({ password: clean(process.env.CODEPSAT_ADMIN_PASSWORD), secret: clean(process.env.CODEPSAT_SECRET) });
 const data = createData({ phones, pictures, secret: clean(process.env.CODEPSAT_SECRET) }); // konverzace pro /admin
-const cleanup = createCleanup({ phones, pictures, tag: data.tag, log }); // lidé na /admin a úklid zkušebních zkratek
+const crowd = createCrowd({ today }); // co komu vychází: kdo píše podobně, tomu může poradit i zkušenost ostatních
+phones.tables().then(crowd.load).catch((e) => log(`co vychází: ${e.message}`)); // bez toho se to doplní, jak lidé píšou
+const cleanup = createCleanup({ phones, pictures, tag: data.tag, log, crowd }); // lidé na /admin a úklid zkušebních zkratek
 let warmLogged = 0; // zahřívání paměti se do logu vypíše jen jednou za hodinu
 // Každé volání Claude API do logu: úkol, model, tokeny (vstup, výstup, zápis a čtení paměti) a cena v centech.
 // Silnější model i u zkušebních odpovědí zdarma: CODEPSAT_SMART_FREE=0 ho tam vypne (nouzová brzda nákladů), předplatitelé ho mají vždycky.
@@ -115,7 +118,7 @@ const ai = await createAI({
 const billing = await createBilling({ phones, trouble: (code, text) => { stats.error(code); log(text); } });
 const tokens = createTokens(clean(process.env.CODEPSAT_SECRET));
 const invites = createInvites({ phones, billing, log, trouble: (code) => stats.error(code) });
-const learning = createLearning({ ai, phones, pictures, log, days: CHAT_DAYS, hit: stats.hit });
+const learning = createLearning({ ai, phones, pictures, log, days: CHAT_DAYS, hit: stats.hit, crowd });
 // odkaz na zkratku sdílenou z iCloudu (https://www.icloud.com/shortcuts/…)
 const SHORTCUT_URL = /^https:\/\/\S+$/.test(clean(process.env.SHORTCUT_ICLOUD_URL)) ? clean(process.env.SHORTCUT_ICLOUD_URL) : null;
 // Adresa zapsaná přímo ve zkratce (DEFAULT_URL v tools/zkratka.py). Volá ji každý napoprvé, dokud si neuloží vizitku od serveru.
@@ -587,7 +590,7 @@ async function reply(req, res) {
     const write = (settings) => writeFor(phone, (seen) => {
       aiAt = Date.now();
       return ai.reply(
-        { image: forReply, big: less && picture, ...settings, seen, wide, earlier: talk?.messages, recent: recentOf(phone), who: phone, smartOk: smartOkFor(settings) }, { signal: controller.signal },
+        { image: forReply, big: less && picture, ...settings, seen, wide, earlier: talk?.messages, recent: recentOf(phone), who: phone, advice: settings.style && crowd.advice(phone)?.text, smartOk: smartOkFor(settings) }, { signal: controller.signal },
       );
     }, fp, moodOf(settings));
     let writing = null; // odpověď rozepsaná dřív, než se ozvala databáze
@@ -785,7 +788,7 @@ async function reply(req, res) {
         const agent = String(req.headers['user-agent'] || '').slice(0, 200);
         learning.observe({
           phone, id, ready: learnOn, image: picture, small: forReply, wide, reply: r.reply, last: r.last, tone: toneOf(plan.tone), whom: r.whom,
-          info: r.info, nth, route: r.route, model: r.model, ms, version, agent, screen: fp, device: deviceOf(agent, fp), only: r.email ? 'email' : r.foreign ? 'kamarad' : null,
+          info: r.info, nth, route: r.route, model: r.model, ms, version, agent, screen: fp, second: r.next?.reply, arm: plan.style && crowd.advice(phone)?.arm, device: deviceOf(agent, fp), only: r.email ? 'email' : r.foreign ? 'kamarad' : null,
           // kde nesedí, kdo co napsal, to si paměť na chat nebere, jinak by AI strany popletla i příště
           // (a druhý nápad psaný podle stejného čtení se zahodí, napíše se nový z pečlivého přepisu)
           onRead: (messages, ok) => { const s = shown.get(phone); if (s?.read === id) { s.full = messages; if (ok === false) s.next = null; } if (ok !== false) keepTalk(phone, talk, fp, messages); },
@@ -1269,7 +1272,7 @@ async function adminApi(req, res, url) {
   if (url.pathname === '/api/admin' && req.method === 'GET') {
     const days = [7, 30, 90].includes(Number(url.searchParams.get('days'))) ? Number(url.searchParams.get('days')) : 30;
     try {
-      return sendJSON(res, 200, await stats.overview({ days, free: FREE, model: ai.model, billing }));
+      return sendJSON(res, 200, { ...await stats.overview({ days, free: FREE, model: ai.model, billing }), works: crowd.overview() });
     } catch (e) { return broken(e); }
   }
   return sendJSON(res, 404, { code: 'not_found' });

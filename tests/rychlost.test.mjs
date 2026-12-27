@@ -414,6 +414,7 @@ const ticketOf = async (id) => (await postJSON('/api/link', {}, { 'x-codepsat-id
   const adminJs = fs.readFileSync(path.join(APP, 'public/admin.js'), 'utf8');
 
   ok('bod 4: denní čísla ukládají nahrani, priprava, kb a průměr je v /api/admin', Boolean(slowUpload.reply) && a1.nahrani >= 100 && a1.priprava >= 80 && a1.kb === expectedKb && map.mereni === 1 && map.nahrani >= 100 && map.priprava >= 80 && map.kb === expectedKb, { a1, map, expectedKb });
+  ok('přehled: co lidem vychází přijde s ostatními čísly a při málo lidech se neradí', a1.works?.on === true && a1.works.need === 6 && a1.works.advised === 0 && Array.isArray(a1.works.moments), a1.works);
   ok('bod 4: odpověď z webu (/napsat s Origin) nezkreslí průměr ze zkratky a models se nerozbily', a2.nahrani === a1.nahrani && a2.priprava === a1.priprava && a2.kb === a1.kb && a2.stopky === 1 && a2.models.every((m) => !m.model.includes('mereni')), { a1, a2 });
   ok('bod 4: public/admin.js ukazuje nahrání, přípravu i kB vedle rychlosti', /data\.nahrani/.test(adminJs) && /data\.priprava/.test(adminJs) && /data\.kb/.test(adminJs));
 

@@ -244,10 +244,34 @@ function draw() {
     ['Zastavily limity', limitsText(data.limits)],
     ['Přišli na pozvánku', `${num(invites.prislo)}${invites.prislo ? `, odměněno ${num(invites.odmeneno)}` : ''}`],
   ];
+  works(data.works);
   $('facts').replaceChildren(...facts.map(([t, v]) => { const d = el('div'); d.append(el('dt', '', t), el('dd', '', v)); return d; }));
   $('errors').hidden = !data.errors.length;
   const WHY = { timeout: 'AI psala moc dlouho', databaze: 'databáze neodpověděla', stripe: 'nešla otevřít platba', auth: 'klíč k AI neplatí', rate_limit: 'moc požadavků na AI', refusal: 'AI chat odmítla', network: 'AI nejde dosáhnout', api: 'chyba na straně AI', bad_request: 'AI nevzala požadavek (nebo došel kredit)', truncated: 'odpověď se nevešla', bad_json: 'AI vrátila nesmysl', prazdna: 'AI nic nenapsala', internal: 'chyba serveru', dve_predplatna: 'někdo platí dvě předplatná, jedno ve Stripu zruš', stripe_zprava: 'ze Stripu nepřišla zpráva o předplatném (webhook)', sleva_za_pozvani: 'nešla zapsat sleva za pozvaného kamaráda', stripe_podpis: 'webhook ze Stripu má špatný podpis (STRIPE_WEBHOOK_SECRET)' };
   $('errs').replaceChildren(...data.errors.map((e) => { const li = el('li'); li.append(el('span', '', WHY[e.code] || e.code), el('span', '', new Date(e.at).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }))); return li; }));
+}
+
+/** Na co druhá strana reaguje dobře a jestli už podle toho blynkr radí (lib/podobni.mjs). */
+function works(w) {
+  $('works').hidden = !w?.all?.n;
+  if (!w?.all?.n) return;
+  const of100 = (x) => Math.round(x * 100);
+  const { ask } = w.all;
+  $('works-p').textContent = ask ? `Když se člověk na něco zeptá, druhá strana reaguje dobře v\u00a0${of100(ask.yes)} případech ze 100. Když se nezeptá, v\u00a0${of100(ask.no)}.` : 'Zatím je toho málo, ať jde něco říct.';
+  $('works-list').replaceChildren(...w.moments.map((x) => {
+    const row = el('tr', x.ask?.sure ? '' : 'maybe');
+    const name = el('th', '', x.label.replace(/^když /, '').replace(' a ', ' a\u00a0'));
+    name.scope = 'row';
+    name.append(el('span', '', ` ${num(x.n)}×`));
+    row.append(name, ...(x.ask ? [x.ask.yes, x.ask.no] : [null, null]).map((v) => el('td', '', v === null ? 'málo dat' : `${of100(v)}\u00a0%`)));
+    return row;
+  }));
+  const [a, n] = [w.trial.ano, w.trial.ne];
+  const state = !w.on ? 'Rady jsou vypnuté.'
+    : w.people < w.need ? `AI to zatím jen sbírá. Radit si podle toho začne, až se bude učit aspoň od ${num(w.need)} lidí, teď ${w.people === 1 ? 'je jeden' : `${w.people < 5 ? 'jsou' : 'je'} ${num(w.people)}`}.`
+      : !w.advised ? 'Lidí už je dost, ale dnes zatím nepsal nikdo, u koho by byl rozdíl tak jasný, aby podle něj AI psala.'
+        : `Dnes ${plural(w.advised, 'člověk má', 'lidé mají', 'lidí má')} v\u00a0zadání, co vychází lidem, kteří píšou podobně. ${a[0] && n[0] ? `Ve dnech s radou poslali ${pct(a[1], a[0])} % návrhů, ve dnech bez ní ${pct(n[1], n[0])} %.${w.part ? '' : ' Rada nepomáhala, takže se vypnula.'}` : 'Jestli pomáhá, se teprve měří: každý druhý den se píše bez ní.'}`;
+  $('works-note').textContent = `${state} Dobrá reakce je, když se druhá strana zasměje, na něco se zeptá, rozepíše se nebo kývne na plán.${w.moments.some((x) => x.ask && !x.ask.sure) ? ' Šedá čísla můžou být zatím náhoda.' : ''}`;
 }
 
 // ---------- lidé, verze AI a úklid zkušebních zkratek ----------
@@ -282,7 +306,7 @@ async function folks() {
     const top = el('div');
     top.append(who, el('b', '', plural(x.replies, 'odpověď', 'odpovědi', 'odpovědí')));
     const under = el('div');
-    under.append(el('span', '', [x.device, x.pays ? 'platí' : null].filter(Boolean).join(' · ') || 'zařízení neznáme'), el('span', '', `naposledy ${lately(x.last)}`));
+    under.append(el('span', '', [x.device, x.pays ? 'platí' : null, x.kind].filter(Boolean).join('\u00a0· ') || 'zařízení neznáme'), el('span', '', `naposledy ${lately(x.last)}`));
     li.append(top, under);
     return li;
   }));

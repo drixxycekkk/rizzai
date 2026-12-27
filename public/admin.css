@@ -68,6 +68,12 @@
 .table th, .table td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--soft); text-align: right; font-weight: 500; }
 .table thead th { position: sticky; top: 0; background: #fff; color: var(--fg-2); font-size: 14px; }
 .table th:first-child, .table td:first-child { text-align: left; }
+.works table { font-size: 16px; line-height: 1.35; }
+.works th, .works td { padding: 12px 0 12px 14px; vertical-align: baseline; }
+.works th:first-child { padding-left: 0; }
+.works td { font-weight: 600; white-space: nowrap; }
+.works tbody th span, .works .maybe td { color: var(--fg-2); font-weight: 500; }
+.works tbody tr:last-child > * { border-bottom: 0; }
 #board.busy { opacity: 0.55; transition: opacity 0.2s; }
 
 @media (max-width: 480px) { .box .seg { width: 100%; } .box .seg button { flex: 1 1 auto; padding: 0 8px; font-size: 14px; } }
