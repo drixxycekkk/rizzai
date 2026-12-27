@@ -86,8 +86,9 @@ if (iphone) {
 } else {
   $('krok-1').hidden = true;
   $('jinde').hidden = false;
+  const now = new Date(); $('clock').textContent = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
   if (/Android/i.test(ua)) {
-    $('qr').hidden = true;
+    $('qr-phone').hidden = true;
     $('droid').hidden = false;
     $('jinde-h').textContent = 'Na Androidu stačí screenshot';
     $('jinde-p').textContent = 'Tlačítko umí jen iPhone. Ty nahraješ snímek chatu a odpověď si zkopíruješ.';
