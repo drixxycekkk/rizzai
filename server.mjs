@@ -20,6 +20,7 @@ const { newPhoneId, validPhoneId, phoneKey, cardFor, idFrom, createTokens } = aw
 const { createStats, usdOf, phoneTime } = await import('./lib/stats.mjs');
 const { createAdmin } = await import('./lib/admin.mjs');
 const { createData } = await import('./lib/data.mjs');
+const { createCleanup } = await import('./lib/uklid.mjs');
 const { createPhones } = await import('./lib/phones.mjs');
 const { createPictures } = await import('./lib/pictures.mjs');
 const { deviceOf } = await import('./lib/device.mjs');
@@ -92,6 +93,7 @@ const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/P
 const stats = createStats({ phones, log, today }); // čísla pro /admin
 const admin = createAdmin({ password: clean(process.env.CODEPSAT_ADMIN_PASSWORD), secret: clean(process.env.CODEPSAT_SECRET) });
 const data = createData({ phones, pictures, secret: clean(process.env.CODEPSAT_SECRET) }); // konverzace pro /admin
+const cleanup = createCleanup({ phones, pictures, tag: data.tag, log }); // lidé na /admin a úklid zkušebních zkratek
 let warmLogged = 0; // zahřívání paměti se do logu vypíše jen jednou za hodinu
 // Každé volání Claude API do logu: úkol, model, tokeny (vstup, výstup, zápis a čtení paměti) a cena v centech.
 // Silnější model i u zkušebních odpovědí zdarma: CODEPSAT_SMART_FREE=0 ho tam vypne (nouzová brzda nákladů), předplatitelé ho mají vždycky.
@@ -1216,6 +1218,22 @@ async function adminApi(req, res, url) {
       }
       log(`přehled: stažená data (${type})`);
       return res.end();
+    } catch (e) { return broken(e); }
+  }
+  if (url.pathname === '/api/admin/lide' && req.method === 'GET') {
+    try {
+      const [people, versions] = await Promise.all([cleanup.overview(), data.versions()]);
+      return sendJSON(res, 200, { ...people, versions });
+    } catch (e) { return broken(e); }
+  }
+  const tidy = url.pathname.match(/^\/api\/admin\/uklid(\/zpet)?$/);
+  if (tidy && req.method === 'POST') {
+    const body = await readJSON(req);
+    try {
+      await stats.flush(); // ať se odečítá z čísel, která už jsou v databázi
+      const r = tidy[1] ? await cleanup.restore(body?.name) : await cleanup.clean(Number(body?.n));
+      if (!r) return sendJSON(res, 404, { code: 'not_found' });
+      return sendJSON(res, r.changed ? 409 : 200, r);
     } catch (e) { return broken(e); }
   }
   if (url.pathname === '/api/admin' && req.method === 'GET') {

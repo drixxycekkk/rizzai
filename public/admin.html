@@ -66,6 +66,12 @@
     </div>
     <p class="since" id="since" hidden></p>
 
+    <!-- zkušební zkratky v číslech: zmizí, až se uklidí -->
+    <section class="tidy" id="tidy" aria-label="Úklid zkušebních zkratek" hidden>
+      <p id="tidy-p" aria-live="polite"></p>
+      <div><button class="cta" id="tidy-go" type="button">Uklidit</button><button class="plain" id="tidy-no" type="button" hidden>Nechat být</button></div>
+    </section>
+
     <dl class="tiles" id="tiles"></dl>
 
     <section class="box" aria-labelledby="chart-h">
@@ -78,6 +84,11 @@
       <p class="read" id="read" aria-live="polite"></p>
       <div class="chart" id="chart"></div>
       <details class="table"><summary>Ukázat jako tabulku</summary><div class="scroll"><table><thead><tr><th scope="col">Den</th><th scope="col">Odpovědi</th><th scope="col">Noví lidé</th><th scope="col">Návštěvy webu</th></tr></thead><tbody id="rows"></tbody></table></div></details>
+    </section>
+
+    <section class="box" id="folks" aria-labelledby="folks-h" hidden>
+      <h2 id="folks-h">Lidé</h2>
+      <ul class="folks" id="people"></ul>
     </section>
 
     <div class="pair">
@@ -98,6 +109,7 @@
         <h2 id="fit-h">Jak návrhy sedí</h2>
         <ol class="bars" id="fit"></ol>
         <p class="note-s" id="fit-note"></p>
+        <dl class="facts" id="fit-ai" hidden></dl>
       </section>
       <section class="box" aria-labelledby="run-h">
         <h2 id="run-h">Provoz</h2>

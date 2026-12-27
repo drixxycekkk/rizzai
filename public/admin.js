@@ -45,9 +45,9 @@ const filters = () => { const q = new URLSearchParams(); for (const k of ['q', '
 const fill = (id, list) => { const s = $(id); for (const x of list) if (![...s.options].some((o) => o.value === x.id)) s.add(new Option(x.label, x.id)); };
 const plural = (n, one, few, many) => `${num(n)} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
 
-/** Kdo psal a z jakého zařízení. Jméno telefonu dává majitel sám, server ho nezná. */
-function owner(r) {
-  const box = el('div', 'who');
+const nameOf = (r) => r.name || `Člověk ${r.person.slice(0, 4)}`;
+/** Tlačítko, kterým jde telefon pojmenovat. id = kterákoliv jeho konverzace, done = co se má načíst znovu. */
+function naming(r, done) {
   const b = el('button', '', r.name ? 'Přejmenovat' : 'Pojmenovat');
   b.type = 'button';
   b.addEventListener('click', () => {
@@ -58,11 +58,16 @@ function owner(r) {
       e.preventDefault();
       go.disabled = true;
       const ok = await fetch(`/api/admin/data/${r.id}/clovek`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.value }) }).then((x) => x.ok, () => false);
-      if (ok) talks(); else { go.disabled = false; go.textContent = 'Znovu'; }
+      if (ok) done(); else { go.disabled = false; go.textContent = 'Znovu'; }
     });
     b.replaceWith(form); name.focus();
   });
-  box.append(el('span', '', [r.name || `Člověk ${r.person.slice(0, 4)}`, r.device].filter(Boolean).join(' · ')), b);
+  return b;
+}
+/** Kdo psal a z jakého zařízení. Jméno telefonu dává majitel sám, server ho nezná. */
+function owner(r) {
+  const box = el('div', 'who');
+  box.append(el('span', '', [nameOf(r), r.device].filter(Boolean).join(' · ')), naming(r, () => talks()));
   return box;
 }
 const KINDS = { email: 'E\u2011mail', kamarad: 'Chat kamaráda', profil: 'Profil na seznamce', jine: 'Jiná obrazovka' };
@@ -148,7 +153,7 @@ async function numbers() {
   try { res = await fetch(`api/admin?days=${days}`, { cache: 'no-store' }); body = await res.json(); } catch { /* bez připojení */ }
   if (tab !== 'cisla') return;
   $('board').classList.remove('busy');
-  if (res?.ok) { data = body; reveal(); draw(); return; }
+  if (res?.ok) { data = body; reveal(); draw(); folks(); return; }
   trouble(body?.code);
 }
 
@@ -239,6 +244,71 @@ function draw() {
   const WHY = { timeout: 'AI psala moc dlouho', databaze: 'databáze neodpověděla', stripe: 'nešla otevřít platba', auth: 'klíč k AI neplatí', rate_limit: 'moc požadavků na AI', refusal: 'AI chat odmítla', network: 'AI nejde dosáhnout', api: 'chyba na straně AI', bad_request: 'AI nevzala požadavek (nebo došel kredit)', truncated: 'odpověď se nevešla', bad_json: 'AI vrátila nesmysl', prazdna: 'AI nic nenapsala', internal: 'chyba serveru', dve_predplatna: 'někdo platí dvě předplatná, jedno ve Stripu zruš', stripe_zprava: 'ze Stripu nepřišla zpráva o předplatném (webhook)', sleva_za_pozvani: 'nešla zapsat sleva za pozvaného kamaráda', stripe_podpis: 'webhook ze Stripu má špatný podpis (STRIPE_WEBHOOK_SECRET)' };
   $('errs').replaceChildren(...data.errors.map((e) => { const li = el('li'); li.append(el('span', '', WHY[e.code] || e.code), el('span', '', new Date(e.at).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }))); return li; }));
 }
+
+// ---------- lidé, verze AI a úklid zkušebních zkratek ----------
+/** dnes 0:46, včera 18:20, jinak jen datum */
+function lately(t) {
+  const d = new Date(t);
+  const ago = Math.round((new Date().setHours(12, 0, 0, 0) - new Date(t).setHours(12, 0, 0, 0)) / 86400e3);
+  const time = d.toLocaleTimeString('cs-CZ', { hour: 'numeric', minute: '2-digit' });
+  return ago <= 0 ? `dnes ${time}` : ago === 1 ? `včera ${time}` : d.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' }).replace(/\. /g, '.\u00a0');
+}
+const zkratek = (n) => plural(n, 'zkušební zkratka', 'zkušební zkratky', 'zkušebních zkratek');
+let tidy = null; // { step, n, name }: co se právě nabízí
+
+function offer(step, text, go, no) {
+  tidy = { ...tidy, step };
+  $('tidy-p').textContent = text;
+  $('tidy-go').textContent = go || '';
+  $('tidy-go').hidden = !go;
+  $('tidy-no').hidden = !no;
+  $('tidy').classList.toggle('quiet', step === 'done'); // hotový úklid je jen tichá poznámka
+  for (const b of [$('tidy-go'), $('tidy-no')]) b.disabled = false;
+  $('tidy').hidden = false;
+}
+
+async function folks() {
+  const d = await fetch('api/admin/lide', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null), () => null);
+  if (!d || tab !== 'cisla') return; // čísla fungují i bez toho
+  $('people').replaceChildren(...d.people.map((x) => {
+    const li = el('li');
+    const who = el('div', 'who');
+    who.append(el('b', '', nameOf(x)), x.id ? naming(x, folks) : '');
+    const top = el('div');
+    top.append(who, el('b', '', plural(x.replies, 'odpověď', 'odpovědi', 'odpovědí')));
+    const under = el('div');
+    under.append(el('span', '', [x.device, x.pays ? 'platí' : null].filter(Boolean).join(' · ') || 'zařízení neznáme'), el('span', '', `naposledy ${lately(x.last)}`));
+    li.append(top, under);
+    return li;
+  }));
+  $('folks').hidden = !d.people.length;
+
+  // která AI sedí líp: jen poslední tři verze, ať je to krátké
+  const versions = d.versions.filter((v) => v.known >= 5).slice(0, 3);
+  $('fit-ai').replaceChildren(...versions.map((v, i) => { const x = el('div'); x.append(el('dt', '', `${i ? 'AI' : 'Nejnovější AI'} od ${day(v.since.slice(0, 10))}`), el('dd', '', `${pct(v.sent, v.known)} % beze změny · ${num(v.sent)} z ${num(v.known)}`)); return x; }));
+  $('fit-ai').hidden = versions.length < 2;
+
+  tidy = { n: d.test.n, name: d.done?.name };
+  if (d.test.n) offer('ask', `V číslech ${d.test.n === 1 ? 'je' : d.test.n < 5 ? 'jsou' : 'je'} i ${zkratek(d.test.n)} (${plural(d.test.replies, 'odpověď', 'odpovědi', 'odpovědí')}). Nikdy se u nich neukázal žádný iPhone a od 24. prosince je nikdo nepoužil.`, 'Uklidit');
+  else if (d.done) offer('done', `Z čísel ${d.done.n === 1 ? 'zmizela' : d.done.n < 5 ? 'zmizely' : 'zmizelo'} ${zkratek(d.done.n)}. Do 30 dní to jde vrátit.`, 'Vrátit zpátky');
+  else $('tidy').hidden = true;
+}
+
+async function tidyCall(path, body, wait) {
+  for (const b of [$('tidy-go'), $('tidy-no')]) b.disabled = true;
+  $('tidy-p').textContent = wait;
+  const r = await fetch(`api/admin/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+  if (r?.ok) { numbers(); return; }
+  if (r?.status === 409) { folks(); return; } // mezitím se to změnilo: ukáže se, co platí teď
+  offer('done', 'Nepovedlo se to. Zkus to za chvilku znovu, nic se tím nerozbije.', null);
+  setTimeout(folks, 4000);
+}
+$('tidy-go').addEventListener('click', () => {
+  if (tidy.step === 'ask') offer('sure', `Zmizí z lidí, z odpovědí i z grafu. Všechno se nejdřív uloží do zálohy a do 30 dní to jde vrátit.`, `Uklidit ${num(tidy.n)}`, true);
+  else if (tidy.step === 'sure') tidyCall('uklid', { n: tidy.n }, 'Uklízím, chvilku to potrvá…');
+  else tidyCall('uklid/zpet', { name: tidy.name }, 'Vracím je zpátky…');
+});
+$('tidy-no').addEventListener('click', folks);
 
 // ---------- sloupce po dnech ----------
 const svg = (tag, attrs, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e; };

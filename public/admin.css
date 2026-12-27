@@ -154,3 +154,30 @@
 .seg button[aria-pressed='true'] { color: #000; }
 .chart .on .col { fill: #000; }
 .lines .me { background: var(--blue); color: #000; }
+
+/* ---------- lidé a úklid zkušebních zkratek ---------- */
+.tidy { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; margin-top: 24px; padding: 22px 20px; border-radius: var(--r); background: #000; color: #fff; }
+.tidy p { flex: 1 1 320px; margin: 0; font-size: 16px; line-height: 1.42; text-wrap: pretty; }
+.tidy div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tidy .cta { background: var(--blue); color: #000; }
+.tidy .plain { min-height: 48px; background: none; color: #fff; }
+.tidy .plain:hover { background: rgba(255, 255, 255, 0.14); }
+.tidy button:disabled { opacity: 0.5; }
+.tidy.quiet { justify-content: flex-start; gap: 0 14px; margin-top: 10px; padding: 0; border-radius: 0; background: none; color: var(--fg-2); }
+.tidy.quiet p { flex: 0 1 auto; font-size: 15px; }
+.tidy.quiet .cta { min-height: 44px; padding: 0; background: none; color: var(--fg-2); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.tidy.quiet .cta:hover { color: var(--fg); opacity: 1; }
+.folks { margin: 12px 0 0; padding: 0; list-style: none; }
+.folks li { padding: 12px 0 14px; border-bottom: 1px solid var(--soft); font-size: 15px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.folks li:last-child { padding-bottom: 0; border: 0; }
+.folks li > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; }
+.folks li > div + div { flex-wrap: nowrap; align-items: flex-start; }
+.folks li > div > :last-child { flex: none; margin-left: auto; }
+.folks b { font-size: 17px; font-weight: 600; }
+.folks span { color: var(--fg-2); }
+.folks .who { min-height: 0; margin: 0; }
+.folks .who button { min-height: 32px; }
+.folks .who form { margin: 4px 0 8px; }
+.folks .who form button { min-height: 44px; }
+#fit-ai { margin-top: 18px; border-top: 1px solid var(--soft); }
+@media (min-width: 920px) { .tidy:not(.quiet) { padding: 24px 30px; } }
