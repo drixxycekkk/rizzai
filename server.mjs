@@ -1275,8 +1275,8 @@ async function serveStatic(req, res, url) {
     res.writeHead(302, { Location: validCode(shared[1]) ? `/?p=${shared[1]}` : '/', 'Cache-Control': 'no-store' });
     return res.end();
   }
-  // /tech2 a /tech4 byly náčrty dnešní úvodní stránky; odkaz na ně vede na ni, i s kódem od kamaráda
-  if (url.pathname === '/tech2' || url.pathname === '/tech4') {
+  // /tech2, /tech4 a /tech5 byly náčrty dnešní úvodní stránky; odkaz na ně vede na ni, i s kódem od kamaráda
+  if (['/tech2', '/tech4', '/tech5'].includes(url.pathname)) {
     res.writeHead(302, { Location: `/${url.search}`, 'Cache-Control': 'no-store' });
     return res.end();
   }

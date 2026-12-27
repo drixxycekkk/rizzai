@@ -73,8 +73,15 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
 .tel .kb i.w, .tel .kb i.d, .tel .kb i.n { background: rgba(255, 255, 255, 0.12); }
 
 /* ---------- otázky: bílá s linkou, modrá patří živému chatu ---------- */
-.ask-qs .b { background: #fff; box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.16); color: #000; transition: background 0.2s, box-shadow 0.2s, color 0.2s, transform 0.572s var(--spring); }
-.ask-qs .b[aria-pressed='true'] { background: #EEF2F5; box-shadow: none; color: rgba(0, 0, 0, 0.56); }
+/* otázky stojí ve stejném bílém studiu jako „Zkus to“: světlo zleva shora, dole podlaha, bubliny mají stín na zdi */
+.faq { background: linear-gradient(rgba(255, 255, 255, 0) 82%, rgba(255, 255, 255, 0.92) 97%), radial-gradient(105% 96% at 20% 10%, #FFFFFF 0, #FBFEFF 36%, #E9F2F7 74%, #D8E5ED 100%); }
+.faq h2 { text-shadow: 0.045em 0.09em 0.13em rgba(0, 52, 82, 0.18), 0.015em 0.03em 0.04em rgba(0, 52, 82, 0.1); }
+.ask-qs .b { background: #fff; box-shadow: 0 0 0 0.5px rgba(0, 52, 82, 0.09), 0.2em 0.42em 0.8em -0.3em rgba(0, 52, 82, 0.3), 0.04em 0.1em 0.18em -0.04em rgba(0, 52, 82, 0.16); color: #000; transition: background 0.2s, box-shadow 0.2s, color 0.2s, transform 0.572s var(--spring); }
+.ask-qs .b[aria-pressed='true'] { background: rgba(255, 255, 255, 0.5); box-shadow: 0 0 0 0.5px rgba(0, 52, 82, 0.08); color: rgba(0, 0, 0, 0.56); }
+.ask-c .b.them { background: #fff; box-shadow: 0 0 0 0.5px rgba(0, 52, 82, 0.05), 0.9em 1.5em 2.6em -0.9em rgba(0, 52, 82, 0.34), 0.1em 0.2em 0.4em -0.1em rgba(0, 52, 82, 0.12); }
+.ask-c .b.me { box-shadow: 0.7em 1.1em 1.9em -0.7em rgba(0, 74, 112, 0.42), 0.08em 0.16em 0.3em -0.08em rgba(0, 74, 112, 0.2); }
+.ask-c .dots { box-shadow: none; }
+.ask-av { filter: drop-shadow(5px 9px 9px rgba(0, 52, 82, 0.34)); }
 @media (hover: hover) { .ask-qs .b:not([aria-pressed='true']):hover { background: var(--blue); box-shadow: none; color: #000; } }
 
 /* ---------- detail tlačítka ---------- */
@@ -193,18 +200,77 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
   .inv-t .tiny { margin-top: 10px; font-size: var(--f-s); }
   /* zkus to na mobilu: nativní ostrý nadpis bez půjčování WebGL plátna */
   .on:not(.no3d) .try { padding-top: calc(74px + env(safe-area-inset-top)); }
-  .on:not(.no3d) .try .sign { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; font-size: min(14.5vw, 8.6svh); line-height: 0.96; letter-spacing: -0.04em; color: #000; margin-bottom: 10px; }
+  .on:not(.no3d) .try .sign { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; font-size: min(14.5vw, 8.6svh); line-height: 0.96; letter-spacing: -0.04em; color: #000; margin-bottom: 6px; }
   .card, .cs { box-shadow: 0 18px 34px -14px rgba(0, 44, 70, 0.5); }
   /* zkus to na mobilu: bez prázdné rezervy a všechny scénáře uvnitř šířky displeje */
   .try { padding-bottom: 18px; }
-  .try-note { min-height: 3.4em; font-size: var(--f-t); }
+  .try .try-note { min-height: 0; font-size: var(--f-t); }
   .on:not(.no3d) .try-note { margin-top: 4px; }
-  .whos { flex-wrap: wrap; gap: 6px 8px; margin: 8px 0 0; padding: 0; overflow-x: visible; font-size: var(--f-s); }
+  /* nad telefonem je pořád stejně vysoké místo: nejdřív v něm je i výběr, po první zprávě celé patří vysvětlení. Telefon pod ním se tak nehne */
+  .try-l { display: flex; flex-direction: column; min-height: calc(min(14.5vw, 8.6svh) + 6px + max(126px, 7.5 * var(--f-t))); }
+  .whos { flex-wrap: nowrap; gap: 7px; margin: auto calc(-1 * var(--side)) 0; padding: 8px var(--side) 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; font-size: var(--f-s); }
+  .whos::-webkit-scrollbar { display: none; }
+  .on .try:not(.typing) .whos { display: none; }
   #snd { display: none; } /* v telefonu nemá zvuk co dělat a do patičky by se nevešel */
   .whos button { min-height: 32px; padding: 0.3em 0.78em; }
-  .chat { flex: 0 1 auto; margin-top: 12px; padding: 14px 12px 12px; border-radius: 26px; background: #fff; box-shadow: 0 14px 40px -16px rgba(0, 44, 70, 0.14), inset 0 0 0 1px rgba(0, 32, 52, 0.07); }
-  .try .who { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid rgba(0, 32, 52, 0.06); }
-  .log { justify-content: flex-start; min-height: 2.6em; padding-top: 6px; }
+  /* chat na mobilu je displej telefonu, který vyčnívá zdola jako u „Píše“. Rám je z CSS, ať ho kvůli tomu nemusí kreslit grafika */
+  .try { display: flex; flex-direction: column; padding-bottom: 0; background: radial-gradient(130% 62% at 16% 12%, #FFFFFF 0, #FBFEFF 42%, #EAF3F8 78%, #DCE8EF 100%); }
+  .on:not(.no3d) .try .sign { text-shadow: 0.05em 0.1em 0.13em rgba(0, 52, 82, 0.2), 0.02em 0.03em 0.04em rgba(0, 52, 82, 0.12); }
+  .try .chat { flex: 1 1 0; min-height: 368px; margin: 20px 9px 0; padding: 0 15px 22px; border-radius: 50px 50px 0 0; background: #000; box-shadow: none; color: #fff; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif; font-size: 17px; }
+  .try .chat::before { content: ''; position: absolute; z-index: -1; inset: -9px -9px 0; border-radius: 59px 59px 0 0; background: linear-gradient(94deg, #4B4E55 0, #A3A8B1 0.9%, #34363C 2.2%, #1D1E22 26%, #3A3C43 58%, #232529 96%, #7B8089 98.9%, #3A3C42 100%); box-shadow: 0 30px 60px -10px rgba(0, 44, 70, 0.4), 22px 34px 60px -8px rgba(0, 44, 70, 0.34); }
+  .try .chat::after { content: ''; position: absolute; z-index: -1; inset: -7px -7px 0; border-radius: 57px 57px 0 0; background: #000; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+  .try .st { display: flex; height: 52px; padding: 6px 26px 0 34px; font-size: 15px; }
+  .try .island { display: block; top: 13px; width: 104px; height: 30px; border-radius: 15px; background: #000; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.07); }
+  .try .who { order: -1; position: relative; display: block; height: auto; margin: 0; padding: 49px 0 4px; font-size: 12px; text-align: center; }
+  .try .wa { width: 46px; height: 46px; margin: 0 auto; font-size: 21px; }
+  .try .who-n { display: inline-flex; height: 24px; margin-top: -7px; padding: 0 9px 0 11px; background: #35363C; box-shadow: var(--glass); }
+  .try .who-n::after { display: block; }
+  .try .back { display: block; left: 0; top: 51px; width: 42px; height: 42px; }
+  .try .vid { display: grid; right: 0; top: 51px; width: 42px; height: 42px; }
+  /* zpráv je víc, než se vejde: starší odjedou nahoru pod hlavičku, jako v opravdovém chatu */
+  .try .log { flex: 1 1 0; min-height: 0; margin-bottom: 0; padding: 4px 0 0; clip-path: inset(0 -20px -700px); }
+  .try.typing .log { flex: 1 0 auto; } /* první zpráva musí být vidět celá */
+  .try .log > :last-child { margin-bottom: auto; }
+  .try .who::before { display: block; inset: 0 -15px -14px; background: linear-gradient(#000 74%, rgba(0, 0, 0, 0.7) 88%, transparent); border-radius: 50px 50px 0 0; }
+  .try .log .b { transition: opacity 0.24s; }
+  .try .log.read .b:not(.now) { opacity: 0.36; }
+  .try .log .b, .try .starts .b { max-width: 84%; margin-top: 7px; padding: 8px 13px; border-radius: 19px; font-size: 17px; font-weight: 400; letter-spacing: -0.02em; line-height: 1.27; box-shadow: none; }
+  .try .log .b::before { right: -7px; width: 26.4px; height: 15.5px; }
+  .try .log .b.them { background: #26262A; color: #fff; }
+  .try .log .b.them::before { right: auto; left: -7px; }
+  .try .log .b.me { color: #000; }
+  .try .log .dots { height: 38px; }
+  .try .log.mail .b { font-size: 15px; }
+  .try .act { margin-top: 9px; }
+  .try .starts { padding: 0; margin: 0 0 9px; }
+  .try .starts .b { background: #0B4A5E; color: #fff; }
+  .try .write { gap: 9px; min-height: 0; border-radius: 0; background: none; box-shadow: none; }
+  .try .plus { display: block; }
+  .try .write input, .try .glued p { flex: 1; height: 42px; padding: 0 48px 0 16px; border-radius: 21px; background: #26272C; box-shadow: var(--glass); color: #fff; font-size: 17px; font-weight: 400; letter-spacing: -0.02em; caret-color: var(--blue); }
+  .try .glued p { height: auto; min-height: 42px; padding-top: 10px; padding-bottom: 10px; line-height: 1.27; }
+  .try .write input::placeholder, .try .glued p:empty::before { color: #8E8E95; }
+  .try .write:focus-within { box-shadow: none; }
+  .try .write input:focus { box-shadow: 0 0 0 2px var(--blue); }
+  .try .mic { display: block; right: 16px; bottom: 11px; pointer-events: none; } /* leží nad tlačítkem odeslat, nesmí mu brát ťuknutí */
+  .try .write .go { position: absolute; right: 5px; bottom: 5px; width: 32px; height: 32px; margin: 0; scale: 0.4; opacity: 0; pointer-events: none; font-size: 18px; transition: scale 0.572s var(--spring), opacity 0.12s, transform 0.572s var(--spring); }
+  .try .write input:not(:placeholder-shown) ~ .go, .try .glued p:not(:empty) ~ .go { scale: 1; opacity: 1; pointer-events: auto; }
+  .try .write input:not(:placeholder-shown) ~ .mic, .try .glued p:not(:empty) ~ .mic { opacity: 0; }
+  .try .glue-m { left: 52px; bottom: calc(100% + 4px); padding: 11px 21px 12px; border-radius: 23px; background: #3A3B42; box-shadow: var(--glass), 0 12px 26px -8px rgba(0, 0, 0, 0.7); color: #fff; font-size: 16.5px; font-weight: 400; }
+  .try .glue-m.tap { background: #74757E; }
+  .try .press { height: 50px; font-family: 'Wix', sans-serif; font-size: 18px; }
+  .try .press span { border-radius: 25px; background: var(--blue); color: #000; }
+  .try .press span::before { background: rgba(255, 255, 255, 0.5); }
+  .try .after { margin-top: 6px; font-size: 18px; }
+  .try .moods { gap: 0 15px; font-size: 15.5px; }
+  .try .moods button { color: rgba(255, 255, 255, 0.56); font-weight: 500; }
+  .try .moods button[aria-pressed='true'] { color: #fff; }
+  .try .after .ctas { flex-wrap: nowrap; gap: 0 18px; margin-top: 4px; font-size: 16px; }
+  .try .after .btn { flex: none; min-height: 48px; padding: 0 22px; background: var(--blue); color: #000; font-size: 16px; white-space: nowrap; }
+  .try .after .tlink { color: #fff; font-size: 16px; white-space: nowrap; }
+  /* odpověď přijde jako oznámení na displeji telefonu */
+  .try .lift { display: block; position: absolute; z-index: 7; inset: 0; width: auto; height: auto; overflow: hidden; border-radius: inherit; pointer-events: none; }
+  .try .ntf.show { transform: none; }
+  .try .ntf { left: 4px; top: 50px; width: calc(100% - 8px); padding: 12px 15px 12px 13px; border-radius: 26px; font-size: 15.5px; }
   /* otázky na mobilu: jedna odpověď nahoře a zabalená tlačítka celá v obrazovce */
   .faq { padding-top: 68px; --pb: 42px; }
   .ask { gap: 16px; margin-top: 16px; }
@@ -217,8 +283,9 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
 /* nejnižší telefony: tady je pointa až ve druhé větě, tak musí být vidět */
 @media (max-width: 900px) and (max-height: 600px) {
   .cap:is(:nth-of-type(1), :nth-of-type(3)) p { display: block; margin-top: 4px; font-size: 15px; line-height: 1.32; }
-  .try-note { min-height: 2.8em; } /* pole na psaní i tlačítko na konci mají být vidět celé */
   .try .who { display: none; }
+  .try .chat { min-height: 300px; }
+  .try .log { padding-top: 48px; clip-path: inset(48px -20px -700px); }
   .moods button { min-height: 36px; }
 }
 /* nejužší telefony: v patičce zůstane jen značka, poznámka u tlačítka ustoupí telefonu a nadpis hodinám */
@@ -235,6 +302,7 @@ h2, .st-t h2, .fan-head h2, .whom-head h2, .end-row h2 { font-size: var(--f-b); 
 /* neviditelný inkoust v odpovědi pro Káju */
 .ink { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: inherit; }
 .no3d .ink { display: block; } /* prášek 3D nepotřebuje */
+.no3d .phone .app, .no3d #app { border-radius: 58px; } /* bez 3D ořezává displej jen tohle */
 .no3d .sky { transition: background-color 0.3s; }
 .no3d .night .sky { background: #032C49; } /* bez 3D ztmavne aspoň pozadí, ať je bílý text čitelný */
 /* cena: pět lidí, co čekají na odpověď. Nová zpráva spadne na starou a ta pod ní vykukuje, jako když iOS oznámení seskupí */
@@ -320,3 +388,8 @@ html:not(.on) .foot-row { margin-top: 28px; }
 /* záblesk při snímku obrazovky; vlastní jméno, ať nezdědí vzhled modrého tlačítka odeslat (.go) */
 .flash.fire { animation: flash 0.42s ease-out; }
 #thr { transition: transform 0.42s var(--spring); }
+
+/* ---------- čtení: sklo displeje zrcadlí zprávy, které se nad ním vznášejí (polohu obrazu počítá tech3.js) ---------- */
+.on:not(.no3d) .thr.gone .m, .on:not(.no3d) .away .wa { opacity: 0.2; }
+.on:not(.no3d) .thr.gone .m { color: transparent; }
+.on:not(.no3d) .thr.gone .m.them.now { background-color: #fff; }

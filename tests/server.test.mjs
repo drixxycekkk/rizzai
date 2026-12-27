@@ -1018,7 +1018,7 @@ console.log('\n— T: web —');
   const home = (await raw('/')).body.toString();
   ok('náhled odkazu má celou adresu', home.includes('https://codepsat.test/icons/nahled3.jpg') && home.includes('<meta property="og:url" content="https://codepsat.test/">'));
   ok('úvodní stránka se smí objevit ve vyhledávači', !/noindex/.test(home));
-  for (const old of ['/tech2', '/tech4']) {
+  for (const old of ['/tech2', '/tech4', '/tech5']) {
     const draft = await raw(`${old}?p=abcd2345`);
     ok(`${old} vede na úvodní stránku i s kódem od kamaráda`, draft.status === 302 && draft.headers.location === '/?p=abcd2345', [draft.status, draft.headers.location]);
   }

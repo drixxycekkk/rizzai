@@ -190,10 +190,11 @@ function note(text, head) {
   n.replaceChildren(...(head ? [el('b', '', head)] : []), text);
   if (!calm) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
 }
-// ostrůvek, který pracuje: v telefonu ten jeho, na mobilu ostrůvek stránky
-const work = (on) => { if (tel) { $('try-isl').classList.remove('done'); $('try-isl').classList.toggle('busy', on); } else { film.idleIsland(); isl.classList.toggle('busy', on); } };
+// ostrůvek, který pracuje: v telefonu ten jeho, bez telefonu ostrůvek stránky
+const own = () => tel || L.m; // chat má svůj telefon: na počítači 3D, na mobilu nakreslený
+const work = (on) => { if (own()) { $('try-isl').classList.remove('done'); $('try-isl').classList.toggle('busy', on); } else { film.idleIsland(); isl.classList.toggle('busy', on); } };
 const banner = (text) => { // odpověď přijde jako oznámení; z telefonu vyskočí ven k tobě
-  if (!tel) { if (text) toast('blynkr · Zkopírováno', text, 4200); else untoast(); return; }
+  if (!own()) { if (text) toast('blynkr · Zkopírováno', text, 4200); else untoast(); return; }
   if (text) $('try-ntf-t').textContent = text;
   $('try-ntf').classList.toggle('show', Boolean(text));
 };
@@ -240,7 +241,7 @@ async function answer(tone) {
   if (tel) film.snap(app, $('try-flash'), $('try-st'));
   work(true);
   const look = async () => { // blynkr si chat přečte odshora
-    if (!tel || calm) { await wait(redo ? 420 : 760); return; }
+    if (!own() || calm) { await wait(redo ? 420 : 760); return; }
     await wait(420);
     talk.classList.add('read');
     for (const m of [...talk.querySelectorAll('.b')].slice(-6)) { m.classList.add('now'); await wait(190); m.classList.remove('now'); if (!ok()) break; }
@@ -255,7 +256,7 @@ async function answer(tone) {
     if (!redo) only('try-hold');
     return;
   }
-  (tel ? $('try-isl') : isl).classList.add('done');
+  (own() ? $('try-isl') : isl).classList.add('done');
   await wait(420);
   if (!ok()) return;
   work(false);
@@ -275,7 +276,7 @@ async function answer(tone) {
     await wait(Math.min(2600, 1200 + d.reply.length * 16));
     if (!ok()) return;
     banner();
-    if (tel) await wait(320);
+    if (own()) await wait(320);
     const menu = $('glue-m');
     menu.classList.add('show');
     await wait(620);
@@ -413,7 +414,9 @@ function tryLayout() {
     again(true);
   }
   if (!film.studio) return;
+  (m ? $('scene') : trySec).append($('try-lift')); // oznámení: na mobilu je na displeji, na počítači z něj vystoupí
   if (m) {
+    $('try-lift').style.transform = '';
     trySec.style.removeProperty('--ty');
     return;
   }
@@ -456,7 +459,7 @@ function onFloor(rows, notes, wide, max) {
   const gap = 0.55, side = L.edge, em = Math.min(rows[1] ? wide / (rows[0].wide + rows[1].wide + gap) : wide * 0.6, max);
   film.hang(rows[0], em, side);
   if (rows[1]) film.hang(rows[1], em, side + (rows[0].wide + gap) * em);
-  rows.forEach((row, k) => { notes[k].style.top = ''; notes[k].style.setProperty('--b', px(L.sh * 0.065 + em * 0.86)); notes[k].style.setProperty('--x', px(k ? (rows[0].wide + gap) * em : 0)); });
+  rows.forEach((row, k) => { notes[k].style.top = ''; notes[k].style.setProperty('--b', px(L.sh * (1 - L.low) + em * 0.86)); notes[k].style.setProperty('--x', px(k ? (rows[0].wide + gap) * em : 0)); });
 }
 // Cena: pět lidí čeká na odpověď a jeden po druhém se uklidní. Karta spadne na hromádku a starší pod ní ustoupí. Na mobilu a v nízkém okně je hromádka jedna (`one`), jinak má každý svou.
 const lide = $('lide'), cards = [...lide.querySelectorAll('.pn')];
@@ -512,7 +515,7 @@ function studioLayout() {
         cost[k].style.setProperty('--b', 'auto'); cost[k].style.setProperty('--x', '0px'); cost[k].style.top = px(base + 0.1 * e);
       });
     } else {
-      onFloor(K.rows, cost, wide, sh * 0.42);
+      onFloor(K.rows, cost, wide, sh * 0.4);
       // nadpis stojí hned nad popisky, ať k cenám patří
       const hb = parseFloat(cost[0].style.getPropertyValue('--b')) + cost[0].offsetHeight + 1.96 * parseFloat(getComputedStyle(stB.querySelector('h2')).fontSize) / 6.2;
       stB.style.setProperty('--hb', px(hb));
@@ -528,11 +531,11 @@ function studioLayout() {
       const k = clamp(Math.min((sh - under - 18) / 536, (vw * 0.9) / 434), 0.34, 1);
       K.c = film.aim(film.pose(0, 0, k, -4, -7, -1.5), { x: 0, y: -451, z: 0 }, vw * 0.5, under + 18);
     } else {
-      K.c = film.pose(vw * 0.255, sh * 0.012, 0.915 * U, -2, -15, -2);
+      K.c = film.stands(vw * 0.262, sh * 0.075, -14, vw * 0.3);
       K.gain = K.gain.length ? K.gain : K.plus.map((n) => film.letters(`+${n}`));
-      onFloor(K.gain, stC.querySelectorAll('.gain'), vw * 0.575 - side, Math.max(sh * 0.14, Math.min(sh * 0.4, (sh * 0.935 - under - 62) / 0.86)));
+      onFloor(K.gain, stC.querySelectorAll('.gain'), vw * 0.575 - side, Math.max(sh * 0.14, Math.min(sh * 0.36, (sh * L.low - under - 62) / 0.86)));
     }
-    K.d = { ...K.c, x: K.c.x + vw * (m ? 0.1 : 0.16), y: K.c.y + sh * 1.15, ry: -64 * rad, rz: -16 * rad }; // odkud telefon přijede
+    K.d = m ? { ...K.c, x: K.c.x + vw * 0.1, y: K.c.y + sh * 1.15, ry: -64 * rad, rz: -16 * rad } : { ...K.c, x: K.c.x + vw * 0.62, y: K.c.y - sh * 0.1, z: K.c.z + 260 * U, ry: -78 * rad, rz: -9 * rad }; // odkud telefon přijede: na počítači zprava a dosedne na podlahu
   }
 }
 // Do scény se vjede potmě a detail telefonu kreslí jen světlo po hraně. Když nadpis dosedne, tlačítko se zmáčkne a od něj se rozsvítí studio.
@@ -609,9 +612,10 @@ function pinDraw(now) {
   const p = on > 0 ? film.mix(K.d, K.c, on) : film.mix(K.a, K.b, off);
   // odlesky po hraně přeběhnou, jak scéna přijíždí a jak hne kurzorem
   p.ry += ((on > 0 ? 0 : t < 0 ? t * 26 : t * 9) + film.ptr.x * (on > 0 ? 3 : 5) * idle + Math.sin(now * 0.0006) * 1.3 * idle + K.kick * 0.6) * rad;
-  p.rx += (Math.cos(now * 0.0005) * 0.9 * idle - film.ptr.y * 3 * idle) * rad;
-  p.y += Math.sin(now * 0.0009) * 3 * idle;
-  p.press = K.press * 2.7; p.shadow = 1; p.sheen = on > 0 ? 0.7 : 1; p.night = 0;
+  const free = on > 0 && !L.m ? 1 - ease(seg(on, 0.6, 1)) : 1; // co stojí na zemi, se nehoupe
+  p.rx += (Math.cos(now * 0.0005) * 0.9 * idle - film.ptr.y * 3 * idle) * rad * free;
+  p.y += Math.sin(now * 0.0009) * 3 * idle * free;
+  p.press = K.press * 2.7; p.ground = L.m ? 0 : ease(seg(on, 0.8, 1)); p.shadow = 1 - p.ground; p.paper = on > 0 ? 1 : 0; p.sheen = on > 0 ? 0.7 : 1; p.night = 0;
   const rows = [];
   if (K.price && t > K.price - 1.1 && t < K.price + 1.1) rows.push(...K.rows);
   if (K.inv && t > K.inv - 1.1) rows.push(...K.gain);
@@ -740,7 +744,8 @@ function scrolled() {
 const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(scrolled); } };
 addEventListener('scroll', onScroll, { passive: true });
 /** Při změně velikosti okna nebo otočení telefonu zůstane čtenář u toho, co zrovna čte. */
-film.spot = () => { if (spot) scrollTo({ top: spot.e.getBoundingClientRect().top + scrollY + spot.k * (spot.e === pinned ? L.vh : spot.e.offsetHeight), behavior: 'instant' }); return !!spot; };
+film.held = () => spot;
+film.spot = (a) => { if (a) scrollTo({ top: a.e.getBoundingClientRect().top + scrollY + a.k * (a.e === pinned ? L.vh : a.e.offsetHeight), behavior: 'instant' }); return !!a; };
 film.syncOver = scrolled;
 film.onSettle = () => { if (K.on) { pinLight(); K.wake(); } };
 film.after = () => { tryLayout(); studioLayout(); part = null; scrolled(); };
