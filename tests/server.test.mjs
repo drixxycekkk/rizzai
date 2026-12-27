@@ -994,8 +994,10 @@ console.log('\n— T: web —');
   const home = (await raw('/')).body.toString();
   ok('náhled odkazu má celou adresu', home.includes('https://codepsat.test/icons/nahled2.jpg') && home.includes('<meta property="og:url" content="https://codepsat.test/">'));
   ok('úvodní stránka se smí objevit ve vyhledávači', !/noindex/.test(home));
-  const draft = await raw('/tech2?p=abcd2345');
-  ok('/tech2 vede na úvodní stránku i s kódem od kamaráda', draft.status === 302 && draft.headers.location === '/?p=abcd2345', [draft.status, draft.headers.location]);
+  for (const old of ['/tech2', '/tech4']) {
+    const draft = await raw(`${old}?p=abcd2345`);
+    ok(`${old} vede na úvodní stránku i s kódem od kamaráda`, draft.status === 302 && draft.headers.location === '/?p=abcd2345', [draft.status, draft.headers.location]);
+  }
   const css = home.match(/[a-z-]+\.css\?v=[0-9a-f]{10}/)?.[0]; // první styl úvodní stránky
   const plain = await raw(`/${css}`), br = await raw(`/${css}`, { 'accept-encoding': 'gzip, br' }), gz = await raw(`/${css}`, { 'accept-encoding': 'gzip' });
   ok('styl: brotli i gzip mají stejný obsah a jsou menší', css && br.headers['content-encoding'] === 'br' && gz.headers['content-encoding'] === 'gzip' && zlib.brotliDecompressSync(br.body).equals(plain.body) && zlib.gunzipSync(gz.body).equals(plain.body) && br.body.length < plain.body.length / 3, [css, br.headers, plain.body.length, br.body.length]);

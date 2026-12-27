@@ -44,31 +44,8 @@ export function maskot(box, { start = 'klid' } = {}) {
   return { mood, look, lookAt };
 }
 
-// sdílený lesk kurzoru, Taptic Web Audio kliky a interaktivní maskot na 404
+// zvuky tlačítek (hrají jen tomu, kdo si je na úvodní stránce zapne) a maskot na 404, který kouká za kurzorem
 if (typeof document !== 'undefined') {
-  const hover = matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const MAG = '.cta, .btn';
-  if (hover) {
-    document.addEventListener('pointermove', (e) => {
-      const btn = e.target.closest?.(MAG);
-      if (!btn || btn.disabled || btn.getAttribute('aria-disabled') === 'true') return;
-      const r = btn.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      const x = e.clientX - r.left;
-      const y = e.clientY - r.top;
-      btn.style.setProperty('--mx', `${x.toFixed(1)}px`);
-      btn.style.setProperty('--my', `${y.toFixed(1)}px`);
-      btn.style.setProperty('--tx', `${(((x / r.width) - 0.5) * 8).toFixed(2)}px`);
-      btn.style.setProperty('--ty', `${(((y / r.height) - 0.5) * 5).toFixed(2)}px`);
-    }, { passive: true });
-    document.addEventListener('pointerout', (e) => {
-      const btn = e.target.closest?.(MAG);
-      if (!btn || btn.contains(e.relatedTarget)) return;
-      btn.style.setProperty('--tx', '0px');
-      btn.style.setProperty('--ty', '0px');
-    }, { passive: true });
-  }
-
   document.addEventListener('click', (e) => {
     const el = e.target.closest?.('.cta, .btn, .top-link, .choose button, .setup-tabs button');
     if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;

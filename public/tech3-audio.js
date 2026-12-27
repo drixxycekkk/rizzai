@@ -1,13 +1,12 @@
-// blynkr – jemný syntetizovaný Taptic Web Audio engine (bez externích souborů).
-// AudioContext vznikne až při prvním doteku/kliknutí uživatele; respektuje vypnutí v localStorage.
+// Zvuky tlačítek a kláves, kreslí je prohlížeč sám. Předem jsou vypnuté; kdo je chce, zapne je v patičce úvodní stránky.
 
 let ctx = null;
 let noiseBuf = null;
-let mutedState = false;
-try { mutedState = localStorage.getItem('blynkr_snd') === '0'; } catch { /* soukromé okno */ }
+let mutedState = true;
+try { mutedState = localStorage.getItem('blynkr_snd') !== '1'; } catch { /* soukromé okno */ }
 
 function ensure() {
-  if (mutedState) return null;
+  if (mutedState || navigator.userActivation?.hasBeenActive === false) return null; // před prvním kliknutím prohlížeč zvuk stejně nepustí
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;

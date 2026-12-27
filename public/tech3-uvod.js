@@ -1,5 +1,5 @@
-// Úvodní stránka. Záběr nahoře řídí tech2.js, tady je to, co pokračuje pod ním: tlačítka podle zařízení, menu v ostrůvku, zkouška,
-// jazyky, studio s detailem tlačítka, cenou a pozvánkou, otázky a závěr. O ceně, pozvánce a učení se píše, jen když je zapnuté placení.
+// Úvodní stránka. Záběr nahoře řídí tech3.js, tady je to, co pokračuje pod ním: tlačítka podle zařízení, menu v ostrůvku, zkouška,
+// studio s detailem tlačítka, cenou a pozvánkou, otázky a závěr. O ceně, pozvánce a učení se píše, jen když je zapnuté placení.
 import { film } from './tech3.js';
 import { SCENES } from './ukazky.js';
 
@@ -66,7 +66,7 @@ function untoast() { clearTimeout(toastT); $('toast').firstElementChild?.classLi
 const adds = [...document.querySelectorAll('[data-add]')];
 if (phone && !iphone) { // Android a iPad akční tlačítko nemají, stačí jim snímek chatu
   for (const a of adds) { a.href = '/napsat'; a.textContent = a.dataset.short === '' ? 'Nahrát chat' : 'Nahrát screenshot chatu'; }
-  }
+}
 if (phone) for (const a of document.querySelectorAll('[data-alt]')) a.hidden = true; // kdo je na telefonu, už svoji cestu má
 if (iphone && inApp) {
   for (const a of adds) {
@@ -82,7 +82,7 @@ if (iphone && inApp) {
 // ---------- menu v ostrůvku ----------
 {
   const b = $('islT'), menu = (on) => {
-    if (on) isl.style.setProperty('--ih', px($('islM').offsetHeight + 52));
+    if (on) { isl.style.setProperty('--ih', px($('islM').offsetHeight + 52)); here(); }
     isl.classList.toggle('open', on);
     b.setAttribute('aria-expanded', String(on));
   };
@@ -105,11 +105,12 @@ function actor(X, step, draw, quiet) {
     for (let k = 0; k < n; k++) step(dt / n);
     const still = quiet();
     X.rest = !calm && !L.m && still && !X.rest;
+    film.detail(still, () => { if (X.on && !X.raf) { film.crisp(); draw(performance.now()); } });
     if (!X.rest) draw(now);
     if (X.on && ((!calm && !L.m) || !still)) X.raf = requestAnimationFrame(frame);
   };
   X.wake = () => { X.rest = false; if (X.on && !X.raf && !document.hidden) { if (performance.now() - X.last > 120) X.last = performance.now() - 16; X.raf = requestAnimationFrame(frame); } };
-  document.addEventListener('visibilitychange', X.wake);
+  document.addEventListener('visibilitychange', X.wake); $('gl').addEventListener('webglcontextrestored', X.wake);
 }
 /** Kriticky tlumená pružina (čas scény) a tlačítko, které telefonem trochu cukne. */
 function spring(X, dt, w = 12) {
@@ -436,10 +437,6 @@ actor(Z, (dt) => {
   p.rx += (Math.cos(now * 0.0005) * 0.5 * idle - film.ptr.y * 2.2 * idle) * rad;
   p.y += Math.sin(now * 0.0009) * 2.5 * idle;
   p.press = Z.press * 2.7; p.shadow = 1 - Math.max(0, Z.t) * 0.55; p.sheen = 0.8; p.night = 0;
-  const zIn = calm ? 1 : ease(clamp(1 + Z.t * 1.15));
-  const zOut = calm ? 0 : ease(clamp((Z.t - 0.05) / 0.85));
-  trySec.style.setProperty('--in', zIn.toFixed(4));
-  trySec.style.setProperty('--out', zOut.toFixed(4));
   film.shoot(look, [Z.row], p);
   $('scene').style.transform = $('try-lift').style.transform = film.matrix(p, vw, vh);
   if (!hold.hidden) {
@@ -550,23 +547,18 @@ function pinLight() {
   K.hit = true; K.to = 1; K.next = K.last + 4600;
   setTimeout(() => {
     K.hit = false; if (K.day) return;
-    if (L.m) {
-      K.beam.start(K.bx, K.by, [], () => dusk(false));
-      K.beam.flipT = setTimeout(() => { pinned.classList.remove('night'); }, 240);
-    } else {
-      pinned.classList.remove('night');
-      K.beam.start(K.bx, K.by, lines, () => dusk(false));
-    }
+    K.beam.start(K.bx, K.by, lines, () => dusk(false));
+    pinned.classList.remove('night');
     K.wake();
   }, 110);
   setTimeout(() => { K.to = 0; K.wake(); }, 420);
 }
 const TAG_REPLIES = [
   'jsem za rohem, dej mi 5\u00a0min',
-  'promiň, měl jsem poradu (spal jsem)',
-  'jo jasně, zítra v\u00a07 platí',
+  'promiň, porada se protáhla (v\u00a0posteli)',
+  'jo jasně, zítra v\u00a07 jsem tam',
   'neboj, už jsem na cestě',
-  'dneska to nedám, ale v\u00a0pátek jsem tvůj',
+  'dneska ne, ale v\u00a0pátek to platí',
 ];
 let tagIdx = 0, tagDown = false;
 function pressMacro() {
@@ -584,13 +576,8 @@ function fireMacro() {
   tag.classList.remove('down');
   K.to = 0; K.hit = false; K.vk += 3.2;
   sfx.click(false); sfx.shutter();
-  if (L.m) {
-    K.beam.start(K.bx, K.by, [], () => dusk(false));
-    K.beam.flipT = setTimeout(() => { pinned.classList.remove('night'); }, 220);
-  } else {
-    pinned.classList.remove('night');
-    K.beam.start(K.bx, K.by, lines, () => dusk(false));
-  }
+  K.beam.start(K.bx, K.by, lines, () => dusk(false));
+  pinned.classList.remove('night');
   K.wake();
   setTimeout(() => { sfx.chime(); toast('blynkr · Zkopírováno', TAG_REPLIES[tagIdx++ % TAG_REPLIES.length], 3400); }, 220);
 }
@@ -656,85 +643,37 @@ function stages(o) {
   pinned.style.setProperty('--n', film.studio ? (n > 1 ? n + 0.42 : 1.3) : 1);
   pinned.style.setProperty('--iv', plan.price ? 2 : 1);
   K.end = n > 1 ? n + 0.42 : 1.3;
-  if (railReady) buildRail();
 }
-var railReady = false;
 stages({ price: true, inv: true });
 
 // ---------- scroll: která část je na řadě ----------
-const faq = $('otazky'), islProg = $('islProg'), rail = $('rail'), islM = $('islM');
+const faq = $('otazky');
 const parts = [
   { el: trySec, name: 'Zkus to', bg: '#F3F9FC' }, { el: pinned, name: 'Akční tlačítko', bg: '#00C2F5' },
   { el: faq, name: 'Otázky', bg: '#ffffff' },
 ];
 const last = $('endbox');
-const allChapters = [
-  { id: 'top', label: 'Úvod', at: 0 },
-  { id: 'jak', label: 'Jak to funguje', at: 1 },
-  { id: 'v-realu', label: 'Benzínka', at: 5 },
-  { id: 'kdekoliv', label: 'Kdekoliv', at: 6 },
-  { id: 'prace', label: 'Práce', at: 7 },
-  { id: 'jako-ty', label: 'Jako ty', at: 8 },
-  { id: 'komu', label: 'Komu píšeš', at: 9 },
-  { id: 'zkus', label: 'Zkus to', el: trySec },
-  { id: 'pridat', label: 'Akční tlačítko', el: $('pridat') },
-  { id: 'cena', label: 'Cena', el: $('cena'), need: () => plan.price },
-  { id: 'pozvi', label: 'Pozvi kamaráda', el: $('pozvi'), need: () => plan.inv },
-  { id: 'otazky', label: 'Otázky', el: faq },
-  { id: 'endbox', label: 'Hotovo', el: last },
+// zastávky pro šipky na klávesnici a pro menu v ostrůvku
+const stops = [
+  { id: 'top', at: 0 }, { id: 'jak', at: 1 }, { id: 'cte', at: 2, in: 'jak' }, { id: 'pise', at: 3, in: 'jak' }, { id: 'posli', at: 4, in: 'jak' }, { id: 'v-realu', at: 5, in: 'jak' }, { id: 'kdekoliv', at: 6, in: 'jak' }, { id: 'prace', at: 7, in: 'jak' }, { id: 'jako-ty', at: 8, in: 'jak' }, { id: 'komu', at: 9 },
+  { id: 'zkus', el: trySec }, { id: 'pridat', el: $('pridat') }, { id: 'cena', el: $('cena'), need: () => plan.price }, { id: 'pozvi', el: $('pozvi'), need: () => plan.inv, in: 'cena' },
+  { id: 'otazky', el: faq }, { id: 'endbox', el: last },
 ];
-let chapters = [], railBtns = [], curChapter = 0;
-function buildRail() {
-  if (!rail) return;
-  chapters = allChapters.filter((c) => !c.need || c.need());
-  railBtns = chapters.map((c) => {
-    const b = el('button');
-    b.type = 'button';
-    b.setAttribute('aria-label', c.label);
-    b.append(el('i'), el('span', '', c.label));
-    b.addEventListener('click', () => { sfx.tick(); film.go(c.el || c.at); });
-    return b;
-  });
-  rail.replaceChildren(...railBtns);
+const stopTop = (c) => (c.el ? c.el.getBoundingClientRect().top + scrollY + (c.el === last ? L.vh : 0) : c.at * L.sh);
+/** Zastávky, které na stránce zrovna jsou, a pořadí té, u které čtenář je. */
+function around() {
+  const list = stops.filter((c) => !c.need || c.need()), y = scrollY + L.sh * 0.42;
+  return [list, Math.max(0, list.findLastIndex((c) => stopTop(c) <= y))];
 }
-const chapterTop = (c) => (c.el ? c.el.getBoundingClientRect().top + scrollY + (c.id === 'endbox' ? L.vh : 0) : c.at * L.sh);
-function updateRailAndIsland(y) {
-  if (islProg) {
-    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-    islProg.style.setProperty('--p', clamp(y / max, 0, 1).toFixed(4));
-  }
-  let idx = 0;
-  for (let i = 0; i < chapters.length; i++) {
-    if (chapterTop(chapters[i]) <= y + L.sh * 0.42) idx = i;
-  }
-  curChapter = idx;
-  railBtns.forEach((b, i) => {
-    if (i === idx) b.setAttribute('aria-current', 'true');
-    else b.removeAttribute('aria-current');
-  });
-  const activeId = chapters[idx]?.id;
-  if (islM) {
-    for (const a of islM.querySelectorAll('a[href^="#"]')) {
-      const h = a.hash.slice(1);
-      const on = h === activeId
-        || (h === 'jak' && ['jak', 'v-realu', 'kdekoliv', 'prace', 'jako-ty'].includes(activeId))
-        || (h === 'cena' && ['cena', 'pozvi'].includes(activeId));
-      a.classList.toggle('on', on);
-    }
-  }
+function here() {
+  const [list, n] = around(), { id, in: part } = list[n];
+  for (const a of $('islM').children) { const h = a.hash?.slice(1); a.classList.toggle('on', !!h && (h === id || h === part)); }
 }
-railReady = true;
-buildRail();
 addEventListener('keydown', (e) => {
-  if (L.m || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-  const tag = document.activeElement?.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
-  if (!chapters.length) return;
-  const next = clamp(curChapter + (e.key === 'ArrowDown' ? 1 : -1), 0, chapters.length - 1);
-  if (next === curChapter) return;
+  if (L.m || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || document.activeElement?.closest('input, textarea, select, [contenteditable]')) return;
+  const [list, n] = around(), c = list[n + (e.key === 'ArrowDown' ? 1 : -1)];
+  if (!c) return;
   e.preventDefault();
-  const c = chapters[next];
   film.go(c.el || c.at);
 });
 /** Když nad čtenářem něco přibude nebo zmizí, stránka se posune o stejný kus, takže čte dál na stejném místě. */
@@ -776,13 +715,6 @@ function scrolled() {
       if (!on && X === K) crowd(false); // i když se ze scény skočí odkazem pryč
     }
   }
-  if (!Z.on || !film.studio || L.m) {
-    const zt = clamp(-q.top / L.vh, -1, 1);
-    const zIn = calm ? 1 : ease(clamp(1 + zt * 1.15));
-    const zOut = calm ? 0 : ease(clamp((zt - 0.05) / 0.85));
-    trySec.style.setProperty('--in', zIn.toFixed(4));
-    trySec.style.setProperty('--out', zOut.toFixed(4));
-  }
   const set = $('set');
   if (set.clientWidth === L.vw && Math.abs(set.clientHeight - L.vh) < 2) { // po změně velikosti okna platí ještě poslední místo z předtím
     const e = y > top + 2 && [...parts.map((p) => p.el), last].findLast((x) => x.getClientRects().length && x.getBoundingClientRect().top < 2);
@@ -790,11 +722,6 @@ function scrolled() {
   }
   // závěr odkryje odjíždějící list
   const e = last.getBoundingClientRect(), left = clamp((e.bottom - L.vh) / L.vh);
-  const fq = faq.getBoundingClientRect();
-  const fIn = calm ? 1 : ease(clamp((L.vh - fq.top) / (L.vh * 0.88)));
-  const fOut = calm ? 0 : ease(clamp((1 - left) * 1.15));
-  faq.style.setProperty('--in', fIn.toFixed(4));
-  faq.style.setProperty('--out', fOut.toFixed(4));
   film.show($('sEnd'), e.top < 2);
   if (e.top < 2) film.drawEnd(left, outC(1 - left));
   if (left < 0.12 && !ended) { ended = true; setTimeout(() => film.flash($('sEnd')), 500); setTimeout(() => $('sEnd').classList.toggle('lit', ended), 1380); } else if (left > 0.6 && ended) { ended = false; $('sEnd').classList.remove('lit'); } // auta mrknou a zůstanou svítit
@@ -808,7 +735,6 @@ function scrolled() {
   film.over = !!now;
   html.classList.toggle('under', y > top + 2);
   html.classList.toggle('dim', now?.bg === '#000000');
-  updateRailAndIsland(y);
   if (now?.name !== part?.name || !now) { part = now; const a = now || film.scene(); if (a) { film.label(a.name || 'blynkr'); film.tint(a); } }
 }
 const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(scrolled); } };
@@ -817,8 +743,8 @@ addEventListener('scroll', onScroll, { passive: true });
 film.spot = () => { if (spot) scrollTo({ top: spot.e.getBoundingClientRect().top + scrollY + spot.k * (spot.e === pinned ? L.vh : spot.e.offsetHeight), behavior: 'instant' }); return !!spot; };
 film.syncOver = scrolled;
 film.onSettle = () => { if (K.on) { pinLight(); K.wake(); } };
-film.after = () => { tryLayout(); studioLayout(); buildRail(); part = null; scrolled(); };
-film.begun.then(() => { tryLayout(); studioLayout(); buildRail(); scrolled(); });
+film.after = () => { tryLayout(); studioLayout(); part = null; scrolled(); };
+film.begun.then(() => { tryLayout(); studioLayout(); scrolled(); });
 
 // ---------- otázky: chat, ve kterém odpovídá blynkr sám za sebe ----------
 {
@@ -834,9 +760,7 @@ film.begun.then(() => { tryLayout(); studioLayout(); buildRail(); scrolled(); })
   pills.append(...list.map((x) => x.b)); // otázky drží přesné pořadí na počítači i na mobilu
   /** Co se do chatu nevejde, nahoře zmizí, jako když se odroluje. Bubliny, které v něm zrovna jsou, zešednou. */
   function trim() {
-    const gap = parseFloat(getComputedStyle(log).rowGap) || 0, one = innerWidth <= 900;
-    const maxRoom = one ? log.clientHeight + 2 : Math.max(240, innerHeight - log.getBoundingClientRect().top - 40);
-    const room = Math.min(log.clientHeight + 2, maxRoom);
+    const gap = parseFloat(getComputedStyle(log).rowGap) || 0, one = innerWidth <= 900, room = log.clientHeight + 2;
     let h = 0;
     for (const d of [...log.children].filter((e) => !e.classList.contains('out')).reverse()) {
       h += d.offsetHeight;
@@ -883,9 +807,7 @@ film.begun.then(() => { tryLayout(); studioLayout(); buildRail(); scrolled(); })
       trim();
       return;
     }
-    const maxRoom = one ? Infinity : Math.max(240, innerHeight - log.getBoundingClientRect().top - 40);
-    const fitH = Math.min(log.clientHeight + 2, maxRoom);
-    for (const x of list) { x.d = talk(x); log.append(x.d); if (log.childElementCount > 1 && log.lastElementChild.offsetTop + x.d.offsetHeight - log.firstElementChild.offsetTop > fitH) { x.d.remove(); break; } }
+    for (const x of list) { x.d = talk(x); log.append(x.d); if (log.childElementCount > 1 && x.d.offsetTop + x.d.offsetHeight - log.firstElementChild.offsetTop > log.clientHeight + 2) { x.d.remove(); break; } }
     trim();
   };
   $('ask').hidden = false; $('qas').hidden = true;
@@ -929,30 +851,9 @@ async function invite(terms) {
   }
 }
 
-// ---------- magnetická tlačítka & zrcadlový odlesk po kurzoru (jen PC) ----------
-if (matchMedia('(hover: hover)').matches) {
-  for (const el of document.querySelectorAll('.btn, .btn-b')) {
-    el.addEventListener('pointermove', (e) => {
-      const r = el.getBoundingClientRect();
-      const px_ = ((e.clientX - r.left) / r.width) * 100;
-      const py_ = ((e.clientY - r.top) / r.height) * 100;
-      const tx = ((e.clientX - (r.left + r.width / 2)) / (r.width / 2)) * 4.5;
-      const ty = ((e.clientY - (r.top + r.height / 2)) / (r.height / 2)) * 4.5;
-      el.style.setProperty('--mx', `${px_.toFixed(1)}%`);
-      el.style.setProperty('--my', `${py_.toFixed(1)}%`);
-      el.style.setProperty('--tx', `${tx.toFixed(2)}px`);
-      el.style.setProperty('--ty', `${ty.toFixed(2)}px`);
-    });
-    el.addEventListener('pointerleave', () => {
-      el.style.setProperty('--tx', '0px');
-      el.style.setProperty('--ty', '0px');
-    });
-  }
-}
-
 // ---------- cena a učení ----------
 (async () => {
-  const s = await json('api/status'), free = s?.billing ? s.free : 5;
+  const s = await json('api/status'), free = s?.billing ? s.free : 0;
   const gift = s?.invite && /(?:^|; )codepsat_p=/.test(document.cookie) ? s.invite.friend : 0; // přišel přes odkaz od kamaráda
   if (s) {
     const all = free + gift, first = `${free === 1 ? 'První' : free < 5 ? 'První' : 'Prvních'} ${free}\u00a0${odpovedi(free)}`;
@@ -967,7 +868,7 @@ if (matchMedia('(hover: hover)').matches) {
     if (copy.offsetHeight !== was) film.begun.then(film.fit);
     freeName = all ? `${all} ${odpovedi(all)} zadarmo` : 'Hotovo';
     if (gift) { film.begun.then(() => setTimeout(() => toast('Kamarád ti něco naznačuje', `Dává ti ${gift}\u00a0${odpovedi(gift)} navíc, dohromady ${all}\u00a0zadarmo.`, 6500), 1600)); }
-    if (free) { // počet odpovědí zadarmo určuje server (lokálně bez placení 5)
+    if (free) { // počet odpovědí zadarmo určuje server
       [...lide.children].forEach((e, k) => { e.hidden = k >= free; });
       $('price-h').textContent = `${free === 1 ? 'Jednoho člověka' : `${free}\u00a0${free < 5 ? 'lidi' : 'lidí'}`} usmíříš zadarmo`;
       $('price-free').textContent = `${free === 1 ? 'Za\u00a0první odpověď' : `Za\u00a0${free < 5 ? 'první' : 'prvních'} ${free}\u00a0${odpovedi(free)}`}. Kartu ani registraci po\u00a0tobě nechceme.`;
@@ -978,16 +879,10 @@ if (matchMedia('(hover: hover)').matches) {
     }
   }
   const settle = () => film.begun.then(() => { tryLayout(); studioLayout(); film.measureIsland(); onScroll(); });
-  invite(s?.invite || { me: 10, friend: 5, off: 50 });
-  keep(() => { stages({ price: true, inv: true }); film.asked(); });
+  if (s?.invite) invite(s.invite);
+  keep(() => { stages({ price: Boolean(s?.billing), inv: Boolean(s?.invite) }); film.asked(); });
   const show = () => { K.price = plan.price ? 1 : 0; K.inv = plan.inv ? K.price + 1 : 0; settle(); };
-  if (!s?.billing) {
-    $('n1').textContent = '199\u00a0Kč';
-    $('price-unit').textContent = 'Měsíčně';
-    keep(() => { $('price').hidden = false; });
-    show();
-    return;
-  }
+  if (!s?.billing) { show(); return; }
   const paid = await json('api/plan');
   if (paid?.available) {
     const [amount, ...every] = paid.label.split(' '); // „10 Kč měsíčně“: uvnitř částky je pevná mezera

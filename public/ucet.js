@@ -335,7 +335,11 @@ $('learn-keep').addEventListener('click', () => renderLearn(account.learn));
   fetch('api/status', { cache: 'no-store' }).then((r) => r.json()).then((s) => {
     for (const el of document.querySelectorAll('#setup [data-billing]')) el.hidden = !s.billing;
     const add = $('setup-add');
-    if (s.shortcut === 'icloud' && s.shortcutUrl) {
+    if (s.shortcut && !/iPhone|iPod/.test(navigator.userAgent)) { // na počítači ukáže průvodce QR kód
+      add.href = '/navod';
+      add.textContent = 'Přidat do iPhonu';
+      $('setup-add-note').textContent = 'Přidává se v\u00A0iPhonu. Ukážu ti kód, který jím naskenuješ.';
+    } else if (s.shortcut === 'icloud' && s.shortcutUrl) {
       add.href = s.shortcutUrl;
       add.textContent = 'Přidat zkratku';
     } else if (!s.shortcut) {
