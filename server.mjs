@@ -18,7 +18,7 @@ const { imageFrom, imageType, prepare } = await import('./lib/image.mjs');
 const { netOf } = await import('./lib/net.mjs');
 const { newPhoneId, validPhoneId, phoneKey, cardFor, idFrom, createTokens } = await import('./lib/ids.mjs');
 const { createStats, usdOf, phoneTime } = await import('./lib/stats.mjs');
-const { createRuns, chatZ, cislaZ, hotove, cast: castRozboru, srovnejStrany, MALO } = await import('./lib/rozbor.mjs');
+const { createRuns, chatZ, cislaZ, hotove, cast: castRozboru, srovnejStrany, MALO, DUELY } = await import('./lib/rozbor.mjs');
 const { createAdmin } = await import('./lib/admin.mjs');
 const { createData } = await import('./lib/data.mjs');
 const { createCleanup } = await import('./lib/uklid.mjs');
@@ -904,7 +904,7 @@ async function rozborResult(req, res) {
   const sent = new Map();
   const part = (key, value, n) => {
     const id = n === undefined ? key : `${key}${n}`;
-    if (sent.has(id)) return;
+    if (sent.has(id) || (sent.get('vazne') && DUELY.has(key))) return; // kde jde o bezpečí, tam se nesoutěží
     const v = castRozboru(key, value, chat.rows);
     sent.set(id, v);
     if (v) send({ cast: key, v });
@@ -918,6 +918,7 @@ async function rozborResult(req, res) {
       const v = Array.isArray(value) ? value.slice(0, 3).map((x) => castRozboru(key, x, chat.rows)).filter(Boolean) : castRozboru(key, value, chat.rows);
       if (v) whole[key] = v;
     }
+    if (whole.vazne) for (const key of DUELY) delete whole[key];
     send({ cast: 'konec', v: whole });
     run.state = 'hotovo';
     run.usd += usdOf(r.usage, r.by);

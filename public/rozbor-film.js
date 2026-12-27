@@ -9,6 +9,7 @@ const COLS = 48; // na hledání posunu stačí hrubý obrázek: 48 sloupců, al
 const PIECE_W = 800; // šířka kusu v pixelech; menší písmo už AI plete
 const PIECE_H = 868; // nejvyšší kus v bodech, asi jedna obrazovka
 const PIECE_MIN = 480;
+const REST = 290; // tolik chatu zbude i na poslední kus: samotný proužek s hlavičkou by AI vzala, že na něm chat není, a přišlo by se o jméno
 const TOP = 0.18; // pás obrazovky, ve kterém určitě není hlavička ani psací pole
 const BOTTOM = 0.86;
 const K = PIECE_W / WIDE;
@@ -429,17 +430,17 @@ class End {
     this.strips.push({ from: this.to, to: this.to + rows, c });
     this.calm.push(...calm);
     this.to += rows;
-    while (this.to - this.from > PIECE_H + 60) this.cut();
+    while (this.to - this.from > PIECE_H + REST) this.cut();
   }
 
-  /** Uřízne kus v nejklidnějším místě, tedy v mezeře mezi bublinami. */
-  cut() {
+  /** Uřízne kus vysoký nejvýš most, a to v nejklidnějším místě, tedy v mezeře mezi bublinami. */
+  cut(most = PIECE_H) {
     let best = Infinity;
-    let at = PIECE_H;
-    for (let i = PIECE_MIN; i <= PIECE_H; i += 1) {
+    let at = most;
+    for (let i = PIECE_MIN; i <= most; i += 1) {
       let e = 0;
       for (let k = -1; k <= 1; k += 1) e = Math.max(e, this.calm[i + k] ?? 99);
-      e += (PIECE_H - i) * 0.004; // z podobně klidných míst to nejvzdálenější, ať je kusů míň
+      e += (most - i) * 0.004; // z podobně klidných míst to nejvzdálenější, ať je kusů míň
       if (e < best) { best = e; at = i; }
     }
     this.send(at);
@@ -466,7 +467,7 @@ class End {
   }
 
   finish() {
-    while (this.to - this.from > PIECE_H) this.cut();
+    for (let rest = this.to - this.from; rest > PIECE_H; rest = this.to - this.from) this.cut(Math.min(PIECE_H, rest - REST));
     this.send(this.to - this.from);
   }
 }
