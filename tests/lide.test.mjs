@@ -121,6 +121,14 @@ const book = (...list) => list.reduce((l, [seen, veci, ago = 2]) => writeRow(l, 
     const n = book([T('hraju na bici v kapele'), [plati('hraje na bicí'), plati('napíšeš jí na Tinder nebo Instagram')], 15]);
     ok('název appky v poznámce důkaz není', !proven(y, ig, maybeOf(n, ig), n, NOW) && maybeOf(n, ig) !== null);
   }
+  {
+    const w = [chat('Aleš Kotel', 'whatsapp', them('Dobrý den, přijdu v úterý v 9')), chat('Brácha', 'whatsapp', them('prijedu pro ten stan')), chat('Eliška', 'whatsapp', them('mame premieru'))].reduce((l, c) => writeRow(l, c, [plati('něco domluveného')], NOW), []);
+    const last = [{ from: 'them', text: 'platí to?' }];
+    ok('appku AI občas nenapíše: u celého jména a u rodiny to nevadí', claimed(w, 'Aleš Kotel', last)?.row?.kde[0].kdo === 'Aleš Kotel' && claimed(w, 'Aleš Kotel, online', last)?.row && claimed(w, 'Brácha', last)?.row?.kde[0].kdo === 'Brácha');
+    ok('…samotné křestní jméno bez appky nestačí a jiná appka taky ne', !claimed(w, 'Eliška', last) && !claimed(w, 'Eliška, online', last) && !claimed(w, 'Aleš Kotel, Instagram', last) && !claimed(w, 'Aleš Novák', last));
+    const two = writeRow(w, chat('Aleš Kotel', 'messenger', them('cau, hrajem v patek?')), [plati('hraje v pátek')], NOW);
+    ok('…a když jsou takoví dva, taky ne', two.length === 4 && !claimed(two, 'Aleš Kotel', last), two.map((r) => r.kde.map((p) => p.app)));
+  }
   // když to není jisté, nesmí se od jmenovce nic opsat, i kdyby to AI udělala
   {
     const l2 = book([T('maluju obrazy a jeden visi v nemocnici'), [plati('maluje obrazy, jeden visí v nemocnici')]], [T('mam doma tri papousky'), []]);

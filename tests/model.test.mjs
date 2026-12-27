@@ -417,10 +417,11 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   const text = (x) => JSON.stringify(x.body.messages);
   const hers = L('v utery mam ten pohovor', '>drzim palce', 'ahoj');
   let r = await hold(ai, {}, { style: { text: null } });
-  ok('zápisník: kdo žádný nemá, tomu se zadání nezmění', !text(r.asked[0]).includes('Zápisník') && !r.out.route.includes('zapisnik'), r.out);
+  ok('zápisník: kdo žádný nemá, tomu se zadání nezmění', !text(r.asked[0]).includes('Zápisník') && !text(r.asked[0]).includes('minimal thinking') && !r.out.route.includes('zapisnik'), r.out);
   r = await hold(ai, { last: hers, situace: '[Klára, Tinder] zdraví', reply: 'jak dopadl pohovor?', jina: 'co ty dneska' }, { style });
   const good = r.out;
   ok('odpověď smí navázat na to, co o tomhle člověku víme', good.reply === 'jak dopadl pohovor?' && good.route === 'sonnet-zapisnik' && good.info.row === 't1' && good.info.situace === 'zdraví' && tasks(r) === 'reply', [good, tasks(r)]);
+  ok('…a na úplném konci zprávy stojí, ať předem nepřemýšlí', /minimal thinking\. [^"]+a program checks that after you\."\}\]\}\]$/.test(text(r.asked[0])), text(r.asked[0]).slice(-260));
   ok('…AI v zadání nemá samotné křestní jméno, jen podle čeho ji pozná', text(r.asked[0]).includes('- někdo (Seznamka, v chatu „v utery mam ten pohovor“): má pohovor v lékárně (už bylo, včera)') && !text(r.asked[0]).includes('Klára') && text(r.asked[0]).includes('- Karel Dub (WhatsApp): půjčí ti vrtačku'), text(r.asked[0]).slice(0, 900));
   // závorku napíše omylem až před zprávu
   r = await hold(ai, { last: hers, situace: 'zdraví', reply: '[Klára, Seznamka] jak dopadl pohovor?', jina: 'co ty dneska' }, { style });
@@ -451,7 +452,7 @@ const hot = await brain({ CODEPSAT_MODEL: NEW, CODEPSAT_WARM: '1' });
   ok('…co zaznělo v chatu, říct smí', r.out.reply === 'vrtacku mam doma' && tasks(r) === 'reply', [r.out, tasks(r)]);
   // odpověď psaná jen z textu a další podržení
   r = await hold(ai, { last: hers, situace: '[Klára, Tinder] zdraví', reply: '' }, { style });
-  ok('odpověď psaná jen z textu dostane poznámky o ní a o nikom jiném', tasks(r) === 'reply,text' && text(r.asked[1]).includes('má pohovor v lékárně (už bylo, včera)') && !text(r.asked[1]).includes('vrtačku') && r.out.route === 'sonnet-text-zapisnik', [r.out, tasks(r)]);
+  ok('odpověď psaná jen z textu dostane poznámky o ní a o nikom jiném', tasks(r) === 'reply,text' && text(r.asked[1]).includes('má pohovor v lékárně (už bylo, včera)') && !text(r.asked[1]).includes('vrtačku') && text(r.asked[1]).includes('minimal thinking.') && !text(r.asked[1]).includes('a program checks') && r.out.route === 'sonnet-text-zapisnik', [r.out, tasks(r)]);
   const seenBefore = { last: good.last, texts: [good.reply, 'co ty dneska'], info: good.info, next: null, same: true };
   r = await hold(ai, {}, { style, seen: seenBefore });
   ok('další podržení je zná taky', tasks(r) === 'text' && text(r.asked[0]).includes('má pohovor v lékárně') && !text(r.asked[0]).includes('vrtačku'), [r.out, tasks(r)]);
