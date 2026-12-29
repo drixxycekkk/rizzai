@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>%TY_TITUL%</title>
+<meta name="description" content="%TY_POPIS%">
+<meta property="og:title" content="%TY_TITUL%">
+<meta property="og:description" content="%TY_POPIS%">
+<meta property="og:image" content="%APP_URL%/img/ty-nahled.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#00C2F5">
+<meta name="color-scheme" content="light">
+<meta name="hra" content="%HRA%">
+<link rel="icon" href="/icons/blynkr.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/blynkr-180.png">
+<link rel="stylesheet" href="/ty.css">
+<link rel="modulepreload" href="/rozbor-oci.js">
+<link rel="modulepreload" href="/oci-platno.js">
+<script src="/ty.js" type="module"></script>
+</head>
+<body>
+<main id="ty" data-stav="">
+  <header class="hlava">
+    <a class="znak" href="/"><img src="/img/logo.webp" width="320" height="320" alt=""><span>blynkr</span></a>
+    <ol class="jak" id="jak" aria-hidden="true"></ol>
+  </header>
+  <div class="titul"><h1 id="h" tabindex="-1">Poznají tě kamarádi?</h1><p id="p">Odepiš na pět zpráv. blynkr na ně odepíše taky, jako ty. Kamarádi hádají, kdo psal co.</p></div>
+  <div class="hra" id="hra">
+    <div class="zprava" id="zprava" hidden><small></small><p></p></div>
+    <button class="odp" id="A" type="button" hidden><canvas aria-hidden="true"></canvas><span></span><small></small></button>
+    <button class="odp" id="B" type="button" hidden><canvas aria-hidden="true"></canvas><span></span><small></small></button>
+    <form class="odp pis" id="pis" autocomplete="off" hidden>
+      <textarea id="text" rows="1" maxlength="120" placeholder="Piš jako vždycky…" aria-label="Tvoje odpověď" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+      <button type="submit" id="dal" aria-label="Poslat" disabled><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 19V5.500M5.800 11.400 12 5.200l6.200 6.200" fill="none" stroke="currentColor" stroke-width="2.700" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </form>
+    <div class="seznam" id="seznam" hidden></div>
+  </div>
+  <footer class="akce" id="akce">
+    <form class="jmeno" id="jmeno" autocomplete="off" hidden><label for="jm">Jak ti říkají?</label><input id="jm" type="text" maxlength="16" placeholder="Třeba Kuba" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false"></form>
+    <button class="hlavni" id="hlavni" type="button">Jdu na to</button>
+    <button class="vedle" id="vedle" type="button" hidden></button>
+    <p class="pod" id="pod" role="status">Minuta. Bez registrace.</p>
+  </footer>
+  <div class="tma" id="tma" hidden><canvas id="oci" aria-hidden="true"></canvas><p id="tmaT" role="status"></p></div>
+</main>
+<noscript><p class="bez">Hra potřebuje zapnutý JavaScript.</p></noscript>
+</body>
+</html>

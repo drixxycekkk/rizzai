@@ -7,8 +7,8 @@ const mez = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const E = [], F = [], G = [];
 
 /** g je v bodech, x, y = střed tváře, hh = půlka výšky oka. barva může být i přechod se středem v oku. */
-export function velkeOci(g, tv, x, y, hh, barva) {
-  tv.oci(x, y, hh, E, F, G, 0);
+export function velkeOci(g, tv, x, y, hh, barva, vzdy = false) {
+  tv.oci(x, y, hh, E, F, G, 0, vzdy);
   g.fillStyle = barva; g.strokeStyle = barva; g.lineCap = 'round'; g.lineJoin = 'round';
   for (const o of [0, 4]) {
     const cx = E[o], cy = E[o + 1], w = E[o + 2], h = E[o + 3], top = F[o], sklon = F[o + 1], low = F[o + 2], a = G[o], tl = G[o + 1], s = o ? 1 : -1, za = Math.abs(a);

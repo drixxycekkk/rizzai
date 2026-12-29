@@ -28,6 +28,7 @@ const { deviceOf } = await import('./lib/device.mjs');
 const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
 const { createLearning, isGuide } = await import('./lib/learning.mjs');
+const { createGames, gameView, answersFrom, validGame } = await import('./lib/ty.mjs');
 const { createCrowd } = await import('./lib/podobni.mjs');
 const { reactsOf } = await import('./lib/prompt.mjs');
 const { peopleView } = await import('./lib/zapisnik.mjs');
@@ -69,6 +70,10 @@ const BUSY_IP = num(process.env.CODEPSAT_BUSY_IP, 8);
 // Strop pro vyzkoušení na úvodní stránce: na jednu IP adresu a celkem za den. Nad ním přijde připravená ukázka.
 const TRY_PER_IP = num(process.env.CODEPSAT_TRY_PER_IP, 60);
 const TRY_DAILY = num(process.env.CODEPSAT_TRY_DAILY, 1500); // vyzkoušení píše Sonnet, strop hlídá cenu
+// Hra „Ty, nebo blynkr?“ (/ty): jeden hráč stojí asi osm haléřů, kamarádi, kteří hádají, nic. CODEPSAT_TY=0 ji vypne.
+const TY_ON = process.env.CODEPSAT_TY !== '0';
+const TY_PER_IP = num(process.env.CODEPSAT_TY_PER_IP, 20);
+const TY_DAILY = num(process.env.CODEPSAT_TY_DAILY, 600);
 // Rozbor chatu (/rozbor): jeden stojí asi korunu, otázka po něm desetník až dva. Proto strop z jedné sítě i celkem za den. CODEPSAT_ROZBOR=0 ho vypne.
 const ROZBOR_ON = process.env.CODEPSAT_ROZBOR !== '0';
 const ROZBOR_PER_IP = num(process.env.CODEPSAT_ROZBOR_PER_IP, 20);
@@ -852,6 +857,57 @@ async function tryOut(req, res) {
   }
 }
 
+// ---------- Hra „Ty, nebo blynkr?“ ----------
+// Člověk odepíše na pět zpráv, AI na ně odepíše jako on a kamarádi hádají, kdo psal co (lib/ty.mjs). Uloží se to, až když to chce poslat dál.
+const games = createGames({ files: pictures.files, secret: clean(process.env.CODEPSAT_SECRET), log, crypto });
+const played = new Map(); // síť → kolikrát dnes; celkem pod ''
+const tyCount = (k) => { const n = (played.get(k) || 0) + 1; played.set(k, n); return n; };
+
+async function tyStart(req, res) {
+  if (!TY_ON || !ai.available) return sendJSON(res, 503, { code: 'vypnuto' });
+  const o = answersFrom((await readJSON(req))?.odpovedi);
+  if (!o) return sendJSON(res, 400, { code: 'chybi' });
+  const ip = clientIp(req);
+  if (played.get('den') !== today()) { played.clear(); played.set('den', today()); }
+  if ((TY_PER_IP > 0 && (played.get(ip) || 0) >= TY_PER_IP) || (TY_DAILY > 0 && (played.get('') || 0) >= TY_DAILY)) { stats.hit('ty_strop'); return sendJSON(res, 429, { code: 'strop' }); }
+  if (BUSY_IP > 0 && (busyIp.get(ip) || 0) >= BUSY_IP) return sendJSON(res, 429, { code: 'pomalu' });
+  tyCount(ip); tyCount('');
+  inc(busyIp, ip);
+  const started = Date.now();
+  try {
+    const a = await ai.mimic(o, { signal: AbortSignal.timeout(20000) });
+    stats.hit('ty');
+    log(`hra ok ${Date.now() - started} ms`);
+    return sendJSON(res, 200, games.deal(o, a));
+  } catch (e) {
+    log(`hra: ${e.code || ''} ${e.message}`);
+    return sendJSON(res, e.code === 'refusal' ? 422 : 503, { code: e.code === 'refusal' ? 'odmitnuto' : 'chyba' });
+  } finally { dec(busyIp, ip); }
+}
+async function tySave(req, res) {
+  if (!TY_ON) return sendJSON(res, 503, { code: 'vypnuto' });
+  const body = await readJSON(req);
+  try {
+    const made = await games.save(body || {});
+    if (!made) return sendJSON(res, 400, { code: 'nesedi' });
+    stats.hit('ty_poslano');
+    return sendJSON(res, 200, { ...made, url: `${appUrl(req)}/ty/${made.id}` });
+  } catch (e) { log(`hra (uložení): ${e.message}`); return sendJSON(res, 502, { code: 'storage' }); }
+}
+async function tyGame(req, res, id, end) {
+  try {
+    if (end && req.method === 'POST') {
+      const r = await games.result(id, (await readJSON(req))?.trefy);
+      if (r) stats.hit('ty_hadano');
+      return sendJSON(res, r ? 200 : 404, r || { code: 'neni' });
+    }
+    const g = !end && req.method === 'GET' && await games.open(id);
+    return sendJSON(res, g ? 200 : 404, g ? gameView(id, g) : { code: 'neni' });
+  } catch (e) { log(`hra (čtení): ${e.message}`); return sendJSON(res, 502, { code: 'storage' }); }
+}
+setTimeout(() => games.purge().catch((e) => log(`hra (stará data): ${e.message}`)), 90e3).unref();
+setInterval(() => games.purge().catch((e) => log(`hra (stará data): ${e.message}`)), 86400e3).unref();
+
 // ---------- Rozbor chatu ----------
 // Telefon si nahrávku složí do obrázků sám a posílá je po jednom, přepis drží u sebe a nakonec ho pošle k rozboru.
 // Server nic z obsahu neukládá ani nepíše do logu, počítá jen kolik rozborů bylo a co stály.
@@ -1171,6 +1227,10 @@ async function api(req, res, url) {
   }
   if (p === '/api/reply' && req.method === 'POST') return reply(req, res);
   if (p === '/api/try' && req.method === 'POST') return tryOut(req, res);
+  if (p === '/api/ty' && req.method === 'POST') return tyStart(req, res);
+  if (p === '/api/ty/ulozit' && req.method === 'POST') return tySave(req, res);
+  const game = p.match(/^\/api\/ty\/([a-z0-9]{9})(\/konec)?$/);
+  if (game) return tyGame(req, res, game[1], Boolean(game[2]));
   if (p === '/api/rozbor/zacatek' && req.method === 'POST') return rozborStart(req, res);
   if (p === '/api/rozbor/kus' && req.method === 'POST') return rozborPiece(req, res);
   if (p === '/api/rozbor/vysledek' && req.method === 'POST') return rozborResult(req, res);
@@ -1427,6 +1487,9 @@ async function invitedCard() {
   const n = FREE + invites.terms.friend;
   return { 'property="og:title" content="Odepiš, než se urazí"': `property="og:title" content="Máš tu ${n} ${odpovedi(n)} zadarmo"`, 'property="og:description" content="Podržíš': 'property="og:description" content="Od někoho, komu dlužíš odpověď. Podržíš' };
 }
+const attr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** Hra od kamaráda: v náhledu odkazu je jeho jméno a stránka dostane celou hru rovnou s sebou. */
+const gameCard = (id, g) => ({ '%HRA%': g ? attr(JSON.stringify(gameView(id, g))) : id ? 'neni' : '', '%TY_TITUL%': g ? attr(`${g.jmeno}, nebo blynkr?`) : 'Poznají tě kamarádi?', '%TY_POPIS%': g ? 'Pět zpráv, na každou dvě odpovědi. Poznáš, kterou psal člověk a kterou AI?' : 'Odepiš na pět zpráv. blynkr odepíše taky, jako ty. Kamarádi hádají, kdo psal co.' });
 async function serveStatic(req, res, url) {
   // zkratka: odkaz z iCloudu, jinak soubor
   if (url.pathname === '/zkratka') {
@@ -1457,10 +1520,13 @@ async function serveStatic(req, res, url) {
   let rel;
   try { rel = decodeURIComponent(url.pathname); } catch { rel = '/404.html'; } // adresa s překlepem
   if (['/nastaveni', '/predplatne', '/predplatne.html'].includes(rel)) rel = '/ucet';
+  const gameId = rel.match(/^\/ty\/([^/]+)\/?$/)?.[1];
+  const game = gameId && validGame(gameId) ? await games.open(gameId).catch((e) => { log(`hra (stránka): ${e.message}`); return null; }) : null;
+  if (gameId) rel = '/ty'; // číslo, které neznáme, začne hru od začátku
   if (rel.endsWith('/')) rel += 'index.html';
   const isFile = async (f) => { try { return f.startsWith(`${PUBLIC}${path.sep}`) && !path.basename(f).startsWith('.') && (await fsp.stat(f)).isFile(); } catch { return false; } };
   const file = path.normalize(path.join(PUBLIC, rel));
-  const fill = { '%APP_URL%': appUrl(req), ...(code && rel === '/index.html' ? await invitedCard() : {}) }; // náhled odkazu (og:image) potřebuje celou adresu
+  const fill = { '%APP_URL%': appUrl(req), ...(code && rel === '/index.html' ? await invitedCard() : {}), ...(rel === '/ty' ? gameCard(gameId, game) : {}) }; // náhled odkazu (og:image) potřebuje celou adresu
   const headers = {
     ...(fill['%APP_URL%'].startsWith('https://') ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}),
     ...(code ? { 'Set-Cookie': `codepsat_p=${code}; Path=/; Max-Age=${60 * 86400}; SameSite=Lax${fill['%APP_URL%'].startsWith('https://') ? '; Secure' : ''}` } : {}),
