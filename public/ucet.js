@@ -5,6 +5,8 @@
 import { maskot } from './maskot.js';
 import { sfx } from './tech3-audio.js';
 import { story } from './pozvanka.js';
+import { el, nbsp, writer } from './ucet-psat.js';
+import { goals } from './ucet-cile.js';
 const $ = (id) => document.getElementById(id);
 const KEY = 'codepsat_t';
 const query = new URLSearchParams(location.search);
@@ -15,8 +17,6 @@ const odpovedi = (n) => (n === 1 ? 'odpověď' : n >= 2 && n <= 4 ? 'odpovědi' 
 const zbyva = (n) => (n >= 2 && n <= 4 ? 'Zbývají' : 'Zbývá');
 const dayMonth = (iso) => new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'long' }).format(new Date(iso));
 const date = (iso) => new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
-/** Pevné mezery: po jednopísmenných slovech a po číslech, ať nezůstanou na konci řádku. */
-const nbsp = (s) => s.replace(/(^|\s)(\S) /g, '$1$2\u00a0').replace(/(\d\.?) (?=\S)/g, '$1\u00a0');
 
 // Maskot nahoře: kolébá se, poskočí, nebo zavrtí hlavou podle toho, co se děje.
 const live = maskot($('mood'), { start: 'premysli' });
@@ -45,6 +45,7 @@ async function post(url, body) {
   }
 }
 const why = (r, text) => (r.status === 0 ? 'Nejde se připojit. Zkontroluj internet a zkus to znovu.' : `${text} Zkus to za chvíli.`);
+const aims = goals({ post, why, sfx, live });
 
 function head(h, lead, mood) {
   $('acc-h').textContent = h;
@@ -68,7 +69,7 @@ function forget() {
 
 async function showLogin(h = 'Nastavení', lead = 'Otevřeš ho z iPhonu, kde máš zkratku:', mood = 'klid') {
   head(h, lead, mood);
-  for (const id of ['state', 'plan', 'samples', 'starts', 'tone', 'about', 'learn', 'invite', 'newer', 'again', 'to-shot']) $(id).hidden = true;
+  for (const id of ['state', 'plan', 'goals', 'samples', 'starts', 'tone', 'about', 'learn', 'invite', 'newer', 'again', 'to-shot']) $(id).hidden = true;
   $('login').hidden = false;
   try {
     const plan = await (await fetch('api/plan', { cache: 'no-store' })).json();
@@ -157,6 +158,7 @@ function render(a) {
   $('newer').hidden = viaWeb || !query.has('nova');
   if (query.get('nova') === '2') { $('newer-what').textContent = 'Je rychlejší.'; $('newer-a').href = '/navod?nova=2'; } // už má blynkr, jen starší
   if (a.invite !== undefined) renderInvite(a.invite, over);
+  aims.render(a.cile);
   renderSamples(a.vzory);
   renderTones(a);
   renderAbout(a);
@@ -224,33 +226,6 @@ function renderTones(a) {
  * Po uložení se zpráva rovnou zkopíruje, takže ji jde hned vložit do chatu. v = null, když to server ještě neumí.
  */
 let olderFixes = false;
-const el = (tag, name, text) => { const e = document.createElement(tag); if (name) e.className = name; if (text !== undefined) e.textContent = text; return e; };
-/** Černá bublina, do které se píše. save(text) vrací, jestli se to povedlo. */
-function writer(hint, label, save) {
-  const box = el('form', 'psat');
-  const text = el('textarea');
-  text.rows = 1; text.maxLength = 200; text.placeholder = hint; text.enterKeyHint = 'send';
-  text.setAttribute('aria-label', label);
-  const go = el('button', 'poslat');
-  go.type = 'submit'; go.disabled = true;
-  go.setAttribute('aria-label', 'Uložit a zkopírovat');
-  go.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 19V5.5M5.8 11.4 12 5.2l6.200 6.200" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const fit = () => { text.style.height = 'auto'; text.style.height = `${text.scrollHeight}px`; go.disabled = !text.value.trim(); };
-  text.addEventListener('input', fit);
-  text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!go.disabled) box.requestSubmit(); } });
-  box.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const said = text.value.replace(/\s+/g, ' ').trim();
-    if (!said || box.classList.contains('jede')) return;
-    // kopírovat jde jen hned při klepnutí, po odpovědi serveru už by to Safari nedovolilo
-    const copied = navigator.clipboard?.writeText(said).then(() => true, () => false) ?? Promise.resolve(false);
-    box.classList.add('jede');
-    text.readOnly = true; go.disabled = true;
-    if (!await save(said, copied)) { box.classList.remove('jede'); text.readOnly = false; fit(); }
-  });
-  box.append(text, go);
-  return box;
-}
 function fromGame() {
   try { const a = JSON.parse(localStorage.getItem('blynkr_ty') || '[]'); return Array.isArray(a) && a.length === 5 && a.every((x) => typeof x === 'string' && x.trim()) ? a : []; } catch { return []; }
 }
@@ -439,7 +414,7 @@ async function dropPerson(p, btn) {
   }
   btn.disabled = true;
   const r = await post('api/forget', { id: p.id });
-  if (r.ok && r.data.learn) { sfx.tick(); renderLearn(r.data.learn); $('people-state').textContent = nbsp(`Hotovo. O člověku ${p.kdo} už nic nevím.`); return; }
+  if (r.ok && r.data.learn) { sfx.tick(); renderLearn(r.data.learn); if (r.data.cile) aims.render(r.data.cile); $('people-state').textContent = nbsp(`Hotovo. O člověku ${p.kdo} už nic nevím.`); return; }
   renderPeople(account.learn.people);
   $('people-state').textContent = why(r, 'Teď to smazat nejde.');
 }
@@ -500,7 +475,7 @@ async function setLearn(on) {
   for (const b of buttons) b.disabled = true;
   const r = await post('api/learn', { on });
   for (const b of buttons) b.disabled = false;
-  if (r.ok && r.data.learn) { renderLearn(r.data.learn); return; }
+  if (r.ok && r.data.learn) { renderLearn(r.data.learn); if (r.data.cile) aims.render(r.data.cile); return; }
   renderLearn(account.learn);
   $('learn-state').textContent = why(r, on ? 'Učení se teď nedá zapnout.' : 'Učení se teď nedá vypnout.');
 }
@@ -564,7 +539,7 @@ if (!token) {
   // webhook ze Stripu může přijít o pár vteřin později než návrat z platby
   if (done && a && !a.plus) {
     head('Ještě chvilku', 'Platba prošla, předplatné se zapíná…', 'premysli');
-    for (const id of ['state', 'plan', 'samples', 'starts', 'tone', 'about', 'learn', 'invite', 'newer', 'again', 'to-shot']) $(id).hidden = true; // ať nikdo neplatí podruhé
+    for (const id of ['state', 'plan', 'goals', 'samples', 'starts', 'tone', 'about', 'learn', 'invite', 'newer', 'again', 'to-shot']) $(id).hidden = true; // ať nikdo neplatí podruhé
     let on = false;
     for (let i = 0; i < 15 && !on; i++) {
       await new Promise((r) => setTimeout(r, 2000));

@@ -14,6 +14,8 @@
 <link rel="stylesheet" href="site.css">
 <link rel="modulepreload" href="maskot.js">
 <link rel="modulepreload" href="tech3-audio.js">
+<link rel="modulepreload" href="ucet-psat.js">
+<link rel="modulepreload" href="ucet-cile.js">
 <script src="ucet.js" type="module"></script>
 </head>
 <body>
@@ -59,6 +61,21 @@
   <!-- nová verze zkratky -->
   <section class="set" id="newer" aria-labelledby="newer-h" hidden>
     <div class="group"><div class="row"><span><b id="newer-h">Je nová verze zkratky</b><small><span id="newer-what">Jmenuje se blynkr.</span> Výměna zabere minutu, odpovědi, předplatné i&nbsp;nastavení ti zůstanou.</small></span><a class="btn mini" id="newer-a" href="/navod?nova=1">Vyměnit</a></div></div>
+  </section>
+
+  <!-- cíle: o co mu v kterém chatu jde (ucet-cile.js) -->
+  <section class="set" id="goals" aria-labelledby="goals-h" hidden>
+    <h2 id="goals-h">O co ti jde?</h2>
+    <div class="group chatik">
+      <p class="chatik-lead">Řekni to jednou. Každá odpověď tam pak míří, nenápadně.</p>
+      <div id="goal-new"></div>
+      <div class="kus vzory" id="goal-list" hidden></div>
+      <div class="kus rovnou">
+        <p class="chvile">Nebo rovnou v&nbsp;chatu: napiš do pole tohle a&nbsp;podrž tlačítko.</p>
+        <p class="pole">cíl domluvit rande</p>
+      </div>
+    </div>
+    <p class="under" id="goal-state" role="status"></p>
   </section>
 
   <!-- vlastní vzory: návrh nesedl, člověk napíše, jak by to znělo od něj -->

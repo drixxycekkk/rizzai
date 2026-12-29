@@ -957,4 +957,28 @@ label.row { transition: background-color 0.16s; }
 #start-list > * + * { margin-top: 10px; }
 .hrat { display: flex; margin-top: 12px; }
 .chatik .btn { width: 100%; margin-top: 10px; }
-:is(#fix-state, #start-state):empty { display: none; }
+:is(#fix-state, #start-state, #goal-state):empty { display: none; }
+/* cíle: bílá bublina je nabídka telefonu (select přes celou), černá je to, o co mu jde */
+.komu { position: relative; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; padding-right: 42px; }
+.komu .kdo, .vzor .oni { font-weight: 600; letter-spacing: -0.012em; }
+.komu small, .vzor .oni small { color: var(--fg-2); font-size: 14px; font-weight: 400; letter-spacing: 0; }
+.komu svg { position: absolute; right: 16px; top: 50%; margin-top: -3px; pointer-events: none; }
+.komu select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; border-radius: inherit; opacity: 0; font: 400 17px/1.3 var(--font); cursor: pointer; }
+.komu:focus-within { box-shadow: 0 0 0 3px rgba(0, 194, 245, 0.45); }
+.komu + .psat, .situace + .psat { margin-top: 6px; }
+.situace { margin: 6px auto 0 0; border-radius: 24px 24px 24px 7px; background: #fff; }
+.situace textarea { padding-right: 18px; color: var(--fg); }
+.situace textarea::placeholder { color: var(--fg-3); }
+.psat.skok { animation: skok 0.42s var(--spring); }
+@keyframes skok { 0% { transform: scale(0.965); } }
+.tipy { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 18px; margin: 4px 6px 0 0; }
+.tipy button { min-height: 40px; padding: 0; border: 0; background: none; color: var(--fg); font: 500 15px/1.3 var(--font); text-align: right; text-decoration: underline; text-decoration-color: rgba(0, 0, 0, 0.28); text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: pointer; }
+#goal-list > .vzor { margin-top: 8px; }
+#goal-list > .vzor + .vzor { margin-top: 16px; }
+#goal-list .radek { margin-top: 6px; }
+button.bub { border: 0; font-family: inherit; text-align: left; cursor: pointer; transition: transform 0.28s var(--spring); }
+button.bub:active { transform: scale(0.97); }
+.rovnou .chvile { text-wrap: balance; }
+.rovnou .pole { display: flex; align-items: center; min-height: 42px; margin: 10px 0 0; padding: 0 16px; border-radius: 21px; background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 40, 60, 0.16); font-size: 17px; }
+.rovnou .pole::after { content: ''; width: 2px; height: 21px; margin-left: 2px; border-radius: 1px; background: #00C2F5; animation: kurzor 1.06s steps(1) infinite; }
+@keyframes kurzor { 50% { opacity: 0; } }

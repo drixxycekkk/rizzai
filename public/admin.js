@@ -99,6 +99,7 @@ function talk(r) {
   else if (r.sent) row(r.outcome === 'edited' ? 'Uživatel si to upravil' : 'Uživatel napsal něco jiného', r.sent);
   else if (!['email', 'kamarad', 'profil', 'jine'].includes(r.kind)) row('Uživatel poslal', 'Zatím nevíme. Pozná se to z dalšího podržení ve stejném chatu.');
   if (r.why) row('Jak AI chat pochopila', r.why);
+  if (r.goal) row('O co uživateli jde', r.goal);
   body.append(lines, dl);
   if (r.picture) {
     const a = el('a', 'snimek'); const img = el('img');
@@ -238,6 +239,9 @@ function draw() {
     ['Odpovědi do chatu kamaráda', num(data.friend || 0)],
     ['Učení z chatů', learnText(data.learning)],
     ['Zápisník o lidech', bookText(data.book)],
+    ...(data.goals?.used || data.goals?.set || data.goals?.typed ? [['Cíle', `v ${num(data.goals.used)} odpovědích, zadané ${num(data.goals.set + data.goals.typed)}×${data.goals.typed ? ` (z\u00a0toho rovnou v\u00a0chatu ${num(data.goals.typed)}×)` : ''}`]] : []),
+    ...(data.samples ? [['Vlastní vzory', `${num(data.samples)}×`]] : []),
+    ...(data.game?.played ? [['Hra Poznají tě kamarádi?', `hráli ${num(data.game.played)}×, poslali dál ${num(data.game.sent)}×, kamarádi hádali ${num(data.game.guessed)}×`]] : []),
     ...(data.pictures?.ok || data.pictures?.failed ? [['Uložené snímky', `${num(data.pictures.ok)}×${data.pictures.failed ? `, nepovedlo se ${num(data.pictures.failed)}×` : ''}`]] : []),
     ['Navázalo na starší zprávy v chatu', num(data.memory || 0)],
     ...(data.ready ? [['Jiný nápad byl hotový předem', `${num(data.ready)}×`]] : []),
