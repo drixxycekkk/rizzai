@@ -68,7 +68,7 @@ function forget() {
 
 async function showLogin(h = 'Nastavení', lead = 'Otevřeš ho z iPhonu, kde máš zkratku:', mood = 'klid') {
   head(h, lead, mood);
-  for (const id of ['state', 'plan', 'tone', 'about', 'learn', 'invite', 'newer', 'again', 'to-shot']) $(id).hidden = true;
+  for (const id of ['state', 'plan', 'samples', 'starts', 'tone', 'about', 'learn', 'invite', 'newer', 'again', 'to-shot']) $(id).hidden = true;
   $('login').hidden = false;
   try {
     const plan = await (await fetch('api/plan', { cache: 'no-store' })).json();
@@ -157,6 +157,7 @@ function render(a) {
   $('newer').hidden = viaWeb || !query.has('nova');
   if (query.get('nova') === '2') { $('newer-what').textContent = 'Je rychlejší.'; $('newer-a').href = '/navod?nova=2'; } // už má blynkr, jen starší
   if (a.invite !== undefined) renderInvite(a.invite, over);
+  renderSamples(a.vzory);
   renderTones(a);
   renderAbout(a);
   renderLearn(a.learn);
@@ -217,6 +218,131 @@ function renderTones(a) {
   }
   $('tone').hidden = !(a.tones || []).length;
 }
+
+/**
+ * Vlastní vzory. Každý návrh, který nesedl, je kousek chatu: co mu napsali, co navrhl blynkr a prázdná bublina na to, jak by to znělo od něj.
+ * Po uložení se zpráva rovnou zkopíruje, takže ji jde hned vložit do chatu. v = null, když to server ještě neumí.
+ */
+let olderFixes = false;
+const el = (tag, name, text) => { const e = document.createElement(tag); if (name) e.className = name; if (text !== undefined) e.textContent = text; return e; };
+/** Černá bublina, do které se píše. save(text) vrací, jestli se to povedlo. */
+function writer(hint, label, save) {
+  const box = el('form', 'psat');
+  const text = el('textarea');
+  text.rows = 1; text.maxLength = 200; text.placeholder = hint; text.enterKeyHint = 'send';
+  text.setAttribute('aria-label', label);
+  const go = el('button', 'poslat');
+  go.type = 'submit'; go.disabled = true;
+  go.setAttribute('aria-label', 'Uložit a zkopírovat');
+  go.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 19V5.5M5.8 11.4 12 5.2l6.200 6.200" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const fit = () => { text.style.height = 'auto'; text.style.height = `${text.scrollHeight}px`; go.disabled = !text.value.trim(); };
+  text.addEventListener('input', fit);
+  text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!go.disabled) box.requestSubmit(); } });
+  box.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const said = text.value.replace(/\s+/g, ' ').trim();
+    if (!said || box.classList.contains('jede')) return;
+    // kopírovat jde jen hned při klepnutí, po odpovědi serveru už by to Safari nedovolilo
+    const copied = navigator.clipboard?.writeText(said).then(() => true, () => false) ?? Promise.resolve(false);
+    box.classList.add('jede');
+    text.readOnly = true; go.disabled = true;
+    if (!await save(said, copied)) { box.classList.remove('jede'); text.readOnly = false; fit(); }
+  });
+  box.append(text, go);
+  return box;
+}
+function fromGame() {
+  try { const a = JSON.parse(localStorage.getItem('blynkr_ty') || '[]'); return Array.isArray(a) && a.length === 5 && a.every((x) => typeof x === 'string' && x.trim()) ? a : []; } catch { return []; }
+}
+const learned = async (copied, more) => nbsp(`${await copied ? 'Uloženo a zkopírováno. V chatu to stačí vložit.' : 'Uloženo.'} ${more}`);
+function renderSamples(v) {
+  $('samples').hidden = $('starts').hidden = !v;
+  if (!v) return;
+  account.vzory = v;
+  const mine = v.moje.filter((m) => !m.prvni);
+  const fixes = [...v.navrhy.filter((n) => !n.poslal), ...v.navrhy.filter((n) => n.poslal)]; // nahoře ty, se kterými jde něco udělat
+  $('samples').hidden = !fixes.length && !mine.length && !fromGame().length;
+  $('samples-h').textContent = fixes.length ? 'Nesedla ti odpověď?' : mine.length ? 'Co ho máš naučené' : 'Nauč ho psát jako ty';
+  $('samples-lead').textContent = nbsp(fixes.length ? 'Napiš ji po svém. Příště se toho chytí.' : mine.length ? 'Tohle jsou tvoje odpovědi, kterých se drží.' : 'Čím víc od tebe uvidí, tím míň kdo pozná rozdíl.');
+  const list = $('fix-list');
+  list.replaceChildren();
+  for (const n of olderFixes ? fixes : fixes.slice(0, 1)) {
+    const box = el('div', 'kus');
+    if (n.na) box.append(el('p', 'bub oni', n.na));
+    else if (n.moje) box.append(el('p', 'bub ja', n.moje));
+    else box.append(el('p', 'chvile', 'První zpráva do prázdného chatu'));
+    const idea = el('p', 'bub blynkr', n.navrh);
+    box.append(idea);
+    if (n.poslal) box.append(el('p', 'chvile', 'Tohle šlo ven místo toho, z toho už se učí:'), el('p', 'bub ja', n.poslal));
+    else box.append(writer('Po tvém…', `Napiš po svém odpověď místo: ${n.navrh}`, async (said, copied) => {
+      const r = await post('api/vzor', { navrh: n.id, text: said });
+      if (!r.ok) { $('fix-state').textContent = why(r, 'Teď se to nedá uložit.'); return false; }
+      sfx.chime();
+      live.mood('smich');
+      idea.classList.add('pryc');
+      $('fix-state').textContent = await learned(copied, 'Na podobné zprávy teď odepíše podobně.');
+      setTimeout(() => renderSamples({ ...r.data.vzory, navrhy: r.data.vzory.navrhy.filter((x) => x.id !== n.id) }), 700);
+      return true;
+    }));
+    list.append(box);
+  }
+  $('fix-more').hidden = olderFixes || fixes.length < 2;
+  $('fix-more').textContent = `Ukázat i starší (${fixes.length - 1})`;
+  // odpovědi ze hry na /ty: kdo ji hrál, než si blynkr přidal, je má schované v prohlížeči
+  const game = fromGame();
+  if (game.length) {
+    const box = el('div', 'kus');
+    const take = el('button', 'btn', 'Naučit z nich blynkr');
+    take.type = 'button';
+    take.addEventListener('click', async () => {
+      take.disabled = true;
+      const r = await post('api/vzor', { hra: game });
+      if (!r.ok) { take.disabled = false; $('fix-state').textContent = why(r, 'Teď se to nedá uložit.'); return; }
+      try { localStorage.removeItem('blynkr_ty'); } catch { /* nic */ }
+      sfx.chime(); live.mood('smich');
+      $('fix-state').textContent = nbsp('Hotovo. Od další odpovědi píše podle nich.');
+      renderSamples(r.data.vzory);
+    });
+    box.append(el('p', 'chvile', 'Máš tu pět odpovědí ze hry Poznají tě kamarádi?'), take);
+    list.append(box);
+  }
+  if (mine.length) {
+    const box = el('div', 'kus vzory');
+    if (fixes.length) box.append(el('p', 'chvile', 'Tohle už ví od tebe'));
+    for (const m of mine) box.append(taught(m, 'fix-state'));
+    list.append(box);
+  }
+  // první zprávy
+  const starts = v.moje.filter((m) => m.prvni);
+  $('start-list').replaceChildren(...starts.map((m) => taught(m, 'start-state')), ...(starts.length >= 3 ? [] : [writer(starts.length ? 'Ještě jedna…' : 'Po tvém…', 'Napiš svoji první zprávu', async (said, copied) => {
+    const r = await post('api/vzor', { text: said });
+    if (!r.ok) { $('start-state').textContent = why(r, 'Teď se to nedá uložit.'); return false; }
+    sfx.chime();
+    $('start-state').textContent = await learned(copied, 'Takhle bude začínat i za tebe.');
+    renderSamples(r.data.vzory);
+    return true;
+  })]));
+}
+/** Uložený vzor: na co a jak, s možností ho smazat. */
+function taught(m, state) {
+  const box = el('div', 'vzor');
+  if (m.na) box.append(el('p', 'bub oni', m.na));
+  const line = el('div', 'radek');
+  const off = el('button', 'forget', 'Smazat');
+  off.type = 'button';
+  off.setAttribute('aria-label', `Smazat vzor: ${m.text}`);
+  off.addEventListener('click', async () => {
+    off.disabled = true;
+    const r = await post('api/vzor', { smazat: m.id });
+    if (r.ok) { sfx.tick(); $(state).textContent = 'Smazáno.'; renderSamples(r.data.vzory); return; }
+    off.disabled = false;
+    $(state).textContent = why(r, 'Teď to smazat nejde.');
+  });
+  line.append(off, el('p', 'bub ja', m.text));
+  box.append(line);
+  return box;
+}
+$('fix-more').addEventListener('click', () => { sfx.tick(); olderFixes = true; renderSamples(account.vzory); });
 
 /** Pár věcí o mně: AI to použije, když se někdo zeptá na něco, co ví jen uživatel. */
 function renderAbout(a) {
@@ -438,7 +564,7 @@ if (!token) {
   // webhook ze Stripu může přijít o pár vteřin později než návrat z platby
   if (done && a && !a.plus) {
     head('Ještě chvilku', 'Platba prošla, předplatné se zapíná…', 'premysli');
-    for (const id of ['state', 'plan', 'tone', 'about', 'learn', 'invite', 'newer', 'again', 'to-shot']) $(id).hidden = true; // ať nikdo neplatí podruhé
+    for (const id of ['state', 'plan', 'samples', 'starts', 'tone', 'about', 'learn', 'invite', 'newer', 'again', 'to-shot']) $(id).hidden = true; // ať nikdo neplatí podruhé
     let on = false;
     for (let i = 0; i < 15 && !on; i++) {
       await new Promise((r) => setTimeout(r, 2000));

@@ -28,7 +28,8 @@ const { deviceOf } = await import('./lib/device.mjs');
 const { createBilling } = await import('./lib/billing.mjs');
 const { toneOf, toneList, validTone } = await import('./lib/tones.mjs');
 const { createLearning, isGuide } = await import('./lib/learning.mjs');
-const { createGames, gameView, answersFrom, validGame } = await import('./lib/ty.mjs');
+const { samplesView, tidy: cleanSample } = await import('./lib/vzory.mjs');
+const { createGames, gameView, answersFrom, validGame, samplesOfGame } = await import('./lib/ty.mjs');
 const { createCrowd } = await import('./lib/podobni.mjs');
 const { reactsOf } = await import('./lib/prompt.mjs');
 const { peopleView } = await import('./lib/zapisnik.mjs');
@@ -97,6 +98,7 @@ const LATEST = num(process.env.CODEPSAT_SHORTCUT_LATEST, 5);
 const OLDEST = num(process.env.CODEPSAT_SHORTCUT_OLDEST, 0);
 const reminded = new Map(); // otisk zkratky → den poslední připomínky
 const aboutTip = new Map(); // otisk zkratky → den, kdy dostal tip na „Pár věcí o mně“
+const lookTip = new Map(); // a kdy jsme mu poradili podržet na profilu, když v chatu nic není vidět
 const wordTip = new Map(); // otisk zkratky → den, kdy dostal tip, že stačí napsat do pole slovo a podržet
 const rewarded = new Map(); // otisk zkratky s předplatným → den, kdy se naposledy počítaly odměny za pozvané kamarády
 // Po kolika dnech se přepisy chatů samy smažou (0 = nikdy).
@@ -240,7 +242,7 @@ function resetIfNewDay() {
   const d = today();
   if (d !== usage.day) {
     usage.day = d; usage.total = 0; usage.byIp.clear(); usage.byPhone.clear(); usage.tries = 0; usage.triesByIp.clear(); usage.newByIp.clear(); usage.fresh.clear();
-    reminded.clear(); aboutTip.clear(); wordTip.clear(); rewarded.clear(); // pamatují si jen dnešek: bez úklidu by rostly s každou zkratkou donekonečna
+    reminded.clear(); aboutTip.clear(); wordTip.clear(); lookTip.clear(); rewarded.clear(); // pamatují si jen dnešek: bez úklidu by rostly s každou zkratkou donekonečna
   }
   const h = Math.floor(Date.now() / 3600000);
   if (h !== usage.hour) { usage.hour = h; usage.hourTotal = 0; }
@@ -353,6 +355,20 @@ const keepTalk = (phone, talk, fp, messages) => {
   const now = { fp: { w: fp.w, h: fp.h, ink: fp.ink, head: fp.head }, messages: joinTalk(talk?.messages, messages), at: Date.now() };
   talks.set(phone, [now, ...(talks.get(phone) || []).filter((t) => t !== talk)].slice(0, 3));
 };
+
+// ---------- Paměť na profil ----------
+// Po nové shodě je v chatu vidět jen jméno a první zpráva se nemá čeho chytit. Když si člověk předtím nechal poradit u profilu nebo
+// příběhu, dostane AI i to, co na něm bylo. Jen se zapnutým učením, jen v paměti serveru a nejvýš půl hodiny.
+const LOOK_FOR = 30 * 60 * 1000;
+const looks = new Map(); // otisk zkratky → [{ co, navrh, at }], nejnovější první
+setInterval(() => { for (const [phone, list] of looks) if (Date.now() - list[0].at > LOOK_FOR) looks.delete(phone); }, 60 * 1000).unref();
+const lookedOf = (phone) => (looks.get(phone) || []).filter((x) => Date.now() - x.at < LOOK_FOR);
+/** Přečte profil na pozadí, až odpověď odejde. Stojí to asi půl haléře a nikdo na to nečeká. */
+const keepLook = (phone, image, navrh) => ai.look({ image }, { signal: AbortSignal.timeout(20000) }).then((co) => {
+  if (!co) return;
+  stats.hit('profil');
+  looks.set(phone, [{ co, navrh, at: Date.now() }, ...lookedOf(phone).filter((x) => x.co.split(':')[0] !== co.split(':')[0])].slice(0, 2));
+}).catch((e) => log(`profil: ${e.message}`));
 
 // ---------- Co bylo v posledních odpovědích ----------
 // AI píše každou odpověď zvlášť a neví, že „hh“ nebo „tuff“ dala i do té minulé. Server si proto pamatuje, co z toho v posledních
@@ -603,7 +619,7 @@ async function reply(req, res) {
     const write = (settings) => writeFor(phone, (seen) => {
       aiAt = Date.now();
       return ai.reply(
-        { image: forReply, big: less && picture, ...settings, seen, wide, earlier: talk?.messages, recent: recentOf(phone), who: phone, advice: settings.style && crowd.advice(phone)?.text, smartOk: smartOkFor(settings) }, { signal: controller.signal },
+        { image: forReply, big: less && picture, ...settings, seen, wide, earlier: talk?.messages, recent: recentOf(phone), who: phone, looked: lookedOf(phone), advice: settings.style && crowd.advice(phone)?.text, smartOk: smartOkFor(settings) }, { signal: controller.signal },
       );
     }, fp, moodOf(settings));
     let writing = null; // odpověď rozepsaná dřív, než se ozvala databáze
@@ -768,6 +784,8 @@ async function reply(req, res) {
       // jednou denně mu poradíme, že stačí napsat do pole slovo a podržet.
       // Podruhé ten den u osobní otázky, že o sobě může něco napsat napořád.
       else if ((r.personal || before.length || (r.last?.at(-1)?.from === 'me' && plan.left !== FREE - 1)) && !r.foreign && wordTip.get(phone) !== today() && !(Number.isFinite(plan.left) && plan.left <= 1)) { wordTip.set(phone, today()); wordy = true; title = 'Víš to líp? Napiš slovo a podrž znovu'; }
+      // nová shoda a na obrazovce jen jméno: na profilu se má AI čeho chytit
+      else if (r.match && r.whom === 'rande' && !lookedOf(phone).length && !before.length && lookTip.get(phone) !== today() && !(Number.isFinite(plan.left) && plan.left <= 1)) { lookTip.set(phone, today()); title = 'Zkopírováno · na profilu to půjde líp'; }
       else if (r.personal && !r.foreign && !plan.about && billing.enabled && aboutTip.get(phone) !== today()) { aboutTip.set(phone, today()); title = 'Zkopírováno · tip: v nastavení si napiš pár věcí o sobě'; }
       const sentAt = Date.now();
       const clock = AGAIN_SEC > 0 && !req.headers.origin && version >= 5 ? phoneClock(req.headers['x-codepsat-cas']) : null;
@@ -790,6 +808,7 @@ async function reply(req, res) {
       const id = read || (reads += 1);
       shown.set(phone, { last: r.last, texts: [...before, r.reply].slice(-3), at: Date.now(), fp, info: r.info, next: r.next || null, mood: moodOf(plan), nth, read: id, full: read ? shown.get(phone)?.full : null });
       if (!r.foreign) remember(phone, r.used); // odpověď za kamaráda o tomhle člověku nic neříká
+      if (r.empty && !r.match && plan.learn) keepLook(phone, forReply, r.reply);
       // Slevu za pozvané kamarády předplatitel dostane, i když nastavení nikdy neotevře. Kdo neplatí, tomu se odměny počítají, až odpovědi dojdou.
       if (plan.plus && rewarded.get(phone) !== today()) {
         rewarded.set(phone, today());
@@ -878,7 +897,7 @@ async function tyStart(req, res) {
     const a = await ai.mimic(o, { signal: AbortSignal.timeout(20000) });
     stats.hit('ty');
     log(`hra ok ${Date.now() - started} ms`);
-    return sendJSON(res, 200, games.deal(o, a));
+    return sendJSON(res, 200, { ...games.deal(o, a), uci: billing.enabled });
   } catch (e) {
     log(`hra: ${e.code || ''} ${e.message}`);
     return sendJSON(res, e.code === 'refusal' ? 422 : 503, { code: e.code === 'refusal' ? 'odmitnuto' : 'chyba' });
@@ -1057,6 +1076,13 @@ async function learnView(row) {
   };
 }
 
+/** Vlastní vzory a poslední návrhy, které nesedly. Bez učení se chaty neukládají, takže jsou tu jen vzory. */
+async function samplesOf(row) {
+  if (!row || !('style' in row)) return null;
+  const rows = row.learn === true ? await phones.chats.recent(row.id, 14).catch((e) => { log(`vzory (poslední návrhy): ${e.message}`); return []; }) : [];
+  return samplesView(row.style, rows);
+}
+
 /** Co ukazuje stránka nastavení: odpovědi zdarma, předplatné, tón a učení. */
 async function accountView(row) {
   let sub = null;
@@ -1075,10 +1101,11 @@ async function accountView(row) {
       }
     } catch (e) { log(`Stripe (stav předplatného): ${e.message}`); }
   }
-  const [price, manage, learn] = await Promise.all([
+  const [price, manage, learn, vzory] = await Promise.all([
     billing.plan().then((x) => x.label).catch((e) => { log(`Stripe (cena): ${e.message}`); return null; }),
     billing.canManage(),
     learnView(row).catch((e) => { log(`úložiště (učení): ${e.message}`); return null; }),
+    samplesOf(row).catch((e) => { log(`úložiště (vzory): ${e.message}`); return null; }),
   ]);
   const plus = pays(row);
   // plus_until má den rezervy navíc, člověku ukážeme skutečný konec období
@@ -1099,6 +1126,7 @@ async function accountView(row) {
     about: row?.about || '', // pár věcí o sobě
     tones: toneList(),
     learn,
+    vzory,
   };
 }
 
@@ -1318,11 +1346,33 @@ async function api(req, res, url) {
     if (typeof body.on !== 'boolean') return sendJSON(res, 400, { code: 'bad_value' });
     try {
       if (body.on) await phones.set(phone, { learn: true, learn_at: new Date().toISOString() });
-      else { await learning.forget(phone); spices.delete(phone); talks.delete(phone); shown.delete(phone); shots.delete(phone); replayed.delete(phone); }
+      else { await learning.forget(phone); spices.delete(phone); talks.delete(phone); looks.delete(phone); shown.delete(phone); shots.delete(phone); replayed.delete(phone); }
       dropKnown(phone); // smazaný styl nesmí použít ani jediná další odpověď
       return sendJSON(res, 200, { learn: await learnView(await phones.get(phone)) });
     } catch (e) {
       log(`úložiště (učení): ${e.message}`);
+      return sendJSON(res, 502, { code: 'storage' });
+    }
+  }
+
+  // vlastní vzor: jak by to znělo od něj. navrh = číslo uloženého chatu, u kterého návrh nesedl; bez něj je to jeho první zpráva
+  if (p === '/api/vzor' && req.method === 'POST') {
+    if (!billing.enabled) return sendJSON(res, 503, { code: 'billing_off' });
+    const { body, phone } = await phoneFromBody(req);
+    if (!phone) return sendJSON(res, 400, { code: 'bad_token' });
+    const drop = typeof body.smazat === 'string' && body.smazat;
+    const text = cleanSample(body.text);
+    const hra = answersFrom(body.hra);
+    if (!drop && !text && !hra) return sendJSON(res, 400, { code: 'bad_value' });
+    try {
+      const view = await learning.sample(phone, { text, navrh: Number.isSafeInteger(body.navrh) ? body.navrh : null, drop, more: hra ? samplesOfGame(hra) : null });
+      if (!view) return sendJSON(res, 404, { code: 'neni' });
+      if (!drop) stats.hit('vzor');
+      dropKnown(phone); // platí hned od další odpovědi
+      shown.delete(phone); // a návrh napsaný předem o vzoru ještě neví
+      return sendJSON(res, 200, { vzory: await samplesOf(await phones.get(phone)) });
+    } catch (e) {
+      log(`úložiště (vzor): ${e.message}`);
       return sendJSON(res, 502, { code: 'storage' });
     }
   }
